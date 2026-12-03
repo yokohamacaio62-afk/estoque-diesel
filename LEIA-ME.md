@@ -1,0 +1,181 @@
+# Estoque Diesel: sistema de estoque de peças
+
+> Para entender o código e saber onde mexer em cada coisa, veja o **GUIA-DO-CODIGO.md**.
+
+Sistema para controlar o estoque de peças da linha diesel (micro-ônibus, vans etc.):
+
+- **Cadastro de peças:** código interno, código original/OEM, código do fabricante, marca, categoria, aplicação (veículos), localização na prateleira, custo, preço e estoque mínimo.
+- **Entradas, saídas e ajustes de inventário:** o estoque se atualiza sozinho e cada movimento fica registrado, com quem fez, quando, a NF ou OS e o cliente ou fornecedor.
+- **Busca rápida:** acha a peça por qualquer código (ignora pontos, traços e espaços), pela descrição, pela marca ou pelo veículo.
+- **Alerta de estoque baixo**, mais um painel com o valor total do estoque.
+- **Importação de planilha CSV** para o cadastro inicial e exportação para Excel.
+- **Dois níveis de acesso:** veja a tabela abaixo.
+
+| | Funcionário | Administrador |
+|---|---|---|
+| Consultar peças e histórico | ✅ | ✅ |
+| Registrar entrada e saída | ✅ | ✅ |
+| Ver custo e valor do estoque | ❌ | ✅ |
+| Cadastrar, editar e importar peças | ❌ | ✅ |
+| Ajuste de inventário | ❌ | ✅ |
+| Gerenciar a equipe | ❌ | ✅ |
+
+O sistema também tem estas proteções:
+- O estoque **nunca fica negativo**. Uma saída maior que o saldo é bloqueada.
+- Nenhuma movimentação pode ser apagada ou editada. Se algo foi lançado errado, faça uma movimentação contrária ou um ajuste.
+- Essas regras ficam no próprio banco de dados, não só na tela.
+
+---
+
+## Passo 1: criar o banco de dados (grátis)
+
+1. Crie uma conta em **https://supabase.com** e clique em **New project**.
+   - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
+   - Em **Region**, escolha **South America (São Paulo)**.
+2. Quando o projeto terminar de criar, abra **SQL Editor** › **New query**.
+3. Abra o arquivo `supabase/schema.sql` desta pasta, copie **tudo**, cole no editor e clique em **Run**. A mensagem esperada é *"Success. No rows returned"*.
+
+## Passo 2: bloquear cadastro público (importante)
+
+No Supabase, abra **Authentication** › **Sign In / Providers** (pode aparecer como *Settings*) e **desligue** a opção **"Allow new users to sign up"**. Assim só você cria os logins.
+
+## Passo 3: criar o seu login (administrador)
+
+**Authentication** › **Users** › **Add user** › **Create new user**
+- Coloque seu e-mail e uma senha, e marque **Auto Confirm User**.
+- **O primeiro usuário criado vira administrador automaticamente.**
+
+Os funcionários são criados do mesmo jeito. Cada um aparece **desativado** na tela **Equipe** do sistema. Clique em **Ativar** para liberar o acesso.
+
+## Passo 4: pegar as chaves de conexão
+
+No Supabase, clique em **Connect** (no topo) ou abra **Project Settings** › **API Keys**. Copie:
+- a **Project URL** (algo como `https://abcdefgh.supabase.co`)
+- a chave **publishable** (começa com `sb_publishable_`). Se o projeto mostrar só a *anon key*, use ela.
+
+> ⚠️ Nunca use a chave **secret** / **service_role** no sistema. Ela dá acesso total ao banco.
+
+Nesta pasta, copie o arquivo `.env.example` para um arquivo novo chamado **`.env`** e preencha:
+
+```
+VITE_SUPABASE_URL=https://abcdefgh.supabase.co
+VITE_SUPABASE_KEY=sb_publishable_xxxxxxxx
+```
+
+## Passo 4.1: criar funcionários pela tela "Equipe" (opcional)
+
+Para cadastrar funcionários e trocar senhas direto no sistema:
+
+1. No Supabase, vá em **Edge Functions** › **Deploy a new function** › **Via Editor**.
+2. Dê o nome **`gerenciar-equipe`** (exatamente assim), apague o código de exemplo e cole todo o conteúdo de `supabase/functions/gerenciar-equipe/index.ts`. Clique em **Deploy**.
+3. Nos detalhes da função, **desligue "Verify JWT"**. O próprio código confere se quem chamou é um administrador.
+
+## Passo 5: rodar no computador
+
+1. Instale o **Node.js 22 ou mais novo**: https://nodejs.org (baixe a versão "LTS").
+2. Abra um terminal nesta pasta. No Windows: clique com o botão direito na pasta › *Abrir no Terminal*.
+3. Rode:
+
+```
+npm install
+npm run dev
+```
+
+4. Abra **http://localhost:5173** no navegador e entre com o login do Passo 3.
+
+## Passo 6: o sistema online (já feito)
+
+O sistema está no ar em **https://yokohama-pecas.netlify.app**. Abre em qualquer computador ou celular, e só entra quem tem login criado na tela **Equipe**.
+
+Como ficou configurado:
+- **Netlify** (conta "Sign up with GitHub"): nome do app `yokohama-pecas`. Em Manage › Who can see it: **Production = Public** e **Deploy Preview = Private**.
+- **Supabase** › Authentication › URL Configuration › **Site URL** = `https://yokohama-pecas.netlify.app`.
+- No celular, abra o endereço e use **"Adicionar à tela inicial"** para ele ficar como aplicativo.
+
+### Como atualizar o site depois de mudar o código
+
+1. Na pasta `estoque-diesel`, clique na barra de endereço do Explorador, digite `cmd` e aperte Enter.
+2. Rode `npm run build`. Espere aparecer **✓ built**.
+3. No Netlify, abra o app **yokohama-pecas**, clique em **Drop new files** e escolha a pasta **`dist`**. Não escolha a pasta `estoque-diesel` inteira, porque ela tem o `.env`.
+4. Abra o site e aperte **Ctrl + F5** para ver a versão nova.
+
+Mudanças só no banco (arquivos `.sql`) ou nas Edge Functions **não** precisam desse passo: elas valem na hora para todos.
+
+> **Não use a caixa "Ask an agent…" do Netlify** nem o botão **Publish** de uma versão criada por ela. Isso é a IA do Netlify e pode alterar o sistema.
+>
+> A chave *publishable* fica visível no site, e isso é normal. Quem não tem login não consegue ver nem alterar nada, porque as regras de acesso ficam no banco de dados.
+
+---
+
+## Cadastrar as peças de uma vez (planilha)
+
+Na tela **Peças**, clique em **Importar** › **Baixar planilha modelo**. Preencha no Excel e depois use **Arquivo › Salvar como › CSV**.
+
+Colunas aceitas: `codigo`, `codigo original`, `codigo fabricante`, `descricao`, `marca`, `categoria`, `aplicacao`, `localizacao`, `unidade`, `custo`, `preco venda`, `estoque minimo`, `estoque`.
+
+- Só `codigo` e `descricao` são obrigatórias.
+- A coluna `estoque` vira uma entrada de "Estoque inicial".
+- Códigos que já existem são ignorados. Você pode importar de novo sem duplicar.
+
+## Dicas de uso
+
+- **Inventário:** conte a prateleira e use **Ajuste** (só admin). O sistema registra quanto tinha e quanto ficou.
+- **Peça que saiu de linha:** em vez de excluir, edite e desmarque **Peça ativa**. O histórico continua guardado.
+- **Backup:** exporte o CSV de **Peças** e de **Movimentações** de vez em quando. O Supabase também guarda backups do banco.
+- No plano grátis, o Supabase pode **pausar o projeto depois de alguns dias sem uso**. Se isso acontecer, entre no painel do Supabase e clique em *Restore*. Com uso diário, isso não acontece.
+
+## Atualização V2 (vendas, clientes, fornecedores, relatórios, backup)
+
+No Supabase, rode no SQL Editor, **nesta ordem**:
+1. `supabase/v2-vendas-clientes-fornecedores.sql`
+2. `supabase/v2-backup-agendado.sql` (backup automático todo dia às 17h)
+
+Para mudar o nome da loja que sai no recibo e no pedido de compra, edite `src/config.js`.
+
+Novidades:
+- **Balcão:** venda com várias peças, desconto (R$ ou %), forma de pagamento, troco, cliente/veículo e recibo. **F2** finaliza. Aceita leitor de código de barras.
+- **Clientes:** frotas e veículos (placa, modelo, nº da frota), com histórico de peças por veículo.
+- **Pedidos de compra** (admin): gerados a partir do estoque baixo, enviados por WhatsApp. Ao receber a mercadoria, a entrada no estoque é automática.
+- **Fornecedores** (admin): ligados a cada peça, com código e custo no fornecedor.
+- **Peças:** foto, peças equivalentes (a busca mostra as equivalentes) e etiquetas com código de barras (folha A4 ou rolo térmico 50×30).
+- **Relatórios** (admin): faturamento, lucro, mais vendidas e peças paradas.
+- **Backup** (admin): cópias diárias dos últimos 30 dias, mais um botão para baixar o backup.
+
+## Atualização V3: consulta de veículo pela placa
+
+Com a placa, o sistema mostra marca, modelo, versão, ano, cor, combustível, cidade e valor FIPE. Usa a API do consultadeplaca.net: as primeiras 20 consultas são grátis e depois custa cerca de R$ 0,07 por placa, pago com saldo pré-pago via Pix. Placas já consultadas ficam guardadas no banco, então consultar de novo a mesma placa não gera cobrança.
+
+1. Supabase › SQL Editor: rode `supabase/v3-consulta-placa.sql`.
+2. Crie uma conta em consultadeplaca.net/desenvolvedores, aceite os termos da API e gere uma chave no painel.
+3. Supabase › Edge Functions › Secrets: crie o segredo `CONSULTA_PLACA_API_KEY` com essa chave.
+4. Supabase › Edge Functions › Deploy a new function › Via Editor: nome `consulta-placa`, arquivo `index.ts` com o conteúdo de `supabase/functions/consulta-placa/index.ts`. Depois desligue "Verify JWT with legacy secret".
+5. Para testar sem gastar, use as placas TST0001 (encontra um veículo), TST0002 (não encontra) e TST0003 (simula o serviço fora do ar).
+
+## Atualização V4: cotações
+
+Rode `supabase/v4-cotacoes.sql` no SQL Editor.
+
+- **Cotações:** orçamento com peças do estoque ou itens sem cadastro (para encomendar), cliente ou só o nome e telefone de quem pediu, placa, desconto e validade. Dá para imprimir e enviar por WhatsApp.
+- **Virou venda:** abre o Balcão com as peças da cotação. Ao finalizar, a cotação fica marcada com o número da venda.
+- **Não virou venda:** pede o motivo (preço, falta de peça, prazo…). A tela mostra a taxa de conversão e os principais motivos.
+
+## Atualização V5: financeiro
+
+Rode `supabase/v5-financeiro.sql` no SQL Editor. A tela **Financeiro** só aparece para administradores.
+
+- Mostra vendas, lucro bruto (vendas menos o custo das peças), despesas da loja e **lucro líquido** do mês, com comparação com o mês anterior e o ponto de equilíbrio.
+- Tem gráficos de 12 meses (vendas × gastos e lucro líquido), as despesas por categoria e uma tabela mês a mês.
+- **Despesas:** você lança salários, luz, água, aluguel… com categoria, vencimento e se já foi pago. As categorias são editáveis.
+- **Despesas fixas:** você cadastra uma vez. Depois, em cada mês, o botão **Lançar fixas do mês** cria todas de uma vez, sem duplicar.
+
+## Estrutura dos arquivos
+
+```
+supabase/schema.sql      → banco de dados: tabelas, regras de acesso, cálculo do estoque
+src/App.jsx              → menu e login
+src/pages/Painel.jsx     → resumo, estoque baixo, últimas movimentações
+src/pages/Pecas.jsx      → lista e busca de peças
+src/pages/Movimentacoes.jsx → histórico com filtros e exportação
+src/pages/Usuarios.jsx   → equipe (admin)
+src/components/          → formulários (peça, movimentação, importação, histórico)
+```

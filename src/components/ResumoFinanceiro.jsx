@@ -1,0 +1,134 @@
+/*
+ * ResumoFinanceiro.jsx
+ * ====================
+ * Quadro escuro do topo do Painel (SÓ ADMINISTRADOR): vendas e lucro do mês até agora,
+ * barra do ponto de equilíbrio, contas a pagar nos próximos 7 dias e cotações em aberto.
+ * - Ponto de equilíbrio = despesas do mês ÷ margem bruta (lucro bruto ÷ vendas).
+ * - Para mudar a janela de "contas a vencer", troque somaDias(hoje, 7).
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { moeda, plural, hojeISO } from '../util.js'
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const dataBR = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+
+// Quadro do Painel (só admin): como o mês está indo, contas a vencer e cotações em aberto.
+export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
+  const [r, setR] = useState(null)
+
+  const carregar = useCallback(async () => {
+    const agora = new Date()
+    const ini = new Date(agora.getFullYear(), agora.getMonth(), 1)
+    const hoje = hojeISO()
+    const mesISO = hoje.slice(0, 7)
+    try {
+      const [vendas, despMes, contas, cot] = await Promise.all([
+        buscarTudo(() => supabase.from('vendas').select('total, venda_itens(quantidade, custo_unitario)')
+          .eq('status', 'concluida').gte('criado_em', ini.toISOString())),
+        buscarTudo(() => supabase.from('despesas').select('valor').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
+        supabase.from('despesas').select('id, descricao, valor, data').eq('pago', false).lte('data', somaDias(hoje, 7)).order('data').limit(8),
+        supabase.from('cotacoes').select('total, valido_ate').eq('status', 'aberta'),
+      ])
+      if (contas.error) throw contas.error
+      const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
+      const cmv = vendas.reduce((s, v) => s + v.venda_itens.reduce((x, i) => x + Number(i.quantidade) * Number(i.custo_unitario), 0), 0)
+      const despesas = despMes.reduce((s, d) => s + Number(d.valor), 0)
+      const margem = fat > 0 ? (fat - cmv) / fat : null
+      const abertas = cot.data || []
+      setR({
+        mes: MESES[agora.getMonth()], fat, cmv, despesas, lucro: fat - cmv - despesas, margem,
+        equilibrio: margem && margem > 0 ? despesas / margem : null,
+        contas: contas.data || [], hoje,
+        cotQtd: abertas.length, cotValor: abertas.reduce((s, c) => s + Number(c.total), 0),
+        cotVencidas: abertas.filter((c) => c.valido_ate && c.valido_ate < hoje).length,
+      })
+    } catch (e) {
+      // se o financeiro (v5) ainda não foi instalado, o quadro simplesmente não aparece
+      if (!/despesas|cotacoes|does not exist|schema cache/i.test(e.message || '')) toasts.erro(mensagemErro(e))
+      setR(false)
+    }
+  }, [toasts])
+  useEffect(() => { carregar() }, [carregar, versaoMov])
+
+  async function pagar(c) {
+    const { error } = await supabase.from('despesas').update({ pago: true, pago_em: hojeISO() }).eq('id', c.id)
+    if (error) return toasts.erro(mensagemErro(error))
+    toasts.ok(`${c.descricao} marcada como paga.`)
+    carregar()
+  }
+
+  if (r === null || r === false) return null
+
+  const progresso = r.equilibrio ? Math.min(1, r.fat / r.equilibrio) : r.despesas === 0 && r.fat > 0 ? 1 : 0
+  const passou = r.equilibrio !== null && r.fat >= r.equilibrio
+
+  return (
+    <div className="resumo-fin">
+      <header>
+        <h2>{r.mes} até agora</h2>
+        <button className="btn-link" onClick={() => irPara('financeiro')}>ver financeiro →</button>
+      </header>
+
+      <div className="resumo-numeros">
+        <div><small>Vendas</small><b>{moeda(r.fat)}</b></div>
+        <div><small>Lucro líquido</small><b className={r.lucro < 0 ? 'txt-erro' : 'txt-ok'}>{r.lucro < 0 ? '− ' : ''}{moeda(Math.abs(r.lucro))}</b></div>
+        <div><small>Margem líquida</small><b>{r.fat ? ((r.lucro / r.fat) * 100).toFixed(0) + '%' : '—'}</b></div>
+        <div><small>Despesas do mês</small><b>{moeda(r.despesas)}</b></div>
+      </div>
+
+      <div className="equilibrio">
+        <div className="equilibrio-topo">
+          <span>Ponto de equilíbrio</span>
+          <b>{r.equilibrio ? Math.round((r.fat / r.equilibrio) * 100) + '%' : r.despesas === 0 ? 'sem despesas lançadas' : 'sem vendas ainda'}</b>
+        </div>
+        <div className="equilibrio-trilho" role="progressbar" aria-valuenow={Math.round(progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className={passou ? 'ok' : ''} style={{ width: `${progresso * 100}%` }} />
+        </div>
+        <small className="sub">
+          {r.equilibrio
+            ? passou
+              ? `Despesas do mês pagas — daqui pra frente é lucro (já passou ${moeda(r.fat - r.equilibrio)}).`
+              : `Faltam ${moeda(r.equilibrio - r.fat)} em vendas para cobrir as despesas do mês.`
+            : r.despesas === 0
+              ? 'Lance as despesas do mês no Financeiro para ver o ponto de equilíbrio.'
+              : 'Assim que entrarem vendas, aparece quanto falta para cobrir as despesas.'}
+        </small>
+      </div>
+
+      <div className="resumo-colunas">
+        <div>
+          <h3>Contas a pagar (próximos 7 dias)</h3>
+          {r.contas.length === 0 ? <p className="dica">Nada vencendo. 👍</p> : (
+            <ul className="lista contas">
+              {r.contas.map((c) => {
+                const atrasada = c.data < r.hoje
+                return (
+                  <li key={c.id}>
+                    <div>{c.descricao}<small className={'sub' + (atrasada ? ' txt-erro' : '')}>{atrasada ? `ATRASADA · venceu ${dataBR(c.data)}` : c.data === r.hoje ? 'vence hoje' : `vence ${dataBR(c.data)}`}</small></div>
+                    <b>{moeda(c.valor)}</b>
+                    <button className="btn mini" onClick={() => pagar(c)}>Paguei</button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {r.contas.length >= 8 && <button className="btn-link" onClick={() => irPara('financeiro')}>ver todas as contas no Financeiro →</button>}
+        </div>
+        <button className="cotacoes-abertas" onClick={() => irPara('cotacoes')}>
+          <small>Cotações em aberto</small>
+          <b>{r.cotQtd}</b>
+          <span>{moeda(r.cotValor)} esperando resposta</span>
+          {r.cotVencidas > 0 && <span className="txt-erro">{plural(r.cotVencidas, 'vencida', 'vencidas')} — vale ligar pro cliente</span>}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function somaMesISO(chave) {
+  const [a, m] = chave.split('-').map(Number)
+  const d = new Date(a, m, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}

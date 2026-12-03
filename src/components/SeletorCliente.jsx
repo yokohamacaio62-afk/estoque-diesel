@@ -1,0 +1,125 @@
+/*
+ * SeletorCliente.jsx
+ * ==================
+ * Campo para escolher CLIENTE e/ou VEÍCULO (Balcão e Cotações).
+ * Busca por nome, CNPJ, telefone, placa, modelo ou nº da frota. Permite cadastrar cliente
+ * na hora e, se for uma placa nova, oferece consultar na base nacional.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { normalizar, soAlfanum } from '../util.js'
+import ClienteForm from './ClienteForm.jsx'
+import { placaValida, limparPlaca } from '../util.js'
+
+// Escolhe cliente e/ou veículo (busca por nome, CNPJ, placa ou prefixo).
+// valor = { cliente, veiculo }
+export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlaca }) {
+  const [clientes, setClientes] = useState([])
+  const [veiculos, setVeiculos] = useState([])
+  const [texto, setTexto] = useState('')
+  const [aberto, setAberto] = useState(false)
+  const [novo, setNovo] = useState(false)
+
+  async function carregar() {
+    try {
+      const [c, v] = await Promise.all([
+        buscarTudo(() => supabase.from('clientes').select('*').eq('ativo', true).order('nome')),
+        buscarTudo(() => supabase.from('veiculos').select('*').eq('ativo', true).order('placa')),
+      ])
+      setClientes(c); setVeiculos(v)
+    } catch (e) { toasts.erro(mensagemErro(e)) }
+  }
+  useEffect(() => { carregar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const opcoes = useMemo(() => {
+    const t = normalizar(texto).trim()
+    const tc = soAlfanum(texto)
+    if (!t) return []
+    const porId = Object.fromEntries(clientes.map((c) => [c.id, c]))
+    const ve = veiculos
+      .filter((v) => (tc.length >= 2 && soAlfanum(v.placa).includes(tc)) ||
+        normalizar([v.marca, v.modelo, v.prefixo].join(' ')).includes(t) ||
+        normalizar(porId[v.cliente_id]?.nome).includes(t))
+      .slice(0, 6)
+      .map((v) => ({ tipo: 'veiculo', veiculo: v, cliente: porId[v.cliente_id] || null }))
+    const cl = clientes
+      .filter((c) => normalizar([c.nome, c.documento, c.telefone].join(' ')).includes(t) ||
+        (tc.length >= 3 && soAlfanum(c.documento).includes(tc)))
+      .slice(0, 6)
+      .map((c) => ({ tipo: 'cliente', cliente: c, veiculo: null }))
+    return [...ve, ...cl]
+  }, [texto, clientes, veiculos])
+
+  const escolher = (o) => { aoMudar({ cliente: o.cliente, veiculo: o.veiculo }); setTexto(''); setAberto(false) }
+
+  if (valor?.cliente || valor?.veiculo) {
+    return (
+      <div className="cliente-escolhido">
+        <div>
+          <strong>{valor.cliente?.nome || 'Sem cliente'}</strong>
+          {valor.veiculo && (
+            <small className="sub">
+              <span className="placa">{valor.veiculo.placa || 's/ placa'}</span> {[valor.veiculo.marca, valor.veiculo.modelo].filter(Boolean).join(' ')}
+              {valor.veiculo.prefixo ? ` · frota ${valor.veiculo.prefixo}` : ''}
+            </small>
+          )}
+        </div>
+        <button type="button" className="btn mini" onClick={() => aoMudar({ cliente: null, veiculo: null })}>Trocar</button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="busca-peca">
+      <input
+        type="search"
+        value={texto}
+        placeholder="Cliente, CNPJ, placa ou nº da frota (opcional)"
+        onChange={(e) => { setTexto(e.target.value); setAberto(true) }}
+        onFocus={() => setAberto(true)}
+        onBlur={() => setTimeout(() => setAberto(false), 150)}
+      />
+      {aberto && texto.trim() && (
+        <ul className="sugestoes">
+          {opcoes.map((o) => (
+            <li key={o.tipo + (o.veiculo?.id || o.cliente?.id)} onMouseDown={(e) => { e.preventDefault(); escolher(o) }}>
+              <div className="sug-texto">
+                {o.tipo === 'veiculo' ? (
+                  <>
+                    <span className="placa">{o.veiculo.placa || 's/ placa'}</span> <strong>{[o.veiculo.marca, o.veiculo.modelo].filter(Boolean).join(' ')}</strong>
+                    <small className="sub">{o.cliente?.nome || 'sem cliente'}{o.veiculo.prefixo ? ` · frota ${o.veiculo.prefixo}` : ''}</small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{o.cliente.nome}</strong>
+                    <small className="sub">{[o.cliente.documento, o.cliente.cidade].filter(Boolean).join(' · ') || 'cliente'}</small>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+          {aoConsultarPlaca && placaValida(texto) && !opcoes.some((o) => o.veiculo && limparPlaca(o.veiculo.placa) === limparPlaca(texto)) && (
+            <li className="sug-novo" onMouseDown={(e) => { e.preventDefault(); setAberto(false); aoConsultarPlaca(limparPlaca(texto)); setTexto('') }}>
+              Consultar a placa {limparPlaca(texto)} na base nacional (modelo, ano…)
+            </li>
+          )}
+          <li className="sug-novo" onMouseDown={(e) => { e.preventDefault(); setNovo(true); setAberto(false) }}>
+            + Cadastrar novo cliente {texto.trim() && `“${texto.trim()}”`}
+          </li>
+        </ul>
+      )}
+      {novo && (
+        <ClienteForm
+          nomeInicial={texto.trim()}
+          toasts={toasts}
+          aoFechar={() => setNovo(false)}
+          aoSalvar={async (cliente, veiculo) => {
+            setNovo(false); setTexto('')
+            await carregar()
+            aoMudar({ cliente, veiculo })
+          }}
+        />
+      )}
+    </div>
+  )
+}

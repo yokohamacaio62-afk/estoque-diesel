@@ -1,0 +1,90 @@
+/*
+ * Backup.jsx
+ * ==========
+ * BACKUP (só admin): lista as cópias diárias guardadas no banco (últimos 30 dias)
+ * e baixa qualquer uma em JSON. O horário automático é definido no Supabase
+ * (veja supabase/v2-backup-agendado.sql e o GUIA-DO-CODIGO.md).
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { supabase, mensagemErro } from '../supabase.js'
+import { quando, baixarArquivo } from '../util.js'
+
+const ORIGEM = { automatico: 'Automático (diário)', manual: 'Manual', instalacao: 'Instalação' }
+
+export default function Backup({ toasts }) {
+  const [lista, setLista] = useState(null)
+  const [baixando, setBaixando] = useState(null)
+
+  const carregar = useCallback(async () => {
+    const { data, error } = await supabase.rpc('listar_backups')
+    if (error) toasts.erro(mensagemErro(error))
+    setLista(data || [])
+  }, [toasts])
+  useEffect(() => { carregar() }, [carregar])
+
+  async function baixar(id) {
+    setBaixando(id ?? 'agora')
+    const { data, error } = await supabase.rpc('baixar_backup', { p_id: id ?? null })
+    setBaixando(null)
+    if (error) return toasts.erro(mensagemErro(error))
+    const data_ = (id ? lista.find((b) => b.id === id)?.criado_em : new Date().toISOString()) || new Date().toISOString()
+    const nome = `backup-estoque-${data_.slice(0, 16).replace(/[:T]/g, '-')}.json`
+    baixarArquivo(JSON.stringify(data, null, 1), nome, 'application/json')
+    toasts.ok('Backup baixado. Guarde esse arquivo num pendrive ou no Google Drive.')
+    if (!id) carregar()
+  }
+
+  const ultimoAuto = lista?.find((b) => b.origem === 'automatico')
+  const atrasado = lista && (!ultimoAuto || Date.now() - new Date(ultimoAuto.criado_em).getTime() > 2 * 864e5)
+
+  return (
+    <section>
+      <header className="topo-pagina">
+        <div><h1>Backup</h1><p className="sub-titulo">Cópias de segurança de todos os dados</p></div>
+        <div className="botoes-topo">
+          <button className="btn primario" disabled={!!baixando} onClick={() => baixar(null)}>
+            {baixando === 'agora' ? 'Gerando…' : 'Fazer backup agora e baixar'}
+          </button>
+        </div>
+      </header>
+
+      <div className="caixa-info">
+        <b>Seus dados ficam na nuvem</b> (Supabase, em São Paulo), não neste computador — se faltar luz ou o PC quebrar, nada se perde.
+        Mesmo assim, o sistema faz <b>uma cópia automática todo dia às 17h</b> (quando a loja fecha) e guarda os últimos <b>30 dias</b>, para o caso de alguém
+        apagar ou alterar algo por engano. <br />
+        Recomendado: <b>uma vez por semana</b>, clique em “Fazer backup agora e baixar” e guarde o arquivo fora daqui
+        (pendrive, Google Drive, e-mail). Para restaurar algo de um backup, fale com quem dá suporte ao sistema.
+      </div>
+
+      {atrasado && (
+        <p className="caixa-erro">
+          {ultimoAuto
+            ? `O último backup automático foi em ${quando(ultimoAuto.criado_em)}. Confira se o agendamento está ativo (arquivo v2-backup-agendado.sql).`
+            : 'Ainda não há backup automático. Se você já rodou o arquivo v2-backup-agendado.sql, o primeiro sai hoje às 17h.'}
+        </p>
+      )}
+
+      {!lista ? <p>Carregando…</p> : lista.length === 0 ? <div className="vazio">Nenhum backup ainda.</div> : (
+        <div className="tabela-rolagem">
+          <table className="tabela">
+            <thead><tr><th>Data</th><th>Tipo</th><th className="num">Tamanho</th><th></th></tr></thead>
+            <tbody>
+              {lista.map((b) => (
+                <tr key={b.id}>
+                  <td data-r="Data">{quando(b.criado_em)}</td>
+                  <td data-r="Tipo">{ORIGEM[b.origem] || b.origem}</td>
+                  <td data-r="Tamanho" className="num">{b.tamanho_kb < 1 ? '< 1' : b.tamanho_kb} KB</td>
+                  <td className="acoes">
+                    <button className="btn mini" disabled={!!baixando} onClick={() => baixar(b.id)}>
+                      {baixando === b.id ? 'Baixando…' : 'Baixar'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}

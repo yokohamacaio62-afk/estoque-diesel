@@ -1,0 +1,16 @@
+node_modules
+dist
+
+# ⚠️ Chaves do Supabase e dados reais da loja — nunca enviar para o GitHub
+.env
+.env.*
+!.env.example
+
+# Supabase CLI (se usar)
+supabase/.temp
+supabase/.branches
+
+*.log
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,93 @@
+# 🔧 Estoque Diesel — Sistema de Gestão para Autopeças
+
+> 🚧 **Em desenvolvimento.** Sistema feito para uma autopeças real de linha diesel (vans e micro-ônibus), onde está sendo **testado** para uso no dia a dia da loja.
+>
+> 🌐 **Versão publicada:** https://yokohama-pecas.netlify.app (acesso restrito com login, pois usa dados reais da loja)
+
+Sistema web de **estoque, vendas no balcão, cotações, compras e financeiro**, com controle de acesso por perfil. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
+
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
+![TypeScript](https://img.shields.io/badge/Edge%20Functions-TypeScript-3178C6?logo=typescript&logoColor=white)
+![Netlify](https://img.shields.io/badge/Deploy-Netlify-00C7B7?logo=netlify&logoColor=white)
+
+![Painel](docs/painel.png)
+
+---
+
+## ✅ Funcionalidades
+
+- **Peças:** código interno, código original (OEM), código do fabricante, marca, aplicação por veículo, localização na prateleira, foto e estoque mínimo.
+- **Busca rápida:** encontra a peça por qualquer código (ignorando pontos, traços e espaços), pela descrição, pela marca ou pelo veículo.
+- **Balcão:** venda com cliente e veículo, desconto, forma de pagamento e recibo para impressão.
+- **Cotações:** orçamentos para clientes, com envio do texto pronto pelo WhatsApp.
+- **Pedidos de compra:** pedido ao fornecedor e entrada no estoque quando a mercadoria chega.
+- **Movimentações:** histórico de toda entrada, saída e ajuste, com quem fez, quando e o documento (NF/OS).
+- **Financeiro:** despesas fixas e variáveis, lucro líquido, margem e ponto de equilíbrio do mês.
+- **Relatórios e gráficos**, exportação para Excel e importação de peças por planilha CSV.
+- **Etiquetas com código de barras** (Code 128), geradas no próprio sistema.
+- **Consulta de veículo pela placa**, por meio de uma API externa chamada de uma Edge Function.
+- **Equipe:** dois perfis (funcionário e administrador), com cadastro de usuários pelo próprio sistema.
+- **Backup automático diário**, agendado no banco com `pg_cron`.
+
+## 🔐 Segurança
+
+- **Row Level Security (RLS) ativado em todas as tabelas.** Funcionário e administrador têm permissões diferentes, e o funcionário não vê custo nem lucro.
+- **As regras de negócio ficam no banco de dados**, não só na tela: o estoque nunca fica negativo, e as movimentações não podem ser apagadas nem editadas.
+- **Cadastro público desligado.** Só o administrador cria os logins.
+- **Chaves secretas ficam apenas nas Edge Functions** (variáveis do servidor). O front-end usa só a chave *publishable*.
+- **Dados da loja e chaves ficam no `.env`**, fora do repositório.
+
+## 🛠️ Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Front-end | React 19 + Vite |
+| Banco de dados | PostgreSQL (Supabase), com funções, gatilhos e RLS |
+| Autenticação | Supabase Auth |
+| Arquivos | Supabase Storage (fotos das peças) |
+| Funções de servidor | Supabase Edge Functions (TypeScript/Deno) |
+| Agendamento | pg_cron (backup diário) |
+| Deploy | Netlify |
+
+## 🧱 Estrutura
+
+```
+├── src/
+│   ├── pages/        # Painel, Balcão, Cotações, Peças, Financeiro, Pedidos, Relatórios...
+│   ├── components/   # Busca de peça, formulários, gráficos, etiquetas...
+│   ├── config.js     # Dados da loja (lidos do .env)
+│   └── supabase.js   # Conexão com o banco
+└── supabase/
+    ├── schema.sql    # Tabelas, regras e RLS (base)
+    ├── v2...v5.sql   # Evoluções: vendas, placa, cotações, financeiro, backup
+    └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa
+```
+
+## ▶️ Como rodar
+
+O passo a passo completo, incluindo a criação do banco no Supabase, está em [`LEIA-ME.md`](LEIA-ME.md). Para entender o código, veja o [`GUIA-DO-CODIGO.md`](GUIA-DO-CODIGO.md).
+
+```bash
+git clone https://github.com/yokohamacaio62-afk/estoque-diesel.git
+cd estoque-diesel
+cp .env.example .env    # preencha com a URL e a chave publishable do seu Supabase
+npm install
+npm run dev
+```
+
+## 🗺️ Roadmap
+
+- [x] Estoque, movimentações e controle de acesso por perfil
+- [x] Balcão, cotações, pedidos de compra e financeiro
+- [x] Deploy no Netlify
+- [ ] Testes na loja e ajustes a partir do uso real
+- [ ] **Assistente virtual com IA (RAG)** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")
+- [ ] Testes automatizados
+
+## 👤 Autor
+
+**Caio Issao Yokohama**, estudante de Engenharia de Software (FIAP)
+
+[LinkedIn](https://www.linkedin.com/in/caio-yokohama-b900bb339) · [GitHub](https://github.com/yokohamacaio62-afk) · yokohamacaio62@gmail.com

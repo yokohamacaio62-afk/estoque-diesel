@@ -1,0 +1,169 @@
+/*
+ * util.js
+ * =======
+ * Funções pequenas usadas em várias telas (formatação, busca, CSV, impressão, datas, placas).
+ *
+ * ÍNDICE
+ * - moeda / qtd / quando ............ formatam R$, quantidades e data/hora no padrão brasileiro
+ * - lerNumero ....................... lê "1.234,56", "1234,56" ou "1234.56" como número
+ * - normalizar / soAlfanum / combinaBusca ... a BUSCA de peças (ignora acentos, pontos e traços)
+ * - estoqueBaixo .................... regra do alerta: estoque <= mínimo (e mínimo > 0)
+ * - NOME_TIPO / plural / FORMAS_PAGAMENTO ... textos (mude aqui o nome das formas de pagamento)
+ * - gerarCSV / baixarArquivo / lerCSV ....... exportar e importar planilhas (padrão Excel BR: ";")
+ * - escHTML / imprimirHTML .......... abre uma janela de impressão (recibo, orçamento, etiquetas)
+ * - hojeISO / diasAtrasISO / periodoISO ..... datas no fuso do computador
+ * - limparPlaca / placaValida / formatarPlaca ... placas antigas (ABC1234) e Mercosul (ABC1D23)
+ */
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const num = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+export const moeda = (v) => brl.format(Number(v || 0))
+export const qtd = (v) => num.format(Number(v || 0))
+export const quando = (v) => (v ? dataHora.format(new Date(v)) : '')
+
+// Aceita "1.234,56", "1234,56" ou "1234.56"
+export function lerNumero(v) {
+  if (v === null || v === undefined) return 0
+  let s = String(v).trim().replace(/[R$\s]/g, '')
+  if (!s) return 0
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
+  const n = Number(s)
+  return Number.isFinite(n) ? n : NaN
+}
+
+// Remove acentos e deixa minúsculo, para a busca achar "oleo" em "Óleo".
+export const normalizar = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+
+// Para códigos: ignora pontos, traços e espaços ("A 651 180 01 09" = "A6511800109").
+export const soAlfanum = (s) => normalizar(s).replace(/[^a-z0-9]/g, '')
+
+export function combinaBusca(produto, termo) {
+  if (!termo) return true
+  const t = normalizar(termo).trim()
+  const tc = soAlfanum(termo)
+  const texto = normalizar(
+    [produto.codigo, produto.codigo_original, produto.codigo_fabricante, produto.descricao,
+     produto.marca, produto.categoria, produto.aplicacao, produto.localizacao].join(' ')
+  )
+  const palavras = t.split(/\s+/).filter(Boolean)
+  if (palavras.every((p) => texto.includes(p))) return true
+  if (tc.length >= 3) {
+    return [produto.codigo, produto.codigo_original, produto.codigo_fabricante]
+      .some((c) => soAlfanum(c).includes(tc))
+  }
+  return false
+}
+
+export const NOME_TIPO = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste' }
+export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+
+export const estoqueBaixo = (p) => Number(p.estoque) <= Number(p.estoque_minimo) && Number(p.estoque_minimo) > 0
+
+// ---------- CSV (padrão Excel Brasil: separador ";" e BOM) ----------
+export function gerarCSV(linhas, colunas) {
+  const esc = (v) => {
+    const s = v === null || v === undefined ? '' : String(v)
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const cab = colunas.map((c) => esc(c.titulo)).join(';')
+  const corpo = linhas.map((l) => colunas.map((c) => esc(c.valor(l))).join(';')).join('\r\n')
+  return '﻿' + cab + '\r\n' + corpo
+}
+
+export function baixarArquivo(conteudo, nome, tipo = 'text/csv;charset=utf-8') {
+  const blob = new Blob([conteudo], { type: tipo })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+export function lerCSV(texto) {
+  texto = texto.replace(/^﻿/, '')
+  const primeira = texto.split(/\r?\n/)[0] || ''
+  const sep = (primeira.match(/;/g) || []).length >= (primeira.match(/,/g) || []).length ? ';' : ','
+  const linhas = []
+  let campo = ''
+  let linha = []
+  let aspas = false
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]
+    if (aspas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++ }
+      else if (c === '"') aspas = false
+      else campo += c
+    } else if (c === '"') aspas = true
+    else if (c === sep) { linha.push(campo); campo = '' }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && texto[i + 1] === '\n') i++
+      linha.push(campo); campo = ''
+      if (linha.some((x) => x.trim() !== '')) linhas.push(linha)
+      linha = []
+    } else campo += c
+  }
+  linha.push(campo)
+  if (linha.some((x) => x.trim() !== '')) linhas.push(linha)
+  return linhas
+}
+
+export const FORMAS_PAGAMENTO = {
+  dinheiro: 'Dinheiro',
+  pix: 'Pix',
+  debito: 'Débito',
+  credito: 'Crédito',
+  boleto: 'Boleto',
+  prazo: 'A prazo',
+}
+
+export const escHTML = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+// Abre uma janela só com o conteúdo e manda imprimir (recibo, etiquetas, pedido).
+export function imprimirHTML(corpo, { titulo = 'Imprimir', css = '' } = {}) {
+  const w = window.open('', '_blank', 'width=900,height=700')
+  if (!w) { alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.'); return }
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHTML(titulo)}</title>
+<style>
+*{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:16px}
+table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #ccc;font-size:13px}
+.num{text-align:right} h1,h2,h3{margin:0 0 6px} .muted{color:#555}
+@media print{body{margin:0} .nao-imprimir{display:none}}
+${css}
+</style></head><body>
+<div class="nao-imprimir" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 16px;font-size:15px">Imprimir</button></div>
+${corpo}
+<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
+</body></html>`)
+  w.document.close()
+}
+
+export const hojeISO = () => {
+  const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset())
+  return x.toISOString().slice(0, 10)
+}
+export const diasAtrasISO = (n) => {
+  const x = new Date(Date.now() - n * 864e5); x.setMinutes(x.getMinutes() - x.getTimezoneOffset())
+  return x.toISOString().slice(0, 10)
+}
+// [início, fim) do período em ISO, a partir de datas "AAAA-MM-DD" locais
+export const periodoISO = (de, ate) => {
+  const ini = new Date(de + 'T00:00:00')
+  const fim = new Date(ate + 'T00:00:00'); fim.setDate(fim.getDate() + 1)
+  return [ini.toISOString(), fim.toISOString()]
+}
+
+// Placas: antiga (ABC1234) ou Mercosul (ABC1D23)
+export const limparPlaca = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const placaValida = (p) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(limparPlaca(p))
+export const formatarPlaca = (p) => {
+  const x = limparPlaca(p)
+  return /^[A-Z]{3}[0-9]{4}$/.test(x) ? `${x.slice(0, 3)}-${x.slice(3)}` : x
+}

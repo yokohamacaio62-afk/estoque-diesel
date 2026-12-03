@@ -1,0 +1,66 @@
+/*
+ * supabase.js
+ * ===========
+ * Conexão com o banco de dados (Supabase) e funções de apoio.
+ *
+ * - supabase: o "cliente" usado em todo o sistema para ler/gravar no banco.
+ *   A URL e a chave vêm do arquivo .env (VITE_SUPABASE_URL e VITE_SUPABASE_KEY).
+ * - buscarTudo(): a API devolve no máximo 1000 linhas por vez; esta função busca de
+ *   1000 em 1000 até acabar. Use sempre que a lista puder passar de 1000 itens.
+ * - mensagemErro(): traduz os erros mais comuns do banco para português.
+ * - chamarFuncao(): chama as funções do servidor (Edge Functions: gerenciar-equipe,
+ *   consulta-placa) e traduz os erros delas.
+ */
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_KEY
+
+export const configurado = Boolean(url && key && !url.includes('SEU-PROJETO'))
+
+export const supabase = configurado ? createClient(url, key) : null
+
+// Busca todas as linhas, de 1000 em 1000 (limite padrão da API).
+export async function buscarTudo(montarConsulta) {
+  const passo = 1000
+  let de = 0
+  const todas = []
+  for (;;) {
+    const { data, error } = await montarConsulta().range(de, de + passo - 1)
+    if (error) throw error
+    todas.push(...data)
+    if (data.length < passo) break
+    de += passo
+  }
+  return todas
+}
+
+// Traduz os erros mais comuns para português.
+export function mensagemErro(err) {
+  if (!err) return 'Erro desconhecido.'
+  const msg = err.message || String(err)
+  if (err.code === '23505') return 'Já existe uma peça com esse código.'
+  if (err.code === '23503') return 'Esta peça tem movimentações registradas. Em vez de excluir, marque como inativa.'
+  if (err.code === '42501' || /row-level security|permission denied/i.test(msg))
+    return 'Você não tem permissão para fazer isso.'
+  if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.'
+  if (/Failed to fetch|NetworkError/i.test(msg)) return 'Sem conexão com o servidor. Verifique a internet.'
+  return msg
+}
+
+// Chama uma função do servidor (Edge Function) e traduz os erros.
+export async function chamarFuncao(nome, corpo) {
+  const { data, error } = await supabase.functions.invoke(nome, { body: corpo })
+  if (!error) return data
+  let msg = error.message
+  try {
+    const r = await error.context?.json?.()
+    if (r?.erro) msg = r.erro
+    else if (r?.msg || r?.message) msg = r.msg || r.message
+  } catch (_) { /* mantém a mensagem original */ }
+  if (/Failed to send a request|Failed to fetch|Requested function was not found|404/i.test(msg))
+    msg = `A função "${nome}" não foi encontrada no Supabase. Confira se ela foi publicada (veja o LEIA-ME).`
+  if (/Invalid JWT/i.test(msg))
+    msg = `O Supabase recusou o login na função. Desligue "Verify JWT" nas configurações da função ${nome}.`
+  throw new Error(msg)
+}
