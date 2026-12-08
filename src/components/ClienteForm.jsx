@@ -5,11 +5,13 @@
  * O botão "Consultar placa" preenche marca, modelo, versão, ano, cor e combustível
  * usando a função do servidor "consulta-placa".
  * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP).
+ * Venda a prazo (liberação, prazo e limite de crédito): só administrador altera
+ * (o banco também bloqueia, ver supabase/v8-cliente-prazo-receber.sql).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro, chamarFuncao } from '../supabase.js'
-import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi } from '../util.js'
+import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi, lerNumero } from '../util.js'
 
 // Busca os dados do veículo pela placa e devolve os campos do cadastro.
 async function dadosDaPlaca(placa, toasts) {
@@ -92,6 +94,7 @@ function CamposEndereco({ f, setF, toasts }) {
           </select>
         </label>
       </div>
+      <label className="estreito">País<input value={f.pais} onChange={set('pais')} /></label>
     </fieldset>
   )
 }
@@ -102,23 +105,40 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
   const [f, setF] = useState(() => ({
     nome: cliente?.nome ?? nomeInicial ?? '', documento: cliente?.documento ?? '', telefone: cliente?.telefone ?? '',
     email: cliente?.email ?? '', observacoes: cliente?.observacoes ?? '',
+    ie: cliente?.ie ?? '', contato: cliente?.contato ?? '', pais: cliente?.pais ?? 'Brasil', vendedor_id: cliente?.vendedor_id ?? '',
+    prazo_liberado: cliente?.prazo_liberado ?? false, prazo_dias: String(cliente?.prazo_dias ?? 30),
+    limite_credito: cliente?.limite_credito == null ? '' : String(cliente.limite_credito).replace('.', ','),
     cep: formatarCEP(cliente?.cep), logradouro: cliente?.logradouro ?? '', numero: cliente?.numero ?? '',
     complemento: cliente?.complemento ?? '', bairro: cliente?.bairro ?? '', cidade: cliente?.cidade ?? '', uf: cliente?.uf ?? '',
     ativo: cliente?.ativo ?? true,
   }))
   const [v, setV] = useState({ placa: '', marca: '', modelo: '', ano: '', chassi: '', serie_motor: '', versao: '', cor: '', combustivel: '' })
   const [salvando, setSalvando] = useState(false)
+  const [equipe, setEquipe] = useState([])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const setVe = (k) => (e) => setV({ ...v, [k]: e.target.value })
 
+  // Lista de vendedores (equipe ativa) para escolher o responsável pelo cliente
+  useEffect(() => {
+    supabase.from('perfis').select('id, nome, ativo').order('nome')
+      .then(({ data }) => setEquipe((data || []).filter((p) => p.ativo || p.id === cliente?.vendedor_id)))
+  }, [cliente?.vendedor_id])
+
   async function salvar(e) {
     e.preventDefault()
+    const prazoDias = Number.parseInt(f.prazo_dias, 10)
+    const limite = String(f.limite_credito).trim() === '' ? null : lerNumero(f.limite_credito)
+    if (admin && (!Number.isInteger(prazoDias) || prazoDias < 0 || prazoDias > 365)) return toasts.erro('O prazo precisa ser de 0 a 365 dias.')
+    if (admin && limite !== null && (!Number.isFinite(limite) || limite < 0)) return toasts.erro('Limite de crédito inválido.')
     setSalvando(true)
     const dados = {
       nome: f.nome.trim(), documento: txt(f.documento), telefone: txt(f.telefone), email: txt(f.email),
       observacoes: txt(f.observacoes), ativo: f.ativo,
       cep: limparCEP(f.cep) || null, logradouro: txt(f.logradouro), numero: txt(f.numero), complemento: txt(f.complemento),
       bairro: txt(f.bairro), cidade: txt(f.cidade), uf: txt(f.uf),
+      ie: txt(f.ie)?.toUpperCase() ?? null, contato: txt(f.contato), pais: txt(f.pais) || 'Brasil', vendedor_id: f.vendedor_id || null,
+      // só o administrador manda os campos de crédito (para funcionário o banco recusaria)
+      ...(admin ? { prazo_liberado: f.prazo_liberado, prazo_dias: prazoDias, limite_credito: limite } : {}),
     }
     const r = novo
       ? await supabase.from('clientes').insert(dados).select().single()
@@ -155,10 +175,40 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
         </label>
         <div className="linha-form">
           <label>CNPJ / CPF<input value={f.documento} onChange={set('documento')} /></label>
-          <label>Telefone / WhatsApp<input value={f.telefone} onChange={set('telefone')} /></label>
+          <label>Inscrição estadual (IE)<input value={f.ie} onChange={set('ie')} placeholder="número ou ISENTO" /></label>
         </div>
-        <label>E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
+        <div className="linha-form tres">
+          <label>Contato<input value={f.contato} onChange={set('contato')} placeholder="pessoa que atende" /></label>
+          <label>Telefone / WhatsApp<input value={f.telefone} onChange={set('telefone')} /></label>
+          <label>E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
+        </div>
+        <label className="estreito">Vendedor responsável
+          <select value={f.vendedor_id} onChange={set('vendedor_id')}>
+            <option value="">— nenhum —</option>
+            {equipe.map((p) => <option key={p.id} value={p.id}>{p.nome || 'sem nome'}{!p.ativo ? ' (inativo)' : ''}</option>)}
+          </select>
+        </label>
         <CamposEndereco f={f} setF={setF} toasts={toasts} />
+        <fieldset className="grupo">
+          <legend>Venda a prazo</legend>
+          {admin ? (
+            <>
+              <label className="check"><input type="checkbox" checked={f.prazo_liberado} onChange={set('prazo_liberado')} /> Liberado para comprar a prazo / boleto</label>
+              {f.prazo_liberado && (
+                <div className="linha-form">
+                  <label>Prazo para pagar (dias)<input inputMode="numeric" value={f.prazo_dias} onChange={set('prazo_dias')} placeholder="30" /></label>
+                  <label>Limite de crédito (R$)<input inputMode="decimal" value={f.limite_credito} onChange={set('limite_credito')} placeholder="vazio = sem limite" /></label>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="dica">
+              {f.prazo_liberado
+                ? `Liberado · prazo ${f.prazo_dias} dias${f.limite_credito ? ` · limite R$ ${f.limite_credito}` : ' · sem limite'}`
+                : 'Não liberado'}. Só um administrador altera.
+            </p>
+          )}
+        </fieldset>
         <label>Observações<input value={f.observacoes} onChange={set('observacoes')} placeholder="ex.: paga com boleto 28 dias" /></label>
 
         {novo && (

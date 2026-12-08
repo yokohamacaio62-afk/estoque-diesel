@@ -22,7 +22,7 @@ import ConsultaPlaca, { termoBuscaModelo } from '../components/ConsultaPlaca.jsx
 import { LOJA } from '../config.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, FORMAS_PAGAMENTO, escHTML, imprimirHTML,
-  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente,
+  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente, somarDias, dataCurta,
 } from '../util.js'
 
 const SELECT_VENDA =
@@ -64,6 +64,8 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
   const [vendaFeita, setVendaFeita] = useState(null)
   const [consultaPlaca, setConsultaPlaca] = useState(null) // texto inicial da placa
   const [pedidoBusca, setPedidoBusca] = useState(null)
+  const [vencimento, setVencimento] = useState('')
+  const [credito, setCredito] = useState(null) // { liberado, prazoDias, limite, emAberto } do cliente escolhido
 
   // estoque sempre atualizado (a lista de produtos recarrega após cada venda)
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
@@ -113,10 +115,39 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
   const temProblema = linhas.some((l) => l.falta || l.invalido)
   const podeFinalizar = linhas.length > 0 && !temProblema && !salvando
   const exigeCliente = forma === 'prazo' || forma === 'boleto'
+  const clienteId = cli.cliente?.id ?? null
+
+  // Venda a prazo/boleto: busca no banco a liberação, o prazo e quanto o cliente já deve.
+  useEffect(() => {
+    setCredito(null)
+    if (!exigeCliente || !clienteId) return
+    let ativo = true
+    ;(async () => {
+      const [c, r] = await Promise.all([
+        supabase.from('clientes').select('prazo_liberado, prazo_dias, limite_credito').eq('id', clienteId).single(),
+        supabase.from('contas_receber').select('valor, valor_pago').eq('cliente_id', clienteId).eq('status', 'aberta'),
+      ])
+      if (!ativo || c.error) return
+      const emAberto = (r.data || []).reduce((s, x) => s + Number(x.valor) - Number(x.valor_pago), 0)
+      setCredito({
+        liberado: c.data.prazo_liberado, prazoDias: Number(c.data.prazo_dias ?? 30),
+        limite: c.data.limite_credito === null ? null : Number(c.data.limite_credito), emAberto,
+      })
+      setVencimento(somarDias(hojeISO(), c.data.prazo_dias ?? 30))
+    })()
+    return () => { ativo = false }
+  }, [exigeCliente, clienteId])
+
+  const semLiberacao = exigeCliente && credito && !credito.liberado
+  const estouraLimite = exigeCliente && credito?.liberado && credito.limite !== null && credito.emAberto + total > credito.limite + 0.005
+  const vencimentoInvalido = exigeCliente && (!vencimento || vencimento < hojeISO())
 
   const finalizar = useCallback(async () => {
     if (!podeFinalizar) return
     if (exigeCliente && !cli.cliente) return toasts.erro('Para venda a prazo ou boleto, escolha o cliente.')
+    if (semLiberacao) return toasts.erro('Este cliente não está liberado para comprar a prazo.')
+    if (estouraLimite) return toasts.erro('Esta venda passa do limite de crédito do cliente.')
+    if (vencimentoInvalido) return toasts.erro('Informe um vencimento a partir de hoje.')
     setSalvando(true)
     const { data: id, error } = await supabase.rpc('registrar_venda', {
       p_itens: linhas.map((l) => ({ produto_id: l.produto.id, quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100 })),
@@ -125,6 +156,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       p_cliente_id: cli.cliente?.id ?? null,
       p_veiculo_id: cli.veiculo?.id ?? null,
       p_observacao: obs.trim() || null,
+      p_vencimento: exigeCliente ? vencimento : null,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
@@ -141,7 +173,8 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setVendaFeita(venda ? { ...venda, vendedor: venda.vendedor || { nome: perfil.nome } } : null)
     setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs(''); setRecebido(''); setForma('dinheiro')
     carregarProdutos()
-  }, [podeFinalizar, exigeCliente, cli, linhas, forma, desconto, obs, total, toasts, carregarProdutos, perfil, cotacaoEmVenda, limparCotacaoEmVenda])
+  }, [podeFinalizar, exigeCliente, cli, linhas, forma, desconto, obs, total, toasts, carregarProdutos, perfil, cotacaoEmVenda, limparCotacaoEmVenda,
+    semLiberacao, estouraLimite, vencimentoInvalido, vencimento])
 
   useEffect(() => {
     const tecla = (e) => { if (e.key === 'F2') { e.preventDefault(); finalizar() } }
@@ -232,6 +265,19 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
             ))}
           </div>
           {exigeCliente && !cli.cliente && <p className="txt-erro pequeno">Escolha o cliente para vender {FORMAS_PAGAMENTO[forma].toLowerCase()}.</p>}
+          {semLiberacao && <p className="txt-erro pequeno">Este cliente não está liberado para comprar a prazo. Um administrador pode liberar no cadastro do cliente.</p>}
+          {exigeCliente && credito?.liberado && (
+            <div className="credito-venda">
+              <label>Vencimento
+                <input type="date" value={vencimento} min={hojeISO()} onChange={(e) => setVencimento(e.target.value)} />
+              </label>
+              <small className="txt-sub">
+                Prazo do cliente: {credito.prazoDias} dias · Em aberto: {moeda(credito.emAberto)}
+                {credito.limite !== null && <> · Limite: {moeda(credito.limite)}</>}
+              </small>
+              {estouraLimite && <p className="txt-erro pequeno">Passa do limite: disponível {moeda(Math.max(0, credito.limite - credito.emAberto))}.</p>}
+            </div>
+          )}
 
           <div className="linha-resumo"><span>Subtotal ({plural(linhas.length, 'item', 'itens')})</span><b>{moeda(subtotal)}</b></div>
           <div className="linha-resumo desconto">
@@ -261,7 +307,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
             <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="opcional" />
           </label>
 
-          <button className="btn primario grande saida-total" disabled={!podeFinalizar} onClick={finalizar}>
+          <button className="btn primario grande saida-total" disabled={!podeFinalizar || semLiberacao || estouraLimite} onClick={finalizar}>
             {salvando ? 'Registrando…' : `Finalizar venda · ${moeda(total)}`}
           </button>
           <p className="dica centro">Atalho: <b>F2</b> finaliza a venda</p>
@@ -281,7 +327,8 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
         <Modal titulo={`Venda #${vendaFeita.id} concluída`} aoFechar={() => setVendaFeita(null)}>
           <div className="venda-ok">
             <div className="venda-ok-total">{moeda(vendaFeita.total)}</div>
-            <p>{FORMAS_PAGAMENTO[vendaFeita.forma_pagamento]} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}</p>
+            <p>{FORMAS_PAGAMENTO[vendaFeita.forma_pagamento]} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}
+              {vendaFeita.vencimento && <> · vence em <b>{dataCurta(vendaFeita.vencimento)}</b></>}</p>
             <div className="acoes-form">
               <button className="btn" onClick={() => imprimirRecibo(vendaFeita)}>Imprimir recibo</button>
               <button className="btn primario" autoFocus onClick={() => setVendaFeita(null)}>Nova venda</button>
@@ -502,6 +549,7 @@ export function imprimirRecibo(v) {
       ${Number(v.desconto) > 0 ? `<tr><td>Desconto</td><td class="num">− ${moeda(v.desconto)}</td></tr>` : ''}
       <tr><td><b>TOTAL</b></td><td class="num"><b>${moeda(v.total)}</b></td></tr>
       <tr><td>Pagamento</td><td class="num">${escHTML(FORMAS_PAGAMENTO[v.forma_pagamento])}</td></tr>
+      ${v.vencimento ? `<tr><td>Vencimento</td><td class="num">${dataCurta(v.vencimento)}</td></tr>` : ''}
     </table>
     ${v.observacao ? `<p>Obs.: ${escHTML(v.observacao)}</p>` : ''}
     <hr>

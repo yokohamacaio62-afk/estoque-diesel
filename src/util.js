@@ -212,3 +212,13 @@ export const formatarNCM = (n) => {
   if (x.length <= 6) return `${x.slice(0, 4)}.${x.slice(4)}`
   return `${x.slice(0, 4)}.${x.slice(4, 6)}.${x.slice(6)}`
 }
+
+// Datas simples (AAAA-MM-DD): soma dias e mostra como DD/MM/AAAA
+export const somarDias = (iso, dias) => {
+  const [a, m, d] = String(iso).split('-').map(Number)
+  const x = new Date(Date.UTC(a, m - 1, d + Number(dias || 0)))
+  return x.toISOString().slice(0, 10)
+}
+export const dataCurta = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
+export const diasEntre = (deISO, ateISO) =>
+  Math.round((Date.parse(ateISO + 'T00:00:00Z') - Date.parse(deISO + 'T00:00:00Z')) / 86400000)

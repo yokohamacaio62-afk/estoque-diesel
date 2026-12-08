@@ -184,6 +184,17 @@ Rode `supabase/v7-ncm-medidas.sql` no SQL Editor.
 - Dá para **buscar a peça pelo NCM** na tela de Peças e no Balcão.
 - A **importação** por planilha aceita as colunas `ncm`, `altura cm`, `largura cm`, `comprimento cm` e `peso kg` (a planilha modelo já vem com elas), e a **exportação** também traz esses dados.
 
+## Atualização V8: dados do cliente, vendedor e venda a prazo (contas a receber)
+
+Rode `supabase/v8-cliente-prazo-receber.sql` no SQL Editor.
+
+- **Cliente:** novos campos **Inscrição estadual (IE)**, **País**, **Contato** (pessoa que atende) e **Vendedor responsável** (alguém da equipe). Na lista de clientes dá para filtrar por vendedor ou por **Meus clientes**.
+- **Venda a prazo:** no cadastro do cliente, o administrador marca se ele pode comprar **a prazo / boleto**, o **prazo em dias** e o **limite de crédito** (vazio = sem limite). Funcionário não consegue mudar isso (o banco bloqueia).
+- **Balcão:** ao escolher **A prazo** ou **Boleto**, aparece o **vencimento** (data de hoje + prazo do cliente, dá para mudar), quanto o cliente já deve e o limite. Cliente não liberado ou venda que passa do limite **não é finalizada**. O recibo mostra o vencimento.
+- **Contas a receber** (novo item no menu): tudo que os clientes devem, com **em aberto, atrasado, vence em 7 dias e recebido no mês**. Botões **Receber** (aceita pagamento parcial), **Cobrar** (abre o WhatsApp do cliente com a mensagem pronta) e **Detalhes**. Administrador pode **desfazer** um recebimento lançado errado e **mudar o vencimento**.
+- Venda cancelada cancela a conta a receber junto. Se o cliente já tinha pago uma parte, combine a devolução.
+- As vendas a prazo/boleto feitas **antes** desta atualização também entram em Contas a receber (vencimento = data da venda + prazo do cliente).
+
 ## Estrutura dos arquivos
 
 ```

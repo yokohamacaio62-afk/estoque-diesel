@@ -30,6 +30,7 @@ import Relatorios from './pages/Relatorios.jsx'
 import Backup from './pages/Backup.jsx'
 import Cotacoes from './pages/Cotacoes.jsx'
 import Financeiro from './pages/Financeiro.jsx'
+import ContasReceber from './pages/ContasReceber.jsx'
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/Toasts.jsx'
 import { estoqueBaixo } from './util.js'
@@ -43,6 +44,7 @@ const PAGINAS = [
   { id: 'cotacoes', titulo: 'Cotações', icone: '✎' },
   { id: 'pecas', titulo: 'Peças', icone: '⚙' },
   { id: 'clientes', titulo: 'Clientes', icone: '⛟' },
+  { id: 'receber', titulo: 'Contas a receber', icone: '⇲' },
   { id: 'movimentacoes', titulo: 'Movimentações', icone: '⇅' },
   { id: 'financeiro', titulo: 'Financeiro', icone: '¤', soAdmin: true, grupo: 'Gestão' },
   { id: 'pedidos', titulo: 'Pedidos de compra', icone: '⎘', soAdmin: true },
@@ -170,6 +172,7 @@ export default function App() {
         {pagina === 'balcao' && <Balcao {...props} />}
         {pagina === 'cotacoes' && <Cotacoes {...props} />}
         {pagina === 'clientes' && <Clientes {...props} />}
+        {pagina === 'receber' && <ContasReceber {...props} />}
         {pagina === 'pedidos' && admin && <Pedidos {...props} />}
         {pagina === 'fornecedores' && admin && <Fornecedores {...props} />}
         {pagina === 'relatorios' && admin && <Relatorios {...props} />}

@@ -9,11 +9,13 @@ import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import Modal from '../components/Modal.jsx'
 import ClienteForm, { VeiculoForm } from '../components/ClienteForm.jsx'
 import { DetalheVenda } from './Balcao.jsx'
-import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO, enderecoCliente } from '../util.js'
+import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO, enderecoCliente, hojeISO } from '../util.js'
 
-export default function Clientes({ admin, toasts }) {
+export default function Clientes({ admin, perfil, toasts, irPara }) {
   const [clientes, setClientes] = useState(null)
   const [veiculos, setVeiculos] = useState([])
+  const [equipe, setEquipe] = useState([])
+  const [vendedor, setVendedor] = useState('') // '' = todos · 'meus' · id do vendedor · 'sem'
   const [busca, setBusca] = useState('')
   const [inativos, setInativos] = useState(false)
   const [novo, setNovo] = useState(false)
@@ -21,11 +23,12 @@ export default function Clientes({ admin, toasts }) {
 
   const carregar = useCallback(async () => {
     try {
-      const [c, v] = await Promise.all([
+      const [c, v, p] = await Promise.all([
         buscarTudo(() => supabase.from('clientes').select('*').order('nome')),
         buscarTudo(() => supabase.from('veiculos').select('*').order('placa')),
+        supabase.from('perfis').select('id, nome, ativo').order('nome'),
       ])
-      setClientes(c); setVeiculos(v)
+      setClientes(c); setVeiculos(v); setEquipe(p.data || [])
     } catch (e) { toasts.erro(mensagemErro(e)); setClientes([]) }
   }, [toasts])
   useEffect(() => { carregar() }, [carregar])
@@ -36,18 +39,23 @@ export default function Clientes({ admin, toasts }) {
     return m
   }, [veiculos])
 
+  const nomeVendedor = useMemo(() => Object.fromEntries(equipe.map((p) => [p.id, p.nome])), [equipe])
+
   const filtrados = useMemo(() => {
     if (!clientes) return []
     const t = normalizar(busca).trim()
     const tc = soAlfanum(busca)
     return clientes.filter((c) => {
       if (!inativos && !c.ativo) return false
+      if (vendedor === 'meus' && c.vendedor_id !== perfil?.id) return false
+      if (vendedor === 'sem' && c.vendedor_id) return false
+      if (vendedor && !['meus', 'sem'].includes(vendedor) && c.vendedor_id !== vendedor) return false
       if (!t) return true
       const vs = veicPorCliente[c.id] || []
-      return normalizar([c.nome, c.documento, c.telefone, c.cidade, c.bairro, ...vs.map((v) => `${v.marca} ${v.modelo} ${v.serie_motor}`)].join(' ')).includes(t) ||
+      return normalizar([c.nome, c.documento, c.telefone, c.cidade, c.bairro, c.contato, c.ie, ...vs.map((v) => `${v.marca} ${v.modelo} ${v.serie_motor}`)].join(' ')).includes(t) ||
         (tc.length >= 2 && vs.some((v) => soAlfanum(v.placa).includes(tc) || (tc.length >= 4 && soAlfanum(v.chassi).includes(tc))))
     })
-  }, [clientes, busca, inativos, veicPorCliente])
+  }, [clientes, busca, inativos, veicPorCliente, vendedor, perfil?.id])
 
   return (
     <section>
@@ -64,6 +72,12 @@ export default function Clientes({ admin, toasts }) {
       <div className="filtros">
         <input className="busca" type="search" placeholder="Buscar por nome, CNPJ, telefone, placa ou modelo…"
           value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+        <select value={vendedor} onChange={(e) => setVendedor(e.target.value)} title="Vendedor responsável">
+          <option value="">Todos os vendedores</option>
+          <option value="meus">Meus clientes</option>
+          <option value="sem">Sem vendedor</option>
+          {equipe.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome || 'sem nome'}</option>)}
+        </select>
         <label className="check"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> Mostrar inativos</label>
       </div>
 
@@ -72,15 +86,16 @@ export default function Clientes({ admin, toasts }) {
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Cliente</th><th>CNPJ / CPF</th><th>Contato</th><th>Veículos</th><th></th></tr></thead>
+            <thead><tr><th>Cliente</th><th>CNPJ / CPF</th><th>Contato</th><th>Vendedor</th><th>Veículos</th><th></th></tr></thead>
             <tbody>
               {filtrados.map((c) => {
                 const vs = veicPorCliente[c.id] || []
                 return (
                   <tr key={c.id} className={!c.ativo ? 'inativo' : ''}>
-                    <td data-r="Cliente" className="col-desc"><strong>{c.nome}</strong>{c.cidade && <small className="sub">{c.cidade}</small>}</td>
+                    <td data-r="Cliente" className="col-desc"><strong>{c.nome}</strong>{c.prazo_liberado && <span className="tag entrada" title="Liberado para comprar a prazo">a prazo</span>}{c.cidade && <small className="sub">{[c.cidade, c.uf].filter(Boolean).join(' - ')}</small>}</td>
                     <td data-r="CNPJ/CPF" className="mono">{c.documento}</td>
-                    <td data-r="Contato">{c.telefone}{c.email && <small className="sub">{c.email}</small>}</td>
+                    <td data-r="Contato">{c.contato && <strong>{c.contato}</strong>}{c.contato && c.telefone ? <small className="sub">{c.telefone}</small> : c.telefone}{c.email && <small className="sub">{c.email}</small>}</td>
+                    <td data-r="Vendedor">{nomeVendedor[c.vendedor_id] || <span className="txt-sub">—</span>}</td>
                     <td data-r="Veículos">
                       <div className="placas">
                         {vs.slice(0, 4).map((v) => <span key={v.id} className="placa" title={v.modelo}>{v.placa || v.modelo}</span>)}
@@ -102,14 +117,14 @@ export default function Clientes({ admin, toasts }) {
       )}
       {aberto && (
         <DetalheCliente cliente={clientes.find((c) => c.id === aberto.id) || aberto}
-          veiculos={veicPorCliente[aberto.id] || []} admin={admin} toasts={toasts}
+          veiculos={veicPorCliente[aberto.id] || []} admin={admin} toasts={toasts} nomeVendedor={nomeVendedor} irPara={irPara}
           aoFechar={() => setAberto(null)} recarregar={carregar} />
       )}
     </section>
   )
 }
 
-function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar }) {
+function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar, nomeVendedor = {}, irPara }) {
   const [editando, setEditando] = useState(false)
   const [veicForm, setVeicForm] = useState(null) // veiculo | 'novo'
   const [filtroVeic, setFiltroVeic] = useState('')
@@ -125,6 +140,21 @@ function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar
     setVendas(data || [])
   }, [cliente.id, toasts])
   useEffect(() => { carregarVendas() }, [carregarVendas])
+
+  // Contas a receber em aberto deste cliente
+  const [aReceber, setAReceber] = useState(null)
+  useEffect(() => {
+    supabase.from('contas_receber').select('valor, valor_pago, vencimento').eq('cliente_id', cliente.id).eq('status', 'aberta')
+      .then(({ data }) => {
+        const l = data || []
+        const hoje = hojeISO()
+        setAReceber({
+          total: l.reduce((s, x) => s + Number(x.valor) - Number(x.valor_pago), 0),
+          atrasado: l.filter((x) => x.vencimento < hoje).reduce((s, x) => s + Number(x.valor) - Number(x.valor_pago), 0),
+          qtd: l.length,
+        })
+      })
+  }, [cliente.id, vendas])
 
   const lista = (vendas || []).filter((v) => !filtroVeic || String(v.veiculo_id) === filtroVeic)
   const concluidas = lista.filter((v) => v.status === 'concluida')
@@ -151,7 +181,21 @@ function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar
         <div><small>Total comprado</small><b>{moeda(totalGasto)}</b></div>
         <div><button className="btn mini" onClick={() => setEditando(true)}>Editar dados</button></div>
       </div>
-      {enderecoCliente(cliente) && <p className="dica">Endereço: {enderecoCliente(cliente)}</p>}
+      <div className="detalhe-cab">
+        <div><small>Contato</small><b>{cliente.contato || '—'}</b></div>
+        <div><small>Inscrição estadual</small><b>{cliente.ie || '—'}</b></div>
+        <div><small>Vendedor</small><b>{nomeVendedor[cliente.vendedor_id] || '—'}</b></div>
+        <div><small>A prazo</small><b>{cliente.prazo_liberado
+          ? `${cliente.prazo_dias} dias${cliente.limite_credito != null ? ' · limite ' + moeda(cliente.limite_credito) : ''}`
+          : 'não liberado'}</b></div>
+        {aReceber && aReceber.qtd > 0 && (
+          <div><small>Deve</small><b className={aReceber.atrasado > 0 ? 'txt-erro' : ''}>{moeda(aReceber.total)}{aReceber.atrasado > 0 && ` (${moeda(aReceber.atrasado)} atrasado)`}</b></div>
+        )}
+        {aReceber && aReceber.qtd > 0 && irPara && (
+          <div><button className="btn mini" onClick={() => { aoFechar(); irPara('receber') }}>Ver contas a receber</button></div>
+        )}
+      </div>
+      {enderecoCliente(cliente) && <p className="dica">Endereço: {enderecoCliente(cliente)}{cliente.pais && cliente.pais !== 'Brasil' ? ` — ${cliente.pais}` : ''}</p>}
       {cliente.observacoes && <p className="dica">Obs.: {cliente.observacoes}</p>}
 
       <h3 className="titulo-secao">Veículos <button className="btn mini" onClick={() => setVeicForm('novo')}>+ Veículo</button></h3>
