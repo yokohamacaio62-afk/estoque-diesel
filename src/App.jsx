@@ -41,7 +41,7 @@ import { LOJA } from './config.js'
 const PAGINAS = [
   { id: 'painel', titulo: 'Painel', icone: '◧' },
   { id: 'balcao', titulo: 'Balcão', icone: '$' },
-  { id: 'cotacoes', titulo: 'Cotações', icone: '✎' },
+  { id: 'cotacoes', titulo: 'Orçamentos', icone: '✎' },
   { id: 'pecas', titulo: 'Peças', icone: '⚙' },
   { id: 'clientes', titulo: 'Clientes', icone: '⛟' },
   { id: 'receber', titulo: 'Contas a receber', icone: '⇲' },

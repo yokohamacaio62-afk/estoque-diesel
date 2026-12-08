@@ -4,7 +4,7 @@
 >
 > 🌐 **Versão publicada:** https://yokohama-pecas.netlify.app (acesso restrito com login, pois usa dados reais da loja)
 
-Sistema web de **estoque, vendas no balcão, cotações, compras e financeiro**, com controle de acesso por perfil. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
+Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a receber e financeiro**, com controle de acesso por perfil. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -21,7 +21,10 @@ Sistema web de **estoque, vendas no balcão, cotações, compras e financeiro**,
 - **Peças:** código interno, código original (OEM), código do fabricante, marca, aplicação por veículo, localização na prateleira, foto e estoque mínimo.
 - **Busca rápida:** encontra a peça por qualquer código (ignorando pontos, traços e espaços), pela descrição, pela marca ou pelo veículo.
 - **Balcão:** venda com cliente e veículo, desconto, forma de pagamento e recibo para impressão.
-- **Cotações:** orçamentos para clientes, com envio do texto pronto pelo WhatsApp.
+- **Orçamentos:** com envio do texto pronto pelo WhatsApp e, para o administrador, a **margem de lucro de cada peça** e do orçamento inteiro.
+- **Clientes:** endereço completo com busca automática pelo CEP, inscrição estadual, contato, vendedor responsável e veículos com chassi e série do motor.
+- **Venda a prazo e contas a receber:** liberação, prazo e limite de crédito por cliente (validados no banco), vencimento, pagamentos parciais, cobrança pelo WhatsApp e controle de atrasados.
+- **Dados fiscais da peça:** NCM, medidas e peso.
 - **Pedidos de compra:** pedido ao fornecedor e entrada no estoque quando a mercadoria chega.
 - **Movimentações:** histórico de toda entrada, saída e ajuste, com quem fez, quando e o documento (NF/OS).
 - **Financeiro:** despesas fixas e variáveis, lucro líquido, margem e ponto de equilíbrio do mês.
@@ -55,13 +58,13 @@ Sistema web de **estoque, vendas no balcão, cotações, compras e financeiro**,
 
 ```
 ├── src/
-│   ├── pages/        # Painel, Balcão, Cotações, Peças, Financeiro, Pedidos, Relatórios...
+│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Contas a receber, Financeiro...
 │   ├── components/   # Busca de peça, formulários, gráficos, etiquetas...
 │   ├── config.js     # Dados da loja (lidos do .env)
 │   └── supabase.js   # Conexão com o banco
 └── supabase/
     ├── schema.sql    # Tabelas, regras e RLS (base)
-    ├── v2...v5.sql   # Evoluções: vendas, placa, cotações, financeiro, backup
+    ├── v2...v8.sql   # Evoluções: vendas, placa, orçamentos, financeiro, backup, endereço, NCM, contas a receber
     └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa
 ```
 
@@ -80,7 +83,8 @@ npm run dev
 ## 🗺️ Roadmap
 
 - [x] Estoque, movimentações e controle de acesso por perfil
-- [x] Balcão, cotações, pedidos de compra e financeiro
+- [x] Balcão, orçamentos, pedidos de compra e financeiro
+- [x] Venda a prazo com contas a receber
 - [x] Deploy no Netlify
 - [ ] Testes na loja e ajustes a partir do uso real
 - [ ] **Assistente virtual com IA (RAG)** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")

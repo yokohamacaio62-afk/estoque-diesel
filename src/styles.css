@@ -484,3 +484,12 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .credito-venda { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: var(--raio); background: #faf8f4; }
 .credito-venda label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
 .col-desc .tag { margin-left: 6px; vertical-align: middle; }
+
+/* Orçamento: observação ocupa 3 colunas; margem de lucro por peça (só admin) */
+.span3 { grid-column: span 3; }
+@media (max-width: 900px) { .span3 { grid-column: span 2; } }
+@media (max-width: 720px) { .span3 { grid-column: auto; } }
+.margem { font-weight: 600; font-size: 12px; padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+.margem.boa { color: var(--verde); background: var(--verde-claro); }
+.margem.baixa { color: #9a6400; background: var(--laranja-claro); }
+.margem.negativa { color: var(--vermelho); background: var(--vermelho-claro); }

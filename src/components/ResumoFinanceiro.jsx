@@ -29,7 +29,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
           .eq('status', 'concluida').gte('criado_em', ini.toISOString())),
         buscarTudo(() => supabase.from('despesas').select('valor').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
         supabase.from('despesas').select('id, descricao, valor, data').eq('pago', false).lte('data', somaDias(hoje, 7)).order('data').limit(8),
-        supabase.from('cotacoes').select('total, valido_ate').eq('status', 'aberta'),
+        supabase.from('cotacoes').select('total').eq('status', 'aberta'),
       ])
       if (contas.error) throw contas.error
       const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
@@ -42,7 +42,6 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
         equilibrio: margem && margem > 0 ? despesas / margem : null,
         contas: contas.data || [], hoje,
         cotQtd: abertas.length, cotValor: abertas.reduce((s, c) => s + Number(c.total), 0),
-        cotVencidas: abertas.filter((c) => c.valido_ate && c.valido_ate < hoje).length,
       })
     } catch (e) {
       // se o financeiro (v5) ainda não foi instalado, o quadro simplesmente não aparece
@@ -117,10 +116,9 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
           {r.contas.length >= 8 && <button className="btn-link" onClick={() => irPara('financeiro')}>ver todas as contas no Financeiro →</button>}
         </div>
         <button className="cotacoes-abertas" onClick={() => irPara('cotacoes')}>
-          <small>Cotações em aberto</small>
+          <small>Orçamentos em aberto</small>
           <b>{r.cotQtd}</b>
           <span>{moeda(r.cotValor)} esperando resposta</span>
-          {r.cotVencidas > 0 && <span className="txt-erro">{plural(r.cotVencidas, 'vencida', 'vencidas')} — vale ligar pro cliente</span>}
         </button>
       </div>
     </div>

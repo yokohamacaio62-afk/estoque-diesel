@@ -83,9 +83,9 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setCli({ cliente: c.clientes || null, veiculo: c.veiculos || null })
     setDescontoPct(false)
     setDescontoTxt(Number(c.desconto) > 0 ? Number(c.desconto).toFixed(2).replace('.', ',') : '')
-    setObs(`Cotação #${c.id}${!c.clientes && c.contato_nome ? ' · ' + c.contato_nome : ''}`)
+    setObs(`Orçamento #${c.id}${!c.clientes && c.contato_nome ? ' · ' + c.contato_nome : ''}`)
     const fora = c.cotacao_itens.length - comCadastro.length
-    if (fora > 0) toasts.erro(`${fora} item(ns) da cotação não têm cadastro no estoque e ficaram de fora. Cadastre a peça para vender.`)
+    if (fora > 0) toasts.erro(`${fora} item(ns) do orçamento não têm cadastro no estoque e ficaram de fora. Cadastre a peça para vender.`)
   }, [cotacaoEmVenda?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function adicionar(p) {
@@ -165,8 +165,8 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       const r = await supabase.from('cotacoes')
         .update({ status: 'vendida', venda_id: id, fechada_em: new Date().toISOString(), motivo_perda: null })
         .eq('id', cotacaoEmVenda.id)
-      if (r.error) toasts.erro('A venda foi feita, mas a cotação não foi marcada: ' + mensagemErro(r.error))
-      else toasts.ok(`Cotação #${cotacaoEmVenda.id} marcada como “virou venda”.`)
+      if (r.error) toasts.erro('A venda foi feita, mas o orçamento não foi marcado: ' + mensagemErro(r.error))
+      else toasts.ok(`Orçamento #${cotacaoEmVenda.id} marcado como “virou venda”.`)
       limparCotacaoEmVenda()
     }
     const { data: venda } = await supabase.from('vendas').select(SELECT_VENDA).eq('id', id).single()
@@ -187,7 +187,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       <div className="balcao-itens">
         {cotacaoEmVenda && (
           <div className="faixa-cotacao">
-            <span>Vendendo a <b>cotação #{cotacaoEmVenda.id}</b> — confira as peças e finalize. A cotação será marcada como “virou venda”.</span>
+            <span>Vendendo o <b>orçamento #{cotacaoEmVenda.id}</b> — confira as peças e finalize. O orçamento será marcado como “virou venda”.</span>
             <button type="button" className="btn mini" onClick={() => {
               limparCotacaoEmVenda(); setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs('')
             }}>Desistir</button>

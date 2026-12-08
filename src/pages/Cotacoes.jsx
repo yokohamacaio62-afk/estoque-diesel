@@ -34,14 +34,22 @@ export const MOTIVOS_PERDA = [
 ]
 
 const dataBR = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '')
-const vencida = (c) => c.status === 'aberta' && c.valido_ate && c.valido_ate < hojeISO()
+// Orçamento não tem mais data de validade (a coluna valido_ate continua no banco, sem uso).
 const nomeCliente = (c) => c.clientes?.nome || c.contato_nome || 'Sem nome'
 
 function Situacao({ c }) {
   if (c.status === 'vendida') return <span className="tag entrada">virou venda</span>
   if (c.status === 'perdida') return <span className="tag saida">não virou</span>
-  if (vencida(c)) return <span className="tag pedido-aberto">vencida</span>
   return <span className="tag ajuste">em aberto</span>
+}
+
+const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + '%'
+
+// Margem de lucro da peça com o preço do orçamento (custo atual da peça). Só o administrador vê.
+function Margem({ preco, custo }) {
+  if (custo === null || !(preco > 0)) return <span className="txt-sub">—</span>
+  const m = (preco - custo) / preco
+  return <span className={'margem ' + (m < 0 ? 'negativa' : m < 0.15 ? 'baixa' : 'boa')} title={`custo ${moeda(custo)}`}>{pct(m)}</span>
 }
 
 export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
@@ -93,26 +101,26 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
 
   function exportar() {
     baixarArquivo(gerarCSV(filtradas, [
-      { titulo: 'cotacao', valor: (c) => c.id },
+      { titulo: 'orcamento', valor: (c) => c.id },
       { titulo: 'data', valor: (c) => quando(c.criado_em) },
       { titulo: 'cliente', valor: nomeCliente },
       { titulo: 'telefone', valor: (c) => c.contato_telefone || c.clientes?.telefone },
       { titulo: 'placa', valor: (c) => c.veiculos?.placa },
       { titulo: 'total', valor: (c) => String(c.total).replace('.', ',') },
-      { titulo: 'situacao', valor: (c) => (c.status === 'vendida' ? 'virou venda' : c.status === 'perdida' ? 'nao virou' : vencida(c) ? 'vencida' : 'em aberto') },
+      { titulo: 'situacao', valor: (c) => (c.status === 'vendida' ? 'virou venda' : c.status === 'perdida' ? 'nao virou' : 'em aberto') },
       { titulo: 'motivo', valor: (c) => c.motivo_perda },
       { titulo: 'venda', valor: (c) => c.venda_id },
       { titulo: 'vendedor', valor: (c) => c.vendedor?.nome },
-    ]), `cotacoes-${de}-a-${ate}.csv`)
+    ]), `orcamentos-${de}-a-${ate}.csv`)
   }
 
   return (
     <section>
       <header className="topo-pagina">
-        <div><h1>Cotações</h1><p className="sub-titulo">Orçamentos para o cliente — e se viraram venda ou não</p></div>
+        <div><h1>Orçamentos</h1><p className="sub-titulo">Orçamentos para o cliente — e se viraram venda ou não</p></div>
         <div className="botoes-topo">
           <button className="btn" onClick={exportar} disabled={!filtradas.length}>Exportar CSV</button>
-          <button className="btn primario" onClick={() => setEditando('nova')}>+ Nova cotação</button>
+          <button className="btn primario" onClick={() => setEditando('nova')}>+ Novo orçamento</button>
         </div>
       </header>
 
@@ -122,7 +130,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
         <div className="card"><small>Não viraram</small><strong>{n.perdidas.length}</strong><span>{moeda(n.valorPerdido)} perdidos</span></div>
         <div className="card destaque"><small>Taxa de conversão</small>
           <strong>{n.conversao === null ? '—' : (n.conversao * 100).toFixed(0) + '%'}</strong>
-          <span>{n.motivos.length ? 'principal motivo: ' + n.motivos[0][0].toLowerCase() : 'das cotações fechadas'}</span></div>
+          <span>{n.motivos.length ? 'principal motivo: ' + n.motivos[0][0].toLowerCase() : 'dos orçamentos fechados'}</span></div>
       </div>
 
       <div className="filtros">
@@ -143,7 +151,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
       )}
 
       {!lista ? <p>Carregando…</p> : filtradas.length === 0 ? (
-        <div className="vazio">Nenhuma cotação aqui. Clique em <b>+ Nova cotação</b>.</div>
+        <div className="vazio">Nenhum orçamento aqui. Clique em <b>+ Novo orçamento</b>.</div>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -152,7 +160,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
               {filtradas.map((c) => (
                 <tr key={c.id} className={c.status !== 'aberta' ? 'fechada' : ''}>
                   <td data-r="Nº" className="mono">#{c.id}</td>
-                  <td data-r="Data">{quando(c.criado_em)}{c.valido_ate && c.status === 'aberta' && <small className="sub">válida até {dataBR(c.valido_ate)}</small>}</td>
+                  <td data-r="Data">{quando(c.criado_em)}</td>
                   <td data-r="Cliente">
                     {nomeCliente(c)}
                     <small className="sub">{[c.veiculos?.placa, c.veiculos && [c.veiculos.marca, c.veiculos.modelo].filter(Boolean).join(' '), c.contato_telefone].filter(Boolean).join(' · ')}</small>
@@ -173,7 +181,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
       )}
 
       {editando && (
-        <CotacaoForm cotacao={editando === 'nova' ? null : editando} produtos={produtos} toasts={toasts}
+        <CotacaoForm cotacao={editando === 'nova' ? null : editando} produtos={produtos} admin={admin} toasts={toasts}
           aoFechar={() => setEditando(null)}
           aoSalvar={async (id) => {
             setEditando(null); await carregar()
@@ -192,7 +200,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
 }
 
 // ---------------------------------------------------------------------
-function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
+function CotacaoForm({ cotacao, produtos, admin, toasts, aoFechar, aoSalvar }) {
   const [itens, setItens] = useState(() => (cotacao?.cotacao_itens || []).map((i) => ({
     chave: 'i' + i.id, produto_id: i.produto_id, codigo: i.codigo || '', descricao: i.descricao,
     quantidade: String(i.quantidade).replace('.', ','), preco: Number(i.preco_unitario).toFixed(2).replace('.', ','),
@@ -200,7 +208,6 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
   const [cli, setCli] = useState({ cliente: cotacao?.clientes || null, veiculo: cotacao?.veiculos || null })
   const [contato, setContato] = useState({ nome: cotacao?.contato_nome || '', telefone: cotacao?.contato_telefone || '' })
   const [descontoTxt, setDescontoTxt] = useState(cotacao && Number(cotacao.desconto) ? Number(cotacao.desconto).toFixed(2).replace('.', ',') : '')
-  const [validade, setValidade] = useState(cotacao?.valido_ate || (() => { const d = new Date(Date.now() + 7 * 864e5); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) })())
   const [obs, setObs] = useState(cotacao?.observacao || '')
   const [consulta, setConsulta] = useState(null)
   const [pedidoBusca, setPedidoBusca] = useState(null)
@@ -220,6 +227,12 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
   const subtotal = linhas.reduce((s, l) => s + (Number.isFinite(l.q * l.pr) ? l.q * l.pr : 0), 0)
   const desconto = Math.min(subtotal, Math.max(0, lerNumero(descontoTxt) || 0))
   const total = Math.round((subtotal - desconto) * 100) / 100
+  // Margem do orçamento (só peças cadastradas; o desconto é tirado proporcionalmente)
+  const comCusto = linhas.filter((l) => l.produto_id && porId[l.produto_id] && Number.isFinite(l.q * l.pr))
+  const vendaCad = comCusto.reduce((s, l) => s + l.q * l.pr, 0)
+  const custoCad = comCusto.reduce((s, l) => s + l.q * Number(porId[l.produto_id].custo || 0), 0)
+  const vendaCadLiq = subtotal > 0 ? vendaCad * (total / subtotal) : 0
+  const margemTotal = vendaCadLiq > 0 ? (vendaCadLiq - custoCad) / vendaCadLiq : null
 
   async function salvar() {
     if (!linhas.length) return toasts.erro('Adicione ao menos uma peça.')
@@ -230,7 +243,7 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
       cliente_id: cli.cliente?.id ?? null, veiculo_id: cli.veiculo?.id ?? null,
       contato_nome: contato.nome.trim() || null, contato_telefone: contato.telefone.trim() || null,
       subtotal: Math.round(subtotal * 100) / 100, desconto: Math.round(desconto * 100) / 100, total,
-      valido_ate: validade || null, observacao: obs.trim() || null,
+      valido_ate: null, observacao: obs.trim() || null,
     }
     try {
       let id = cotacao?.id
@@ -249,13 +262,13 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
         quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100,
       })))
       if (ins.error) throw ins.error
-      toasts.ok(`Cotação #${id} salva.`)
+      toasts.ok(`Orçamento #${id} salvo.`)
       aoSalvar(id)
     } catch (e) { toasts.erro(mensagemErro(e)); setSalvando(false) }
   }
 
   return (
-    <Modal titulo={cotacao ? `Editar cotação #${cotacao.id}` : 'Nova cotação'} aoFechar={aoFechar} largo>
+    <Modal titulo={cotacao ? `Editar orçamento #${cotacao.id}` : 'Novo orçamento'} aoFechar={aoFechar} largo>
       <div className="form">
         <div className="linha-form">
           <div>
@@ -285,7 +298,7 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
         {linhas.length > 0 && (
           <div className="tabela-rolagem">
             <table className="tabela compacta">
-              <thead><tr><th>Peça</th><th className="num">Estoque</th><th className="num">Qtd</th><th className="num">Preço un.</th><th className="num">Total</th><th></th></tr></thead>
+              <thead><tr><th>Peça</th><th className="num">Estoque</th><th className="num">Qtd</th><th className="num">Preço un.</th>{admin && <th className="num" title="Lucro sobre o preço de venda: (preço − custo) ÷ preço">Margem</th>}<th className="num">Total</th><th></th></tr></thead>
               <tbody>
                 {linhas.map((l) => {
                   const p = l.produto_id ? porId[l.produto_id] : null
@@ -305,6 +318,7 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
                       <td className="num">{p ? <span className={'saldo' + (Number(p.estoque) < l.q ? ' zerado' : '')}>{qtd(p.estoque)}</span> : '—'}</td>
                       <td className="num"><input className="inline num-input" inputMode="decimal" value={l.quantidade} onChange={(e) => alterar(l.chave, 'quantidade', e.target.value)} /></td>
                       <td className="num"><input className="inline num-input" inputMode="decimal" value={l.preco} placeholder="0,00" onChange={(e) => alterar(l.chave, 'preco', e.target.value)} /></td>
+                      {admin && <td className="num"><Margem preco={l.pr} custo={p ? Number(p.custo || 0) : null} /></td>}
                       <td className="num">{Number.isFinite(l.q * l.pr) ? moeda(l.q * l.pr) : '—'}</td>
                       <td className="acoes"><button type="button" className="btn mini perigo" onClick={() => setItens((x) => x.filter((y) => y.chave !== l.chave))}>✕</button></td>
                     </tr>
@@ -317,15 +331,15 @@ function CotacaoForm({ cotacao, produtos, toasts, aoFechar, aoSalvar }) {
 
         <div className="linha-form quatro">
           <label>Desconto (R$)<input inputMode="decimal" value={descontoTxt} onChange={(e) => setDescontoTxt(e.target.value)} placeholder="0,00" /></label>
-          <label>Válida até<input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} /></label>
-          <label className="span2">Observação<input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="prazo de entrega, condição de pagamento…" /></label>
+          <label className="span3">Observação<input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="prazo de entrega, condição de pagamento…" /></label>
         </div>
 
         <div className="acoes-form">
-          <span className="total-cotacao">Total <b>{moeda(total)}</b>{desconto > 0 && <small className="txt-sub"> (desconto {moeda(desconto)})</small>}</span>
+          <span className="total-cotacao">Total <b>{moeda(total)}</b>{desconto > 0 && <small className="txt-sub"> (desconto {moeda(desconto)})</small>}
+            {admin && margemTotal !== null && <small className={'txt-sub' + (margemTotal < 0 ? ' txt-erro' : '')}> · margem do orçamento {pct(margemTotal)} (lucro {moeda(vendaCadLiq - custoCad)})</small>}</span>
           <span className="espaco" />
           <button type="button" className="btn" onClick={aoFechar}>Cancelar</button>
-          <button type="button" className="btn primario" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar cotação'}</button>
+          <button type="button" className="btn primario" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar orçamento'}</button>
         </div>
       </div>
       {consulta !== null && (
@@ -353,21 +367,20 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
   }
 
   async function excluir() {
-    if (!confirm(`Excluir a cotação #${c.id}?`)) return
+    if (!confirm(`Excluir o orçamento #${c.id}?`)) return
     const { error } = await supabase.from('cotacoes').delete().eq('id', c.id)
     if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok('Cotação excluída.'); aoFechar(); aoMudar()
+    toasts.ok('Orçamento excluído.'); aoFechar(); aoMudar()
   }
 
   return (
-    <Modal titulo={`Cotação #${c.id}`} aoFechar={aoFechar} largo>
+    <Modal titulo={`Orçamento #${c.id}`} aoFechar={aoFechar} largo>
       <div className="detalhe-cab">
         <div><small>Situação</small><b><Situacao c={c} /></b></div>
         <div><small>Cliente</small><b>{nomeCliente(c)}</b></div>
         {telefone && <div><small>Telefone</small><b>{telefone}</b></div>}
         {c.veiculos && <div><small>Veículo</small><b>{c.veiculos.placa} {[c.veiculos.marca, c.veiculos.modelo].filter(Boolean).join(' ')}</b></div>}
-        <div><small>Criada</small><b>{quando(c.criado_em)}</b></div>
-        {c.valido_ate && <div><small>Válida até</small><b>{dataBR(c.valido_ate)}</b></div>}
+        <div><small>Criado</small><b>{quando(c.criado_em)}</b></div>
         <div><small>Atendente</small><b>{c.vendedor?.nome || '—'}</b></div>
       </div>
       {c.status === 'perdida' && <p className="caixa-erro">Não virou venda{c.motivo_perda ? `: ${c.motivo_perda}` : ''}{c.fechada_em ? ` — ${quando(c.fechada_em)}` : ''}</p>}
@@ -375,7 +388,7 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
 
       <div className="tabela-rolagem">
         <table className="tabela compacta">
-          <thead><tr><th>Peça</th><th className="num">Qtd</th><th className="num">Preço</th><th className="num">Total</th><th className="num">Estoque hoje</th></tr></thead>
+          <thead><tr><th>Peça</th><th className="num">Qtd</th><th className="num">Preço</th>{admin && <th className="num">Margem</th>}<th className="num">Total</th><th className="num">Estoque hoje</th></tr></thead>
           <tbody>
             {c.cotacao_itens.map((i) => {
               const p = i.produto_id ? porId[i.produto_id] : null
@@ -384,6 +397,7 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
                   <td>{i.codigo && <span className="codigo">{i.codigo}</span>} {i.descricao} {!i.produto_id && <span className="tag pedido-aberto">sem cadastro</span>}</td>
                   <td className="num">{qtd(i.quantidade)}</td>
                   <td className="num">{moeda(i.preco_unitario)}</td>
+                  {admin && <td className="num"><Margem preco={Number(i.preco_unitario)} custo={p ? Number(p.custo || 0) : null} /></td>}
                   <td className="num">{moeda(Number(i.quantidade) * Number(i.preco_unitario))}</td>
                   <td className="num">{p ? <span className={'saldo' + (Number(p.estoque) < Number(i.quantidade) ? ' zerado' : '')}>{qtd(p.estoque)}</span> : '—'}</td>
                 </tr>
@@ -416,12 +430,11 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
             <button className="btn" onClick={aoEditar}>Editar</button>
             <button className="btn perigo" onClick={() => setPerdendo(true)}>Não virou venda</button>
             <button className="btn primario entrada" onClick={() => {
-              if (vencida(c) && !confirm(`Esta cotação venceu em ${dataBR(c.valido_ate)}. Os preços podem ter mudado — o Balcão vai abrir com os preços da cotação, e você pode ajustar. Continuar?`)) return
               aoVender(c)
             }}>Virou venda →</button>
           </>
         ) : (
-          <button className="btn" onClick={() => mudar({ status: 'aberta', motivo_perda: null, fechada_em: null, venda_id: null }, 'Cotação reaberta.')}
+          <button className="btn" onClick={() => mudar({ status: 'aberta', motivo_perda: null, fechada_em: null, venda_id: null }, 'Orçamento reaberto.')}
             disabled={c.status === 'vendida' && !!c.venda_id}
             title={c.status === 'vendida' && c.venda_id ? 'Já gerou uma venda; para desfazer, cancele a venda.' : ''}>
             Reabrir
@@ -429,12 +442,12 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
         )}
       </div>
       {c.status === 'aberta' && (
-        <p className="dica direita">“Virou venda” abre o Balcão com as peças desta cotação — é só conferir e finalizar.</p>
+        <p className="dica direita">“Virou venda” abre o Balcão com as peças deste orçamento — é só conferir e finalizar.</p>
       )}
 
       {perdendo && (
         <MotivoPerda aoFechar={() => setPerdendo(false)}
-          aoConfirmar={(motivo) => { setPerdendo(false); mudar({ status: 'perdida', motivo_perda: motivo, fechada_em: new Date().toISOString() }, `Cotação #${c.id} marcada como não vendida.`) }} />
+          aoConfirmar={(motivo) => { setPerdendo(false); mudar({ status: 'perdida', motivo_perda: motivo, fechada_em: new Date().toISOString() }, `Orçamento #${c.id} marcado como não vendido.`) }} />
       )}
     </Modal>
   )
@@ -466,9 +479,9 @@ function MotivoPerda({ aoFechar, aoConfirmar }) {
 function textoCotacao(c) {
   const itens = c.cotacao_itens.map((i) => `• ${qtd(i.quantidade)}× ${i.descricao} — ${moeda(Number(i.quantidade) * Number(i.preco_unitario))}`)
   const veic = c.veiculos ? `\nVeículo: ${[c.veiculos.placa, c.veiculos.marca, c.veiculos.modelo].filter(Boolean).join(' ')}` : ''
-  return `Olá${c.contato_nome || c.clientes?.nome ? ', ' + (c.contato_nome || c.clientes?.nome) : ''}! Segue a cotação #${c.id} da ${LOJA.nome}:${veic}\n\n${itens.join('\n')}` +
+  return `Olá${c.contato_nome || c.clientes?.nome ? ', ' + (c.contato_nome || c.clientes?.nome) : ''}! Segue o orçamento #${c.id} da ${LOJA.nome}:${veic}\n\n${itens.join('\n')}` +
     (Number(c.desconto) > 0 ? `\nDesconto: − ${moeda(c.desconto)}` : '') +
-    `\n*Total: ${moeda(c.total)}*` + (c.valido_ate ? `\nVálida até ${dataBR(c.valido_ate)}.` : '') +
+    `\n*Total: ${moeda(c.total)}*` +
     (c.observacao ? `\nObs.: ${c.observacao}` : '') + `\n\n${LOJA.nome} · ${LOJA.telefone}`
 }
 
@@ -480,7 +493,7 @@ export function imprimirCotacao(c) {
       <div><h2>${escHTML(LOJA.nome)}</h2><div class="muted">${escHTML([LOJA.razaoSocial, LOJA.documento].filter(Boolean).join(' · '))}</div>
         <div class="muted">${escHTML(LOJA.endereco)}</div><div class="muted">${escHTML(LOJA.telefone)}</div></div>
       <div style="text-align:right"><h2>ORÇAMENTO #${c.id}</h2><div>${escHTML(quando(c.criado_em))}</div>
-        ${c.valido_ate ? `<div>Válido até <b>${dataBR(c.valido_ate)}</b></div>` : ''}</div>
+</div>
     </div>
     <p><b>Cliente:</b> ${escHTML(nomeCliente(c))}${c.contato_telefone || c.clientes?.telefone ? ' · ' + escHTML(c.contato_telefone || c.clientes?.telefone) : ''}
       ${enderecoCliente(c.clientes) ? `<br><b>Endereço:</b> ${escHTML(enderecoCliente(c.clientes))}` : ''}

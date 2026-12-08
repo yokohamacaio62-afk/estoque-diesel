@@ -195,6 +195,14 @@ Rode `supabase/v8-cliente-prazo-receber.sql` no SQL Editor.
 - Venda cancelada cancela a conta a receber junto. Se o cliente já tinha pago uma parte, combine a devolução.
 - As vendas a prazo/boleto feitas **antes** desta atualização também entram em Contas a receber (vencimento = data da venda + prazo do cliente).
 
+## Atualização V9: "Cotações" agora se chama "Orçamentos"
+
+Não precisa rodar nada no Supabase, é só publicar o site de novo.
+
+- O menu e as telas passaram a se chamar **Orçamentos** (o nome interno no banco continua `cotacoes`).
+- O campo **"Válida até"** saiu do orçamento (da tela, da impressão e do WhatsApp).
+- O **administrador** vê a **margem de lucro** de cada peça do orçamento — (preço − custo) ÷ preço, usando o custo atual da peça: verde a partir de 15%, amarela abaixo de 15% e vermelha quando o preço está abaixo do custo. Embaixo aparece a margem e o lucro do orçamento inteiro, já com o desconto. Funcionário não vê.
+
 ## Estrutura dos arquivos
 
 ```
