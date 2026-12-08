@@ -176,6 +176,14 @@ Rode `supabase/v6-endereco-chassi.sql` no SQL Editor.
 - **Veículo:** o campo "Nº da frota" foi trocado por **Nº do chassi** e **Série do motor**. Os dois aparecem no cadastro, na busca do Balcão/Cotações (dá para buscar pelo chassi), no recibo e no orçamento.
 - Os números de frota já digitados não se perdem: a atualização copia cada um para as **Observações** do veículo (ex.: "Frota: 12").
 
+## Atualização V7: NCM, medidas e peso da peça
+
+Rode `supabase/v7-ncm-medidas.sql` no SQL Editor.
+
+- **Peça:** novo bloco **Fiscal e medidas** com **NCM** (classificação fiscal, 8 números, mostrado como 0000.00.00), **altura, largura e comprimento** em centímetros e **peso** em quilos. Todos são opcionais.
+- Dá para **buscar a peça pelo NCM** na tela de Peças e no Balcão.
+- A **importação** por planilha aceita as colunas `ncm`, `altura cm`, `largura cm`, `comprimento cm` e `peso kg` (a planilha modelo já vem com elas), e a **exportação** também traz esses dados.
+
 ## Estrutura dos arquivos
 
 ```

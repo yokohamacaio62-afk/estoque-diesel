@@ -53,7 +53,7 @@ export function combinaBusca(produto, termo) {
   const palavras = t.split(/\s+/).filter(Boolean)
   if (palavras.every((p) => texto.includes(p))) return true
   if (tc.length >= 3) {
-    return [produto.codigo, produto.codigo_original, produto.codigo_fabricante]
+    return [produto.codigo, produto.codigo_original, produto.codigo_fabricante, produto.ncm]
       .some((c) => soAlfanum(c).includes(tc))
   }
   return false
@@ -203,3 +203,12 @@ export function enderecoCliente(c) {
 
 // Chassi em maiúsculas e sem espaços
 export const limparChassi = (s) => String(s || '').toUpperCase().replace(/\s/g, '').slice(0, 17)
+
+// NCM (classificação fiscal): guarda os 8 números e mostra como 0000.00.00
+export const limparNCM = (n) => String(n || '').replace(/\D/g, '').slice(0, 8)
+export const formatarNCM = (n) => {
+  const x = limparNCM(n)
+  if (x.length <= 4) return x
+  if (x.length <= 6) return `${x.slice(0, 4)}.${x.slice(4)}`
+  return `${x.slice(0, 4)}.${x.slice(4, 6)}.${x.slice(6)}`
+}

@@ -9,7 +9,7 @@
 import { useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro } from '../supabase.js'
-import { lerCSV, lerNumero, normalizar, gerarCSV, baixarArquivo } from '../util.js'
+import { lerCSV, lerNumero, normalizar, gerarCSV, baixarArquivo, limparNCM } from '../util.js'
 
 // Nomes de coluna aceitos (sem acento, minúsculo) → campo no banco
 const MAPA = {
@@ -26,8 +26,14 @@ const MAPA = {
   'estoque minimo': 'estoque_minimo', minimo: 'estoque_minimo',
   estoque: 'estoque', quantidade: 'estoque', qtd: 'estoque', saldo: 'estoque',
   observacoes: 'observacoes', obs: 'observacoes',
+  ncm: 'ncm', 'classificacao fiscal': 'ncm',
+  altura: 'altura_cm', 'altura cm': 'altura_cm',
+  largura: 'largura_cm', 'largura cm': 'largura_cm',
+  comprimento: 'comprimento_cm', 'comprimento cm': 'comprimento_cm',
+  peso: 'peso_kg', 'peso kg': 'peso_kg',
 }
 const NUMERICOS = ['custo', 'preco_venda', 'estoque_minimo', 'estoque']
+const MEDIDAS = ['altura_cm', 'largura_cm', 'comprimento_cm', 'peso_kg'] // vazio = não informado
 
 export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
   const [previa, setPrevia] = useState(null)
@@ -35,9 +41,11 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
 
   function baixarModelo() {
     const cols = ['codigo', 'codigo original', 'codigo fabricante', 'descricao', 'marca', 'categoria',
-      'aplicacao', 'localizacao', 'unidade', 'custo', 'preco venda', 'estoque minimo', 'estoque']
+      'aplicacao', 'localizacao', 'unidade', 'custo', 'preco venda', 'estoque minimo', 'estoque',
+      'ncm', 'altura cm', 'largura cm', 'comprimento cm', 'peso kg']
     const ex = ['FO-0001', 'A6511800109', 'W 712/80', 'Filtro de óleo', 'Mann', 'Filtros',
-      'Sprinter 415/515 CDI', 'A1', 'UN', '28,50', '49,90', '5', '12']
+      'Sprinter 415/515 CDI', 'A1', 'UN', '28,50', '49,90', '5', '12',
+      '8421.23.00', '10', '9', '9', '0,350']
     baixarArquivo(gerarCSV([ex], cols.map((c, i) => ({ titulo: c, valor: (l) => l[i] }))), 'modelo-importacao.csv')
   }
 
@@ -64,6 +72,16 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
           reg[n] = lerNumero(reg[n])
           if (!Number.isFinite(reg[n]) || reg[n] < 0) return erros.push(`Linha ${i + 2}: valor inválido em ${n}`)
         }
+      }
+      for (const m of MEDIDAS) {
+        if (reg[m] !== undefined && reg[m] !== '') {
+          reg[m] = lerNumero(reg[m])
+          if (!Number.isFinite(reg[m]) || reg[m] < 0) return erros.push(`Linha ${i + 2}: valor inválido em ${m.replace('_', ' ')}`)
+        }
+      }
+      if (reg.ncm !== undefined && reg.ncm !== '') {
+        reg.ncm = limparNCM(reg.ncm)
+        if (reg.ncm.length !== 8) return erros.push(`Linha ${i + 2}: NCM precisa ter 8 números`)
       }
       if (existentes.has(reg.codigo) || vistos.has(reg.codigo)) return repetidos.push(reg.codigo)
       vistos.add(reg.codigo)

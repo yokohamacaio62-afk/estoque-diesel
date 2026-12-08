@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro } from '../supabase.js'
-import { lerNumero } from '../util.js'
+import { lerNumero, limparNCM, formatarNCM } from '../util.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 
 export const CATEGORIAS = [
@@ -24,7 +24,12 @@ const VAZIO = {
   codigo: '', codigo_original: '', codigo_fabricante: '', descricao: '', marca: '', categoria: '',
   aplicacao: '', localizacao: '', unidade: 'UN', custo: '', preco_venda: '', estoque_minimo: '',
   observacoes: '', ativo: true,
+  ncm: '', altura_cm: '', largura_cm: '', comprimento_cm: '', peso_kg: '',
 }
+
+// Medidas e peso: vazio = não informado; aceita vírgula (12,5)
+const MEDIDAS = ['altura_cm', 'largura_cm', 'comprimento_cm', 'peso_kg']
+const paraTela = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','))
 
 export default function ProdutoForm({ produto, produtos = [], recarregar, toasts, aoFechar, aoSalvar, sugestaoCodigo }) {
   const novo = !produto
@@ -36,6 +41,8 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
           custo: Number(produto.custo || 0).toFixed(2).replace('.', ','),
           preco_venda: Number(produto.preco_venda || 0).toFixed(2).replace('.', ','),
           estoque_minimo: String(produto.estoque_minimo ?? '').replace('.', ','),
+          ncm: formatarNCM(produto.ncm),
+          ...Object.fromEntries(MEDIDAS.map((k) => [k, paraTela(produto[k])])),
         }
       : { ...VAZIO, codigo: sugestaoCodigo || '' }
   )
@@ -52,6 +59,15 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
     }
     if (Object.values(nums).some((n) => !Number.isFinite(n) || n < 0))
       return toasts.erro('Confira os valores de custo, preço e estoque mínimo.')
+    const ncm = limparNCM(f.ncm)
+    if (ncm && ncm.length !== 8) return toasts.erro('O NCM precisa ter 8 números (ex.: 8421.23.00).')
+    const medidas = {}
+    for (const k of MEDIDAS) {
+      if (String(f[k]).trim() === '') { medidas[k] = null; continue }
+      const n = lerNumero(f[k])
+      if (!Number.isFinite(n) || n < 0) return toasts.erro('Confira as medidas e o peso (use números, ex.: 12,5).')
+      medidas[k] = n
+    }
     const ini = lerNumero(estoqueInicial)
     if (novo && (!Number.isFinite(ini) || ini < 0)) return toasts.erro('Estoque inicial inválido.')
 
@@ -68,6 +84,8 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
       unidade: f.unidade.trim().toUpperCase() || 'UN',
       observacoes: txt(f.observacoes),
       ativo: f.ativo,
+      ncm: ncm || null,
+      ...medidas,
       ...nums,
     }
 
@@ -158,6 +176,28 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
             <input inputMode="decimal" value={f.estoque_minimo} onChange={set('estoque_minimo')} placeholder="0" />
           </label>
         </div>
+
+        <fieldset className="grupo">
+          <legend>Fiscal e medidas</legend>
+          <label className="estreito">NCM (classificação fiscal)
+            <input value={f.ncm} onChange={(e) => setF({ ...f, ncm: formatarNCM(e.target.value) })}
+              className="mono" inputMode="numeric" placeholder="0000.00.00" />
+          </label>
+          <div className="linha-form quatro">
+            <label>Altura (cm)
+              <input inputMode="decimal" value={f.altura_cm} onChange={set('altura_cm')} placeholder="0" />
+            </label>
+            <label>Largura (cm)
+              <input inputMode="decimal" value={f.largura_cm} onChange={set('largura_cm')} placeholder="0" />
+            </label>
+            <label>Comprimento (cm)
+              <input inputMode="decimal" value={f.comprimento_cm} onChange={set('comprimento_cm')} placeholder="0" />
+            </label>
+            <label>Peso (kg)
+              <input inputMode="decimal" value={f.peso_kg} onChange={set('peso_kg')} placeholder="0,000" />
+            </label>
+          </div>
+        </fieldset>
 
         {novo && (
           <label className="estreito">Estoque inicial (quantidade que já tem)

@@ -13,7 +13,7 @@ import Importar from '../components/Importar.jsx'
 import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
 import { urlFoto } from '../components/FotoPeca.jsx'
-import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo } from '../util.js'
+import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo, formatarNCM } from '../util.js'
 
 const POR_PAGINA = 100
 
@@ -73,6 +73,11 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
       { titulo: 'preco venda', valor: (p) => String(p.preco_venda).replace('.', ',') },
       { titulo: 'estoque minimo', valor: (p) => String(p.estoque_minimo).replace('.', ',') },
       { titulo: 'estoque', valor: (p) => String(p.estoque).replace('.', ',') },
+      { titulo: 'ncm', valor: (p) => formatarNCM(p.ncm) },
+      { titulo: 'altura cm', valor: (p) => (p.altura_cm ?? '') === '' ? '' : String(p.altura_cm).replace('.', ',') },
+      { titulo: 'largura cm', valor: (p) => (p.largura_cm ?? '') === '' ? '' : String(p.largura_cm).replace('.', ',') },
+      { titulo: 'comprimento cm', valor: (p) => (p.comprimento_cm ?? '') === '' ? '' : String(p.comprimento_cm).replace('.', ',') },
+      { titulo: 'peso kg', valor: (p) => (p.peso_kg ?? '') === '' ? '' : String(p.peso_kg).replace('.', ',') },
     ]
     const hoje = new Date().toISOString().slice(0, 10)
     baixarArquivo(gerarCSV(filtrados, cols), `estoque-${hoje}.csv`)
