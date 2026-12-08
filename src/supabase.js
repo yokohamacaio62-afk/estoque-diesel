@@ -10,15 +10,17 @@
  * - mensagemErro(): traduz os erros mais comuns do banco para português.
  * - chamarFuncao(): chama as funções do servidor (Edge Functions: gerenciar-equipe,
  *   consulta-placa) e traduz os erros delas.
+ * - fetchMonitorado (lib/offline.js): percebe quando a internet cai e volta (modo offline).
  */
 import { createClient } from '@supabase/supabase-js'
+import { fetchMonitorado } from './lib/offline.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 
 export const configurado = Boolean(url && key && !url.includes('SEU-PROJETO'))
 
-export const supabase = configurado ? createClient(url, key) : null
+export const supabase = configurado ? createClient(url, key, { global: { fetch: fetchMonitorado } }) : null
 
 // Busca todas as linhas, de 1000 em 1000 (limite padrão da API).
 export async function buscarTudo(montarConsulta) {
@@ -44,7 +46,8 @@ export function mensagemErro(err) {
   if (err.code === '42501' || /row-level security|permission denied/i.test(msg))
     return 'Você não tem permissão para fazer isso.'
   if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.'
-  if (/Failed to fetch|NetworkError/i.test(msg)) return 'Sem conexão com o servidor. Verifique a internet.'
+  if (/Failed to fetch|NetworkError|Load failed|sem internet|AbortError|aborted/i.test(msg))
+    return 'Sem internet: isso só funciona com internet. Vendas, orçamentos e clientes novos funcionam offline.'
   return msg
 }
 

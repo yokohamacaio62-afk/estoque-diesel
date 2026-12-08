@@ -12,6 +12,10 @@
  *   e compartilhada com todas as telas) e a cotação que está sendo transformada em venda.
  * - props: tudo que é passado para as telas (perfil, admin, produtos, toasts, irPara…).
  *
+ * MODO OFFLINE (lib/offline.js): sem internet, a sessão, o perfil e as peças vêm da cópia guardada
+ * no computador; só as telas de TELAS_OFFLINE abrem; a faixa amarela avisa; vendas feitas offline
+ * baixam o estoque na cópia local (baixarEstoqueLocal) até subirem para o servidor.
+ *
  * IMPORTANTE: esconder um menu é só aparência. Quem realmente bloqueia o acesso são as
  * regras do banco (RLS) nos arquivos supabase/*.sql.
  */
@@ -35,6 +39,9 @@ import Bancos from './pages/Bancos.jsx'
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/Toasts.jsx'
 import { estoqueBaixo } from './util.js'
+import { comCache, guardarCache, limparCache, iniciarOffline, depoisDeSincronizar, estaOnline, useConexao, listarFila } from './lib/offline.js'
+import './lib/sincronizar.js'
+import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
 import { LOJA } from './config.js'
 
 // Itens do menu lateral, na ordem em que aparecem.
@@ -69,16 +76,21 @@ export default function App() {
 
   useEffect(() => {
     if (!configurado) return
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_evento, s) => setSessao(s))
-    return () => data.subscription.unsubscribe()
+    iniciarOffline()
+    // sem internet o login não consegue ser renovado: usa o último login guardado neste computador
+    // (sem internet, o Supabase fica tentando renovar o login por até 30 s: depois de 4 s usa o guardado)
+    let pronto = false
+    supabase.auth.getSession().then(({ data }) => { pronto = true; setSessao(data.session || sessaoGuardada()) })
+    const espera = setTimeout(() => { if (!pronto) { const s = sessaoGuardada(true); if (s) setSessao(s) } }, estaOnline() ? 4000 : 300)
+    const { data } = supabase.auth.onAuthStateChange((evento, s) => setSessao(s || (evento === 'SIGNED_OUT' ? null : sessaoGuardada())))
+    return () => { clearTimeout(espera); data.subscription.unsubscribe() }
   }, [])
 
   const carregarProdutos = useCallback(async () => {
     try {
-      const lista = await buscarTudo(() =>
+      const lista = await comCache('produtos', () => buscarTudo(() =>
         supabase.from('produtos').select('*').order('descricao', { ascending: true })
-      )
+      ))
       setProdutos(lista)
     } catch (e) {
       toasts.erro(mensagemErro(e))
@@ -91,16 +103,49 @@ export default function App() {
     let ativo = true
     setCarregando(true)
     ;(async () => {
-      const { data, error } = await supabase
-        .from('perfis').select('*').eq('id', userId).maybeSingle()
+      let data = null
+      try {
+        data = await comCache('perfil:' + userId, async () => {
+          const r = await supabase.from('perfis').select('*').eq('id', userId).maybeSingle()
+          if (r.error) throw r.error
+          return r.data
+        })
+      } catch (e) { toasts.erro(mensagemErro(e)) }
       if (!ativo) return
-      if (error) toasts.erro(mensagemErro(error))
       setPerfil(data || { ativo: false })
       if (data?.ativo) await carregarProdutos()
       setCarregando(false)
     })()
     return () => { ativo = false }
   }, [userId, carregarProdutos, toasts])
+
+  // venda feita sem internet: tira do estoque na cópia local até a venda subir para o servidor
+  const baixarEstoqueLocal = useCallback((itens) => {
+    setProdutos((ps) => {
+      const tirar = Object.fromEntries(itens.map((i) => [i.produto_id, Number(i.quantidade)]))
+      const novo = ps.map((p) => (tirar[p.id] ? { ...p, estoque: Number(p.estoque) - tirar[p.id] } : p))
+      guardarCache('produtos', novo)
+      return novo
+    })
+  }, [])
+
+  // quando a fila do modo offline sobe: recarrega peças e avisa as telas
+  useEffect(() => depoisDeSincronizar(async (n) => {
+    toasts.ok(`${n} ${n === 1 ? 'item feito sem internet foi enviado' : 'itens feitos sem internet foram enviados'} para o sistema.`)
+    await carregarProdutos()
+    setVersaoMov((v) => v + 1)
+  }), [toasts, carregarProdutos])
+
+  const conexao = useConexao()
+
+  async function sair() {
+    const fila = await listarFila()
+    if (fila.length && !confirm(`Há ${fila.length} item(ns) feitos sem internet que ainda não subiram.\n` +
+      'Se sair, eles continuam guardados e serão enviados no nome de quem entrar depois neste computador. Sair mesmo assim?')) return
+    await limparCache()
+    if (estaOnline()) await supabase.auth.signOut()
+    else await supabase.auth.signOut({ scope: 'local' })
+  }
 
   if (!configurado) return <NaoConfigurado />
   if (sessao === undefined) return <div className="tela-cheia">Carregando…</div>
@@ -112,7 +157,7 @@ export default function App() {
         <div className="caixa-aviso">
           <h2>Acesso desativado</h2>
           <p>Seu usuário está inativo. Fale com o administrador da loja.</p>
-          <button className="btn" onClick={() => supabase.auth.signOut()}>Sair</button>
+          <button className="btn" onClick={sair}>Sair</button>
         </div>
       </div>
     )
@@ -130,7 +175,7 @@ export default function App() {
 
   const venderCotacao = (c) => { setCotacaoEmVenda(c); setPagina('balcao') }
   const props = {
-    perfil, admin, produtos, carregarProdutos, abrirMov, toasts, versaoMov, irPara: setPagina,
+    perfil, admin, produtos, carregarProdutos, abrirMov, toasts, versaoMov, irPara: setPagina, baixarEstoqueLocal,
     venderCotacao, cotacaoEmVenda, limparCotacaoEmVenda: () => setCotacaoEmVenda(null),
   }
 
@@ -163,11 +208,14 @@ export default function App() {
             <strong>{perfil.nome || perfil.email}</strong>
             <small>{admin ? 'Administrador' : 'Funcionário'}</small>
           </div>
-          <button className="btn-link" onClick={() => supabase.auth.signOut()}>Sair</button>
+          <button className="btn-link" onClick={sair}>Sair</button>
         </div>
+        <SeloConexao />
       </aside>
 
       <main className="conteudo">
+        <FaixaOffline />
+        {!conexao.online && !TELAS_OFFLINE.includes(pagina) ? <PrecisaInternet irPara={setPagina} /> : <>
         {pagina === 'painel' && <Painel {...props} />}
         {pagina === 'pecas' && <Pecas {...props} />}
         {pagina === 'movimentacoes' && <Movimentacoes {...props} />}
@@ -182,6 +230,7 @@ export default function App() {
         {pagina === 'financeiro' && admin && <Financeiro {...props} />}
         {pagina === 'usuarios' && admin && <Usuarios {...props} />}
         {pagina === 'backup' && admin && <Backup {...props} />}
+        </>}
       </main>
 
       {mov && (
@@ -197,6 +246,15 @@ export default function App() {
       <Toasts itens={avisos} remover={toasts.remover} />
     </div>
   )
+}
+
+// último login guardado pelo Supabase neste navegador (usado só quando está sem internet)
+function sessaoGuardada(forcar = false) {
+  if (estaOnline() && !forcar) return null
+  try {
+    const j = JSON.parse(localStorage.getItem(supabase.auth.storageKey) || 'null')
+    return j?.user ? { user: j.user, offline: true } : null
+  } catch (_) { return null }
 }
 
 function NaoConfigurado() {

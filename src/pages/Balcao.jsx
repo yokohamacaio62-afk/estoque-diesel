@@ -25,6 +25,7 @@ import {
   hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente, somarDias, dataCurta, nomePagamento,
 } from '../util.js'
 import { useBancos } from './Bancos.jsx'
+import { useConexao, estaOnline, ehErroDeRede, ehProvisorio, enfileirar, novoId, numeroProvisorio } from '../lib/offline.js'
 
 const SELECT_VENDA =
   '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
@@ -53,7 +54,7 @@ export default function Balcao(props) {
 }
 
 // ---------------------------------------------------------------------
-function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda, limparCotacaoEmVenda }) {
+function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda, limparCotacaoEmVenda, baixarEstoqueLocal }) {
   const [itens, setItens] = useState([]) // { produto, quantidade, preco }
   const [cli, setCli] = useState({ cliente: null, veiculo: null })
   const [forma, setForma] = useState('dinheiro')
@@ -70,6 +71,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
   const [bancoId, setBancoId] = useState('') // banco que recebeu o Pix
   useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId]) // padrão primeiro
   const [credito, setCredito] = useState(null) // { liberado, prazoDias, limite, emAberto } do cliente escolhido
+  const { online } = useConexao()
 
   // estoque sempre atualizado (a lista de produtos recarrega após cada venda)
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
@@ -87,7 +89,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setCli({ cliente: c.clientes || null, veiculo: c.veiculos || null })
     setDescontoPct(false)
     setDescontoTxt(Number(c.desconto) > 0 ? Number(c.desconto).toFixed(2).replace('.', ',') : '')
-    setObs(`Orçamento #${c.id}${!c.clientes && c.contato_nome ? ' · ' + c.contato_nome : ''}`)
+    setObs(`Orçamento #${ehProvisorio(c.id) ? numeroProvisorio(c.id) : c.id}${!c.clientes && c.contato_nome ? ' · ' + c.contato_nome : ''}`)
     const fora = c.cotacao_itens.length - comCadastro.length
     if (fora > 0) toasts.erro(`${fora} item(ns) do orçamento não têm cadastro no estoque e ficaram de fora. Cadastre a peça para vender.`)
   }, [cotacaoEmVenda?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -126,12 +128,22 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setCredito(null)
     if (!exigeCliente || !clienteId) return
     let ativo = true
+    // SEM INTERNET (ou cliente cadastrado offline): usa a liberação guardada; o "em aberto" não dá para conferir
+    const semConferir = () => {
+      const k = cli.cliente || {}
+      setCredito({ liberado: !!k.prazo_liberado, prazoDias: Number(k.prazo_dias ?? 30),
+        limite: k.limite_credito == null ? null : Number(k.limite_credito), emAberto: null })
+      setVencimento(somarDias(hojeISO(), k.prazo_dias ?? 30))
+    }
+    if (!online || ehProvisorio(clienteId)) { semConferir(); return }
     ;(async () => {
       const [c, r] = await Promise.all([
         supabase.from('clientes').select('prazo_liberado, prazo_dias, limite_credito').eq('id', clienteId).single(),
         supabase.from('contas_receber').select('valor, valor_pago').eq('cliente_id', clienteId).eq('status', 'aberta'),
       ])
-      if (!ativo || c.error) return
+      if (!ativo) return
+      if (c.error && ehErroDeRede(c.error)) return semConferir()
+      if (c.error) return
       const emAberto = (r.data || []).reduce((s, x) => s + Number(x.valor) - Number(x.valor_pago), 0)
       setCredito({
         liberado: c.data.prazo_liberado, prazoDias: Number(c.data.prazo_dias ?? 30),
@@ -140,10 +152,10 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       setVencimento(somarDias(hojeISO(), c.data.prazo_dias ?? 30))
     })()
     return () => { ativo = false }
-  }, [exigeCliente, clienteId])
+  }, [exigeCliente, clienteId, online]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const semLiberacao = exigeCliente && credito && !credito.liberado
-  const estouraLimite = exigeCliente && credito?.liberado && credito.limite !== null && credito.emAberto + total > credito.limite + 0.005
+  const estouraLimite = exigeCliente && credito?.liberado && credito.limite !== null && credito.emAberto !== null && credito.emAberto + total > credito.limite + 0.005
   const vencimentoInvalido = exigeCliente && (!vencimento || vencimento < hojeISO())
 
   const finalizar = useCallback(async () => {
@@ -154,7 +166,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     if (vencimentoInvalido) return toasts.erro('Informe um vencimento a partir de hoje.')
     if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
     setSalvando(true)
-    const { data: id, error } = await supabase.rpc('registrar_venda', {
+    const args = {
       p_itens: linhas.map((l) => ({ produto_id: l.produto.id, quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100 })),
       p_forma_pagamento: forma,
       p_desconto: Math.round(desconto * 100) / 100,
@@ -163,7 +175,38 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       p_observacao: obs.trim() || null,
       p_vencimento: exigeCliente ? vencimento : null,
       p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
-    })
+    }
+    // id_offline: se a internet cair no meio, o reenvio não duplica a venda
+    const idOff = novoId()
+    const feitoEm = new Date().toISOString()
+    const depende = ehProvisorio(args.p_cliente_id) || ehProvisorio(args.p_veiculo_id) || ehProvisorio(cotacaoEmVenda?.id)
+    let id = null, error = null
+    if (estaOnline() && !depende) {
+      const r = await supabase.rpc('registrar_venda', { ...args, p_id_offline: idOff })
+      id = r.data; error = r.error
+    }
+    if (!estaOnline() || depende || (error && ehErroDeRede(error))) {
+      // SEM INTERNET: guarda a venda neste computador e baixa o estoque na cópia local
+      await enfileirar('venda', { id_offline: idOff, args, feito_em: feitoEm, cotacao_id: cotacaoEmVenda?.id ?? null }, {
+        titulo: `Venda ${numeroProvisorio(idOff)}`,
+        sub: [cli.cliente?.nome, nomePagamento({ forma_pagamento: forma }), plural(linhas.length, 'item', 'itens')].filter(Boolean).join(' · '),
+        valor: total,
+      })
+      baixarEstoqueLocal(args.p_itens)
+      setSalvando(false)
+      toasts.ok(`Sem internet: venda ${numeroProvisorio(idOff)} guardada neste computador · ${moeda(total)}. Ela sobe sozinha quando a internet voltar.`)
+      setVendaFeita({
+        id: numeroProvisorio(idOff), offline: true, criado_em: feitoEm, status: 'concluida',
+        subtotal, desconto: args.p_desconto, total, forma_pagamento: forma, vencimento: args.p_vencimento, observacao: args.p_observacao,
+        banco: forma === 'pix' ? bancos.find((b) => String(b.id) === String(bancoId)) || null : null,
+        clientes: cli.cliente, veiculos: cli.veiculo, vendedor: { nome: perfil.nome },
+        venda_itens: linhas.map((l) => ({ quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100,
+          produtos: { codigo: l.produto.codigo, descricao: l.produto.descricao, unidade: l.produto.unidade } })),
+      })
+      if (cotacaoEmVenda) limparCotacaoEmVenda()
+      setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs(''); setRecebido(''); setForma('dinheiro')
+      return
+    }
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(`Venda #${id} registrada · ${moeda(total)}`)
@@ -180,7 +223,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs(''); setRecebido(''); setForma('dinheiro')
     carregarProdutos()
   }, [podeFinalizar, exigeCliente, cli, linhas, forma, desconto, obs, total, toasts, carregarProdutos, perfil, cotacaoEmVenda, limparCotacaoEmVenda,
-    semLiberacao, estouraLimite, vencimentoInvalido, vencimento, bancos, bancoId])
+    semLiberacao, estouraLimite, vencimentoInvalido, vencimento, bancos, bancoId, subtotal, baixarEstoqueLocal])
 
   useEffect(() => {
     const tecla = (e) => { if (e.key === 'F2') { e.preventDefault(); finalizar() } }
@@ -193,7 +236,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       <div className="balcao-itens">
         {cotacaoEmVenda && (
           <div className="faixa-cotacao">
-            <span>Vendendo o <b>orçamento #{cotacaoEmVenda.id}</b> — confira as peças e finalize. O orçamento será marcado como “virou venda”.</span>
+            <span>Vendendo o <b>orçamento #{ehProvisorio(cotacaoEmVenda.id) ? numeroProvisorio(cotacaoEmVenda.id) : cotacaoEmVenda.id}</b> — confira as peças e finalize. O orçamento será marcado como “virou venda”.</span>
             <button type="button" className="btn mini" onClick={() => {
               limparCotacaoEmVenda(); setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs('')
             }}>Desistir</button>
@@ -285,7 +328,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
                 <input type="date" value={vencimento} min={hojeISO()} onChange={(e) => setVencimento(e.target.value)} />
               </label>
               <small className="txt-sub">
-                Prazo do cliente: {credito.prazoDias} dias · Em aberto: {moeda(credito.emAberto)}
+                Prazo do cliente: {credito.prazoDias} dias · Em aberto: {credito.emAberto === null ? 'não conferido (sem internet)' : moeda(credito.emAberto)}
                 {credito.limite !== null && <> · Limite: {moeda(credito.limite)}</>}
               </small>
               {estouraLimite && <p className="txt-erro pequeno">Passa do limite: disponível {moeda(Math.max(0, credito.limite - credito.emAberto))}.</p>}
@@ -337,8 +380,9 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       )}
 
       {vendaFeita && (
-        <Modal titulo={`Venda #${vendaFeita.id} concluída`} aoFechar={() => setVendaFeita(null)}>
+        <Modal titulo={vendaFeita.offline ? `Venda ${vendaFeita.id} guardada (sem internet)` : `Venda #${vendaFeita.id} concluída`} aoFechar={() => setVendaFeita(null)}>
           <div className="venda-ok">
+            {vendaFeita.offline && <p className="faixa-offline pequena">Sem internet: a venda ficou guardada neste computador com o número provisório <b>{vendaFeita.id}</b> e sobe sozinha quando a internet voltar. O estoque já foi baixado aqui.</p>}
             <div className="venda-ok-total">{moeda(vendaFeita.total)}</div>
             <p>{nomePagamento(vendaFeita)} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}
               {vendaFeita.vencimento && <> · vence em <b>{dataCurta(vendaFeita.vencimento)}</b></>}</p>
@@ -361,8 +405,10 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
   const [busca, setBusca] = useState('')
   const [vendas, setVendas] = useState(null)
   const [detalhe, setDetalhe] = useState(null)
+  const { online } = useConexao()
 
   const carregar = useCallback(async () => {
+    if (!estaOnline()) { setVendas([]); return }   // sem internet: a lista vem do servidor
     setVendas(null)
     const [ini, fim] = periodoISO(de, ate)
     try {
@@ -375,7 +421,7 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
       setVendas(d)
     } catch (e) { toasts.erro(mensagemErro(e)); setVendas([]) }
   }, [de, ate, status, toasts])
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { carregar() }, [carregar, online])
 
   const filtradas = useMemo(() => {
     if (!vendas) return []
@@ -409,6 +455,10 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
     baixarArquivo(gerarCSV(filtradas, cols), `vendas-${de}-a-${ate}.csv`)
   }
 
+  if (!online) {
+    return <p className="vazio">Sem internet: a lista de vendas vem do servidor. As vendas feitas agora estão guardadas neste
+      computador — veja em <b>Pendências</b> (no menu, embaixo) — e aparecem aqui quando a internet voltar.</p>
+  }
   return (
     <>
       <div className="cards compactos">
@@ -551,7 +601,8 @@ export function imprimirRecibo(v) {
     ${LOJA.endereco ? `<div>${escHTML(LOJA.endereco)}</div>` : ''}
     ${LOJA.telefone ? `<div>${escHTML(LOJA.telefone)}</div>` : ''}
     <hr>
-    <div><b>Venda #${v.id}</b> — ${escHTML(quando(v.criado_em))}</div>
+    <div><b>Venda ${v.offline ? escHTML(v.id) : '#' + v.id}</b> — ${escHTML(quando(v.criado_em))}</div>
+    ${v.offline ? '<div>(feita sem internet — número provisório)</div>' : ''}
     ${v.status === 'cancelada' ? '<div><b>*** VENDA CANCELADA ***</b></div>' : ''}
     ${v.clientes?.nome ? `<div>Cliente: ${escHTML(v.clientes.nome)}${v.clientes.documento ? ' — ' + escHTML(v.clientes.documento) : ''}</div>` : ''}
     ${enderecoCliente(v.clientes) ? `<div>Endereço: ${escHTML(enderecoCliente(v.clientes))}</div>` : ''}

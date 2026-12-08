@@ -19,6 +19,7 @@ import SeletorCliente from '../components/SeletorCliente.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../components/ConsultaPlaca.jsx'
 import { linkWhatsApp } from './Fornecedores.jsx'
 import { LOJA } from '../config.js'
+import { comCache, useConexao, orcamentosPendentes, estaOnline, enfileirar, novoId, ehProvisorio, numeroProvisorio } from '../lib/offline.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, escHTML, imprimirHTML,
   hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente,
@@ -52,12 +53,15 @@ function Margem({ preco, custo }) {
   return <span className={'margem ' + (m < 0 ? 'negativa' : m < 0.15 ? 'baixa' : 'boa')} title={`custo ${moeda(custo)}`}>{pct(m)}</span>
 }
 
-export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
+export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotacao }) {
   const [de, setDe] = useState(() => diasAtrasISO(30))
   const [ate, setAte] = useState(hojeISO)
   const [filtro, setFiltro] = useState('aberta')
   const [busca, setBusca] = useState('')
-  const [lista, setLista] = useState(null)
+  const [listaServidor, setLista] = useState(null)
+  // + orçamentos feitos sem internet que ainda não subiram
+  const { fila } = useConexao()
+  const lista = useMemo(() => (listaServidor ? [...orcamentosPendentes(fila), ...listaServidor] : null), [listaServidor, fila])
   const [editando, setEditando] = useState(null) // cotação | 'nova'
   const [aberta, setAberta] = useState(null)
 
@@ -66,9 +70,10 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
     const [ini, fim] = periodoISO(de, ate)
     try {
       // As cotações EM ABERTO aparecem sempre, de qualquer data; as fechadas, só as do período.
-      setLista(await buscarTudo(() => supabase.from('cotacoes').select(SELECT_COTACAO)
+      // sem internet: mostra a última lista guardada neste computador
+      setLista(await comCache('cotacoes', () => buscarTudo(() => supabase.from('cotacoes').select(SELECT_COTACAO)
         .or(`status.eq.aberta,and(criado_em.gte.${ini},criado_em.lt.${fim})`)
-        .order('criado_em', { ascending: false })))
+        .order('criado_em', { ascending: false }))))
     } catch (e) { toasts.erro(mensagemErro(e)); setLista([]) }
   }, [de, ate, toasts])
   useEffect(() => { carregar() }, [carregar])
@@ -159,7 +164,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
             <tbody>
               {filtradas.map((c) => (
                 <tr key={c.id} className={c.status !== 'aberta' ? 'fechada' : ''}>
-                  <td data-r="Nº" className="mono">#{c.id}</td>
+                  <td data-r="Nº" className="mono">{c.offline ? <>{numeroProvisorio(c.id)}<small className="sub txt-erro">sem internet</small></> : '#' + c.id}</td>
                   <td data-r="Data">{quando(c.criado_em)}</td>
                   <td data-r="Cliente">
                     {nomeCliente(c)}
@@ -181,15 +186,17 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
       )}
 
       {editando && (
-        <CotacaoForm cotacao={editando === 'nova' ? null : editando} produtos={produtos} admin={admin} toasts={toasts}
+        <CotacaoForm cotacao={editando === 'nova' ? null : editando} produtos={produtos} admin={admin} perfil={perfil} toasts={toasts}
           aoFechar={() => setEditando(null)}
           aoSalvar={async (id) => {
-            setEditando(null); await carregar()
+            setEditando(null)
+            if (ehProvisorio(id)) { setAberta({ id }); return }        // feito sem internet: abre da fila
+            await carregar()
             const { data } = await supabase.from('cotacoes').select(SELECT_COTACAO).eq('id', id).single()
             if (data) setAberta(data)
           }} />
       )}
-      {aberta && !editando && (
+      {aberta && !editando && ((lista || []).find((c) => c.id === aberta.id) || aberta.cotacao_itens) && (
         <DetalheCotacao cotacao={(lista || []).find((c) => c.id === aberta.id) || aberta} admin={admin} produtos={produtos} toasts={toasts}
           aoFechar={() => setAberta(null)} aoEditar={() => setEditando(aberta)}
           aoVender={(c) => { setAberta(null); venderCotacao(c) }}
@@ -200,7 +207,7 @@ export default function Cotacoes({ admin, produtos, toasts, venderCotacao }) {
 }
 
 // ---------------------------------------------------------------------
-function CotacaoForm({ cotacao, produtos, admin, toasts, aoFechar, aoSalvar }) {
+function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar, aoSalvar }) {
   const [itens, setItens] = useState(() => (cotacao?.cotacao_itens || []).map((i) => ({
     chave: 'i' + i.id, produto_id: i.produto_id, codigo: i.codigo || '', descricao: i.descricao,
     quantidade: String(i.quantidade).replace('.', ','), preco: Number(i.preco_unitario).toFixed(2).replace('.', ','),
@@ -245,6 +252,21 @@ function CotacaoForm({ cotacao, produtos, admin, toasts, aoFechar, aoSalvar }) {
       subtotal: Math.round(subtotal * 100) / 100, desconto: Math.round(desconto * 100) / 100, total,
       valido_ate: null, observacao: obs.trim() || null,
     }
+    const itensDb = linhas.map((l) => ({
+      produto_id: l.produto_id, codigo: l.codigo.trim() || null, descricao: l.descricao.trim(),
+      quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100,
+    }))
+    const precisaFila = !estaOnline() || ehProvisorio(dados.cliente_id) || ehProvisorio(dados.veiculo_id)
+    if (precisaFila) {
+      if (cotacao) { setSalvando(false); return toasts.erro('Sem internet: para alterar um orçamento é preciso internet. Orçamento NOVO pode ser feito.') }
+      // SEM INTERNET: guarda o orçamento neste computador; sobe quando a internet voltar
+      const idOff = novoId()
+      const exibir = { clientes: cli.cliente, veiculos: cli.veiculo, vendedor: { nome: perfil?.nome } }
+      await enfileirar('orcamento', { id_offline: idOff, id_local: 'off:' + idOff, dados, itens: itensDb, exibir, feito_em: new Date().toISOString() },
+        { titulo: `Orçamento ${numeroProvisorio('off:' + idOff)}`, sub: cli.cliente?.nome || contato.nome, valor: total })
+      toasts.ok(`Sem internet: orçamento ${numeroProvisorio('off:' + idOff)} guardado neste computador. Ele sobe quando a internet voltar.`)
+      return aoSalvar('off:' + idOff)
+    }
     try {
       let id = cotacao?.id
       if (id) {
@@ -257,10 +279,7 @@ function CotacaoForm({ cotacao, produtos, admin, toasts, aoFechar, aoSalvar }) {
         if (r.error) throw r.error
         id = r.data.id
       }
-      const ins = await supabase.from('cotacao_itens').insert(linhas.map((l) => ({
-        cotacao_id: id, produto_id: l.produto_id, codigo: l.codigo.trim() || null, descricao: l.descricao.trim(),
-        quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100,
-      })))
+      const ins = await supabase.from('cotacao_itens').insert(itensDb.map((i) => ({ ...i, cotacao_id: id })))
       if (ins.error) throw ins.error
       toasts.ok(`Orçamento #${id} salvo.`)
       aoSalvar(id)
@@ -352,6 +371,9 @@ function CotacaoForm({ cotacao, produtos, admin, toasts, aoFechar, aoSalvar }) {
 }
 
 // ---------------------------------------------------------------------
+// orçamento feito sem internet: imprime/manda com o número provisório (OFF-…)
+const paraMostrar = (c) => (c.offline ? { ...c, id: numeroProvisorio(c.id) } : c)
+
 function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEditar, aoVender, aoMudar }) {
   const [perdendo, setPerdendo] = useState(false)
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
@@ -374,7 +396,8 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
   }
 
   return (
-    <Modal titulo={`Orçamento #${c.id}`} aoFechar={aoFechar} largo>
+    <Modal titulo={c.offline ? `Orçamento ${numeroProvisorio(c.id)} (sem internet)` : `Orçamento #${c.id}`} aoFechar={aoFechar} largo>
+      {c.offline && <p className="faixa-offline pequena">Feito sem internet: guardado neste computador e sobe quando a internet voltar. Até lá dá para imprimir, mandar por WhatsApp e vender.</p>}
       <div className="detalhe-cab">
         <div><small>Situação</small><b><Situacao c={c} /></b></div>
         <div><small>Cliente</small><b>{nomeCliente(c)}</b></div>
@@ -421,14 +444,14 @@ function DetalheCotacao({ cotacao: c, admin, produtos, toasts, aoFechar, aoEdita
       )}
 
       <div className="acoes-form quebra">
-        {admin && <button className="btn perigo" onClick={excluir}>Excluir</button>}
+        {admin && !c.offline && <button className="btn perigo" onClick={excluir}>Excluir</button>}
         <span className="espaco" />
-        <button className="btn" onClick={() => imprimirCotacao(c)}>Imprimir</button>
-        {telefone && <a className="btn" href={linkWhatsApp(telefone, textoCotacao(c))} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
+        <button className="btn" onClick={() => imprimirCotacao(paraMostrar(c))}>Imprimir</button>
+        {telefone && <a className="btn" href={linkWhatsApp(telefone, textoCotacao(paraMostrar(c)))} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
         {c.status === 'aberta' ? (
           <>
-            <button className="btn" onClick={aoEditar}>Editar</button>
-            <button className="btn perigo" onClick={() => setPerdendo(true)}>Não virou venda</button>
+            {!c.offline && <button className="btn" onClick={aoEditar}>Editar</button>}
+            {!c.offline && <button className="btn perigo" onClick={() => setPerdendo(true)}>Não virou venda</button>}
             <button className="btn primario entrada" onClick={() => {
               aoVender(c)
             }}>Virou venda →</button>

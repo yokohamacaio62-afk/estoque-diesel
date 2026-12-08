@@ -4,10 +4,12 @@
  * Campo para escolher CLIENTE e/ou VEÍCULO (Balcão e Cotações).
  * Busca por nome, CNPJ, telefone, placa, modelo ou chassi. Permite cadastrar cliente
  * na hora e, se for uma placa nova, oferece consultar na base nacional.
+ * Sem internet: usa a cópia guardada e mostra também os clientes cadastrados offline (ainda não enviados).
  */
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import { normalizar, soAlfanum } from '../util.js'
+import { comCache, useConexao, clientesPendentes } from '../lib/offline.js'
 import ClienteForm from './ClienteForm.jsx'
 import { placaValida, limparPlaca } from '../util.js'
 
@@ -19,12 +21,14 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
   const [texto, setTexto] = useState('')
   const [aberto, setAberto] = useState(false)
   const [novo, setNovo] = useState(false)
+  const { fila } = useConexao()
+  const pend = useMemo(() => clientesPendentes(fila), [fila])
 
   async function carregar() {
     try {
       const [c, v] = await Promise.all([
-        buscarTudo(() => supabase.from('clientes').select('*').eq('ativo', true).order('nome')),
-        buscarTudo(() => supabase.from('veiculos').select('*').eq('ativo', true).order('placa')),
+        comCache('clientes-ativos', () => buscarTudo(() => supabase.from('clientes').select('*').eq('ativo', true).order('nome'))),
+        comCache('veiculos-ativos', () => buscarTudo(() => supabase.from('veiculos').select('*').eq('ativo', true).order('placa'))),
       ])
       setClientes(c); setVeiculos(v)
     } catch (e) { toasts.erro(mensagemErro(e)) }
@@ -35,21 +39,22 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
     const t = normalizar(texto).trim()
     const tc = soAlfanum(texto)
     if (!t) return []
-    const porId = Object.fromEntries(clientes.map((c) => [c.id, c]))
-    const ve = veiculos
+    const todosClientes = [...pend.clientes, ...clientes]
+    const porId = Object.fromEntries(todosClientes.map((c) => [c.id, c]))
+    const ve = [...pend.veiculos, ...veiculos]
       .filter((v) => (tc.length >= 2 && soAlfanum(v.placa).includes(tc)) ||
         (tc.length >= 4 && soAlfanum(v.chassi).includes(tc)) ||
         normalizar([v.marca, v.modelo, v.serie_motor].join(' ')).includes(t) ||
         normalizar(porId[v.cliente_id]?.nome).includes(t))
       .slice(0, 6)
       .map((v) => ({ tipo: 'veiculo', veiculo: v, cliente: porId[v.cliente_id] || null }))
-    const cl = clientes
+    const cl = todosClientes
       .filter((c) => normalizar([c.nome, c.documento, c.telefone].join(' ')).includes(t) ||
         (tc.length >= 3 && soAlfanum(c.documento).includes(tc)))
       .slice(0, 6)
       .map((c) => ({ tipo: 'cliente', cliente: c, veiculo: null }))
     return [...ve, ...cl]
-  }, [texto, clientes, veiculos])
+  }, [texto, clientes, veiculos, pend])
 
   const escolher = (o) => { aoMudar({ cliente: o.cliente, veiculo: o.veiculo }); setTexto(''); setAberto(false) }
 
@@ -92,7 +97,7 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
                   </>
                 ) : (
                   <>
-                    <strong>{o.cliente.nome}</strong>
+                    <strong>{o.cliente.nome}</strong>{o.cliente.offline && <span className="tag pedido-aberto">sem internet</span>}
                     <small className="sub">{[o.cliente.documento, o.cliente.cidade].filter(Boolean).join(' · ') || 'cliente'}</small>
                   </>
                 )}

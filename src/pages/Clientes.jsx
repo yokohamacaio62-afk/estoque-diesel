@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { comCache, useConexao, clientesPendentes } from '../lib/offline.js'
 import Modal from '../components/Modal.jsx'
 import ClienteForm, { VeiculoForm } from '../components/ClienteForm.jsx'
 import { DetalheVenda } from './Balcao.jsx'
@@ -20,24 +21,26 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
   const [inativos, setInativos] = useState(false)
   const [novo, setNovo] = useState(false)
   const [aberto, setAberto] = useState(null)
+  const { fila } = useConexao()
+  const pend = useMemo(() => clientesPendentes(fila), [fila])   // cadastrados sem internet, ainda não enviados
 
   const carregar = useCallback(async () => {
     try {
       const [c, v, p] = await Promise.all([
-        buscarTudo(() => supabase.from('clientes').select('*').order('nome')),
-        buscarTudo(() => supabase.from('veiculos').select('*').order('placa')),
-        supabase.from('perfis').select('id, nome, ativo').order('nome'),
+        comCache('clientes-todos', () => buscarTudo(() => supabase.from('clientes').select('*').order('nome'))),
+        comCache('veiculos-todos', () => buscarTudo(() => supabase.from('veiculos').select('*').order('placa'))),
+        comCache('equipe', async () => { const r = await supabase.from('perfis').select('id, nome, ativo').order('nome'); if (r.error) throw r.error; return r.data }),
       ])
-      setClientes(c); setVeiculos(v); setEquipe(p.data || [])
+      setClientes(c); setVeiculos(v); setEquipe(p || [])
     } catch (e) { toasts.erro(mensagemErro(e)); setClientes([]) }
   }, [toasts])
   useEffect(() => { carregar() }, [carregar])
 
   const veicPorCliente = useMemo(() => {
     const m = {}
-    veiculos.forEach((v) => { (m[v.cliente_id] ||= []).push(v) })
+    ;[...pend.veiculos, ...veiculos].forEach((v) => { (m[v.cliente_id] ||= []).push(v) })
     return m
-  }, [veiculos])
+  }, [veiculos, pend])
 
   const nomeVendedor = useMemo(() => Object.fromEntries(equipe.map((p) => [p.id, p.nome])), [equipe])
 
@@ -45,7 +48,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
     if (!clientes) return []
     const t = normalizar(busca).trim()
     const tc = soAlfanum(busca)
-    return clientes.filter((c) => {
+    return [...pend.clientes, ...clientes].filter((c) => {
       if (!inativos && !c.ativo) return false
       if (vendedor === 'meus' && c.vendedor_id !== perfil?.id) return false
       if (vendedor === 'sem' && c.vendedor_id) return false
@@ -55,7 +58,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
       return normalizar([c.nome, c.documento, c.telefone, c.cidade, c.bairro, c.contato, c.ie, ...vs.map((v) => `${v.marca} ${v.modelo} ${v.serie_motor}`)].join(' ')).includes(t) ||
         (tc.length >= 2 && vs.some((v) => soAlfanum(v.placa).includes(tc) || (tc.length >= 4 && soAlfanum(v.chassi).includes(tc))))
     })
-  }, [clientes, busca, inativos, veicPorCliente, vendedor, perfil?.id])
+  }, [clientes, busca, inativos, veicPorCliente, vendedor, perfil?.id, pend])
 
   return (
     <section>
@@ -92,7 +95,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
                 const vs = veicPorCliente[c.id] || []
                 return (
                   <tr key={c.id} className={!c.ativo ? 'inativo' : ''}>
-                    <td data-r="Cliente" className="col-desc"><strong>{c.nome}</strong>{c.prazo_liberado && <span className="tag entrada" title="Liberado para comprar a prazo">a prazo</span>}{c.cidade && <small className="sub">{[c.cidade, c.uf].filter(Boolean).join(' - ')}</small>}</td>
+                    <td data-r="Cliente" className="col-desc"><strong>{c.nome}</strong>{c.offline && <span className="tag pedido-aberto" title="Cadastrado sem internet; sobe quando a internet voltar">aguardando envio</span>}{c.prazo_liberado && <span className="tag entrada" title="Liberado para comprar a prazo">a prazo</span>}{c.cidade && <small className="sub">{[c.cidade, c.uf].filter(Boolean).join(' - ')}</small>}</td>
                     <td data-r="CNPJ/CPF" className="mono">{c.documento}</td>
                     <td data-r="Contato">{c.contato && <strong>{c.contato}</strong>}{c.contato && c.telefone ? <small className="sub">{c.telefone}</small> : c.telefone}{c.email && <small className="sub">{c.email}</small>}</td>
                     <td data-r="Vendedor">{nomeVendedor[c.vendedor_id] || <span className="txt-sub">—</span>}</td>
@@ -102,7 +105,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
                         {vs.length > 4 && <small className="txt-sub">+{vs.length - 4}</small>}
                       </div>
                     </td>
-                    <td className="acoes"><button className="btn mini" onClick={() => setAberto(c)}>Abrir</button></td>
+                    <td className="acoes">{c.offline ? <small className="txt-sub">sem internet</small> : <button className="btn mini" onClick={() => setAberto(c)}>Abrir</button>}</td>
                   </tr>
                 )
               })}
@@ -113,7 +116,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
 
       {novo && (
         <ClienteForm toasts={toasts} admin={admin} aoFechar={() => setNovo(false)}
-          aoSalvar={(c) => { setNovo(false); carregar(); if (c) setAberto(c) }} />
+          aoSalvar={(c) => { setNovo(false); carregar(); if (c && !c.offline) setAberto(c) }} />
       )}
       {aberto && (
         <DetalheCliente cliente={clientes.find((c) => c.id === aberto.id) || aberto}

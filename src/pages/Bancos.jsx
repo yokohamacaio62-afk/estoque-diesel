@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { comCache } from '../lib/offline.js'
 import Modal from '../components/Modal.jsx'
 import { moeda, hojeISO, dataCurta, lerNumero } from '../util.js'
 
@@ -22,9 +23,13 @@ export const TIPOS_BANCO = { banco: 'Banco', carteira: 'Carteira digital', maqui
 export function useBancos() {
   const [bancos, setBancos] = useState([])
   useEffect(() => {
-    supabase.from('contas_bancarias').select('id, nome, tipo, padrao').eq('ativo', true)
-      .order('padrao', { ascending: false }).order('nome')
-      .then(({ data }) => setBancos(data || []))
+    // com cópia guardada: no Pix sem internet ainda dá para escolher o banco
+    comCache('bancos', async () => {
+      const r = await supabase.from('contas_bancarias').select('id, nome, tipo, padrao').eq('ativo', true)
+        .order('padrao', { ascending: false }).order('nome')
+      if (r.error) throw r.error
+      return r.data || []
+    }).then(setBancos).catch(() => setBancos([]))
   }, [])
   return bancos
 }

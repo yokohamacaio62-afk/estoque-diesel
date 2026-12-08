@@ -247,6 +247,31 @@ Rode `supabase/v12-saldo-bancos.sql` no SQL Editor.
 - **Quadro escuro do Painel:** ao lado de *Contas a pagar (7 dias)* agora tem *Contas a receber (7 dias)* — o que vence ou já venceu — e a **Diferença nos 7 dias** (o que entra − o que sai).
 - **Pedidos antigos já pagos antes do sistema** aparecem como "a pagar". Para tirar da lista sem mexer no saldo do banco: abra o pedido, **Pagar pedido**, e use uma **data anterior à data do saldo inicial** do banco.
 
+## Atualização V14: MODO OFFLINE (funciona sem internet)
+
+**Ordem importa:** primeiro rode `supabase/v14-modo-offline.sql` no SQL Editor, **depois** publique o site. (O site novo manda campos que só existem depois do v14.)
+
+**Como funciona**
+- Com internet, o sistema guarda **neste computador** uma cópia das peças, preços, estoque, clientes, veículos, bancos e orçamentos.
+- **A internet caiu:** aparece a faixa amarela **"Sem internet — modo offline"** e, no menu, o selo **Sem internet**. Continuam funcionando:
+  - **Balcão:** a venda fica guardada com um número provisório (ex.: **OFF-3F2A**), o estoque baixa na cópia local e dá para imprimir o recibo.
+  - **Orçamentos:** dá para fazer orçamento novo (número OFF-…), imprimir, mandar por WhatsApp e transformar em venda.
+  - **Clientes:** dá para cadastrar cliente novo (e já vender para ele). Para *alterar* um cliente que já existia, precisa de internet.
+  - **Peças:** consulta de código, descrição, aplicação, preço e estoque.
+- **A internet voltou:** em poucos segundos o sistema envia tudo sozinho, na ordem em que foi feito, e troca os números provisórios pelos de verdade. A venda entra **com a data e hora em que foi feita** (até 7 dias) e a observação "feita sem internet em …".
+- **Pendências** (clique no selo do menu): mostra o que ainda não subiu. Se algo for recusado, aparece **Erro** com o motivo e os botões **Tentar de novo** / **Descartar**.
+
+**Limites (importante combinar com a equipe)**
+- Cada computador só vê **o que ele mesmo fez** enquanto está sem internet.
+- Se dois computadores venderem a **última unidade** da mesma peça sem internet, quando ela voltar a segunda venda é recusada por **estoque insuficiente** e fica com erro em Pendências. Confira a peça, faça a entrada/ajuste se o estoque estiver errado e clique em **Tentar de novo**.
+- Venda **a prazo** sem internet usa a liberação guardada do cliente, mas **não confere o limite** (o "em aberto" fica no servidor). Se o servidor recusar, aparece em Pendências.
+- Precisa de internet: login (o primeiro de cada computador), Painel, Contas a receber, Financeiro, Bancos, Pedidos, Relatórios, Equipe, Backup, consulta de placa, cancelar venda e editar cadastros.
+- **Antes da internet cair**, cada computador precisa ter aberto o sistema **uma vez com internet** (é aí que ele guarda a cópia). O ideal é abrir Balcão, Orçamentos e Clientes uma vez por dia.
+- **Não saia (Sair) com pendências** e não limpe os dados do navegador: o que está na fila está guardado só naquele computador.
+- O modo offline só funciona no site publicado (Netlify), não no `npm run dev`.
+
+Arquivos: `src/lib/offline.js` (cópia, fila, conexão), `src/lib/sincronizar.js` (envio), `src/components/StatusConexao.jsx` (selo, faixa, Pendências), `public/sw.js` (guarda o site para abrir sem internet).
+
 ## Estrutura dos arquivos
 
 ```

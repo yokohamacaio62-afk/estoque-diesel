@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro, chamarFuncao } from '../supabase.js'
+import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
 import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi, lerNumero } from '../util.js'
 
 // Busca os dados do veículo pela placa e devolve os campos do cadastro.
@@ -120,8 +121,8 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
 
   // Lista de vendedores (equipe ativa) para escolher o responsável pelo cliente
   useEffect(() => {
-    supabase.from('perfis').select('id, nome, ativo').order('nome')
-      .then(({ data }) => setEquipe((data || []).filter((p) => p.ativo || p.id === cliente?.vendedor_id)))
+    comCache('equipe', async () => { const r = await supabase.from('perfis').select('id, nome, ativo').order('nome'); if (r.error) throw r.error; return r.data })
+      .then((data) => setEquipe((data || []).filter((p) => p.ativo || p.id === cliente?.vendedor_id))).catch(() => {})
   }, [cliente?.vendedor_id])
 
   async function salvar(e) {
@@ -140,17 +141,34 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
       // só o administrador manda os campos de crédito (para funcionário o banco recusaria)
       ...(admin ? { prazo_liberado: f.prazo_liberado, prazo_dias: prazoDias, limite_credito: limite } : {}),
     }
-    const r = novo
-      ? await supabase.from('clientes').insert(dados).select().single()
-      : await supabase.from('clientes').update(dados).eq('id', cliente.id).select().single()
+    const temVeiculo = novo && (v.placa.trim() || v.modelo.trim())
+    const dadosVeiculo = temVeiculo ? {
+      placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
+      chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor),
+      versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
+    } : null
+    // id_offline: se a internet cair no meio do envio, o cadastro não é duplicado
+    const idOff = novoId(), idOffV = novoId()
+    if (!novo && !estaOnline()) { setSalvando(false); return toasts.erro('Sem internet: para alterar um cliente é preciso internet. Cliente NOVO pode ser cadastrado.') }
+    const r = !novo ? await supabase.from('clientes').update(dados).eq('id', cliente.id).select().single()
+      : estaOnline() ? await supabase.from('clientes').insert({ ...dados, id_offline: idOff }).select().single()
+        : { error: new Error('sem internet') }
+    if (r.error && novo && ehErroDeRede(r.error)) {
+      // SEM INTERNET: guarda na fila; ganha um número provisório até subir
+      const local = { ...dados, id: 'off:' + idOff, ativo: true, offline: true }
+      const localV = dadosVeiculo ? { ...dadosVeiculo, id: 'off:' + idOffV, cliente_id: local.id, ativo: true, offline: true } : null
+      await enfileirar('cliente', {
+        id_offline: idOff, id_local: local.id, dados, feito_em: new Date().toISOString(),
+        veiculo: dadosVeiculo ? { id_offline: idOffV, id_local: localV.id, dados: dadosVeiculo } : null,
+      }, { titulo: dados.nome, sub: localV ? [localV.placa, localV.modelo].filter(Boolean).join(' ') : dados.documento })
+      toasts.ok('Sem internet: cliente guardado neste computador. Ele sobe sozinho quando a internet voltar.')
+      setSalvando(false)
+      return aoSalvar(local, localV)
+    }
     if (r.error) { setSalvando(false); return toasts.erro(mensagemErro(r.error)) }
     let veiculo = null
-    if (novo && (v.placa.trim() || v.modelo.trim())) {
-      const rv = await supabase.from('veiculos').insert({
-        cliente_id: r.data.id, placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
-        chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor),
-        versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
-      }).select().single()
+    if (temVeiculo) {
+      const rv = await supabase.from('veiculos').insert({ ...dadosVeiculo, cliente_id: r.data.id, id_offline: idOffV }).select().single()
       if (rv.error) toasts.erro('Cliente salvo, mas o veículo não: ' + mensagemPlaca(rv.error))
       else veiculo = rv.data
     }
