@@ -6,10 +6,14 @@
  * - Despesas (tabela despesas), DESPESAS FIXAS (despesas_fixas, lançadas todo mês pelo botão
  *   "Lançar fixas do mês" → função lancar_despesas_fixas() no v5 .sql) e CATEGORIAS (despesa_categorias).
  * - Ponto de equilíbrio = despesas ÷ margem bruta.
+ * - Cartões CONTAS A RECEBER / A PAGAR / DIFERENÇA (components/PosicaoContas.jsx).
+ * - Botão RELATÓRIO PDF: semana, mês ou período livre (components/RelatorioPDF.jsx).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import Modal from '../components/Modal.jsx'
+import PosicaoContas from '../components/PosicaoContas.jsx'
+import RelatorioPDF from '../components/RelatorioPDF.jsx'
 import { BarrasAgrupadas, BarrasComSinal, BarrasHorizontais, COR } from '../components/Graficos.jsx'
 import { moeda, lerNumero, plural, gerarCSV, baixarArquivo } from '../util.js'
 
@@ -25,7 +29,7 @@ const dataBR = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR')
 const inteiro = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.round(Math.abs(v)).toLocaleString('pt-BR')
 const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1).replace('.', ',') + '%' : '—')
 
-export default function Financeiro({ toasts }) {
+export default function Financeiro({ toasts, irPara }) {
   const [mes, setMes] = useState(() => chaveMes(new Date()))
   const [vendas, setVendas] = useState(null)
   const [despesas, setDespesas] = useState(null)
@@ -33,6 +37,7 @@ export default function Financeiro({ toasts }) {
   const [fixas, setFixas] = useState([])
   const [editando, setEditando] = useState(null)    // despesa | 'nova'
   const [gerenciar, setGerenciar] = useState(null)  // 'fixas' | 'categorias'
+  const [relatorio, setRelatorio] = useState(false)
 
   const inicio12 = somaMes(mes, -11)
   const fimExcl = somaMes(mes, 1)
@@ -123,11 +128,14 @@ export default function Financeiro({ toasts }) {
       <header className="topo-pagina">
         <div><h1>Financeiro</h1><p className="sub-titulo">Vendas, custos, despesas da loja e lucro de verdade</p></div>
         <div className="botoes-topo seletor-mes">
+          <button className="btn primario" onClick={() => setRelatorio(true)}>Relatório PDF</button>
           <button className="btn" onClick={() => setMes(somaMes(mes, -1))} aria-label="Mês anterior">‹</button>
           <strong>{nomeMes(mes)}</strong>
           <button className="btn" onClick={() => setMes(somaMes(mes, 1))} aria-label="Próximo mês">›</button>
         </div>
       </header>
+
+      <PosicaoContas toasts={toasts} irPara={irPara} versao={despesas} />
 
       {!vendas || !despesas ? <p>Carregando…</p> : (
         <>
@@ -243,6 +251,7 @@ export default function Financeiro({ toasts }) {
           aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); carregar() }} />
       )}
       {gerenciar === 'fixas' && <DespesasFixas fixas={fixas} categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
+      {relatorio && <RelatorioPDF toasts={toasts} mes={mes} aoFechar={() => setRelatorio(false)} />}
       {gerenciar === 'categorias' && <Categorias categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
     </section>
   )

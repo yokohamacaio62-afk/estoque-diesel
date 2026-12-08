@@ -5,10 +5,13 @@
  * barra do ponto de equilíbrio, contas a pagar nos próximos 7 dias e cotações em aberto.
  * - Ponto de equilíbrio = despesas do mês ÷ margem bruta (lucro bruto ÷ vendas).
  * - Para mudar a janela de "contas a vencer", troque somaDias(hoje, 7).
+ * - "relatório da semana (PDF)": baixa na hora o PDF de segunda a domingo desta semana.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import { moeda, plural, hojeISO } from '../util.js'
+import { baixarRelatorio } from './RelatorioPDF.jsx'
+import { semanaDe } from '../lib/contas.js'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const dataBR = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
@@ -17,6 +20,7 @@ const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(
 // Quadro do Painel (só admin): como o mês está indo, contas a vencer e cotações em aberto.
 export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
   const [r, setR] = useState(null)
+  const [gerando, setGerando] = useState(false)
 
   const carregar = useCallback(async () => {
     const agora = new Date()
@@ -67,7 +71,12 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
     <div className="resumo-fin">
       <header>
         <h2>{r.mes} até agora</h2>
-        <button className="btn-link" onClick={() => irPara('financeiro')}>ver financeiro →</button>
+        <div className="resumo-links">
+          <button className="btn-link" disabled={gerando}
+            onClick={async () => { setGerando(true); await baixarRelatorio(semanaDe(), toasts); setGerando(false) }}>
+            {gerando ? 'gerando PDF…' : 'relatório da semana (PDF)'}</button>
+          <button className="btn-link" onClick={() => irPara('financeiro')}>ver financeiro →</button>
+        </div>
       </header>
 
       <div className="resumo-numeros">

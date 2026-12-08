@@ -231,6 +231,21 @@ Rode `supabase/v12-saldo-bancos.sql` no SQL Editor.
 - **+ Lançamento** (no extrato): para o que não passa pelo sistema — tarifa do banco, depósito do dinheiro do caixa, transferência entre contas, outros pagamentos. Lançamento avulso pode ser excluído.
 - **Importante:** o sistema **não mexe no dinheiro de verdade**, só anota. O saldo só bate com o do banco se tudo for lançado. Confira de vez em quando e acerte com um lançamento.
 
+## Atualização V13: relatório em PDF e contas a pagar × a receber
+
+**Não tem SQL nesta versão.** Mas entrou uma biblioteca nova para gerar PDF, então rode **`npm install`** uma vez antes do `npm run build`.
+
+- **Relatório em PDF:** cada clique baixa um PDF novo.
+  - **Financeiro › Relatório PDF:** escolha *Esta semana*, *Semana passada*, *Este mês*, *Mês anterior* ou as datas que quiser, e clique em **Baixar PDF**.
+  - **Painel › relatório da semana (PDF):** baixa direto o da semana atual (segunda a domingo).
+  - **Relatórios › Relatório PDF do período:** usa as datas escolhidas na tela.
+- **O que vem no PDF:** resumo (vendas, custo das peças, lucro bruto, despesas, lucro líquido), vendas por forma de pagamento, despesas por categoria, **cada venda com as peças** (código, descrição, quantidade, preço), **cada despesa** (data, descrição, categoria, valor, pago ou a pagar), pagamentos a fornecedores, recebimentos de contas a receber e a situação das contas hoje.
+- **Contas a receber × contas a pagar:** o Painel e o Financeiro mostram 3 cartões:
+  - **Contas a receber:** vendas a prazo/boleto em aberto (menos o que já foi pago).
+  - **Contas a pagar:** despesas não pagas + pedidos de compra enviados/recebidos ainda não pagos. Clique no cartão para ver a lista e marcar despesa como paga.
+  - **Diferença:** receber − pagar. Verde = o que vai entrar cobre as contas; vermelho = falta dinheiro.
+- **Pedidos antigos já pagos antes do sistema** aparecem como "a pagar". Para tirar da lista sem mexer no saldo do banco: abra o pedido, **Pagar pedido**, e use uma **data anterior à data do saldo inicial** do banco.
+
 ## Estrutura dos arquivos
 
 ```

@@ -1,12 +1,13 @@
 /*
  * Painel.jsx
  * ==========
- * Tela inicial: resumo financeiro (admin), cartões do estoque, peças para repor
+ * Tela inicial: resumo financeiro e contas a receber/pagar (admin), cartões do estoque, peças para repor
  * e últimas movimentações.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, mensagemErro } from '../supabase.js'
 import ResumoFinanceiro from '../components/ResumoFinanceiro.jsx'
+import PosicaoContas from '../components/PosicaoContas.jsx'
 import { estoqueBaixo, moeda, qtd, quando, NOME_TIPO, plural } from '../util.js'
 
 export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, irPara }) {
@@ -67,6 +68,7 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
       </header>
 
       {admin && <ResumoFinanceiro toasts={toasts} irPara={irPara} versaoMov={versaoMov} />}
+      {admin && <PosicaoContas toasts={toasts} irPara={irPara} versao={versaoMov} />}
 
       <div className="cards">
         <div className="card">

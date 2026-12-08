@@ -504,3 +504,7 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .banco-pix { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; margin: 8px 0 4px; }
 .banco-pix select { font: inherit; font-weight: 500; padding: 8px 10px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--branco); }
 .txt-ok-escuro { color: var(--verde); }
+.resumo-links { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.posicao-contas .cartao-receber { border-top-color: var(--verde); }
+.posicao-contas .cartao-pagar { border-top-color: var(--vermelho); }
+.posicao-contas .card span b { font-weight: 600; }

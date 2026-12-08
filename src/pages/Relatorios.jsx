@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import { moeda, qtd, quando, hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, FORMAS_PAGAMENTO, plural } from '../util.js'
+import { baixarRelatorio } from '../components/RelatorioPDF.jsx'
 
 const ATALHOS = [
   ['Hoje', 0], ['7 dias', 6], ['30 dias', 29], ['90 dias', 89], ['12 meses', 364],
@@ -18,6 +19,7 @@ const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1).replace('.', ',') 
 export default function Relatorios({ produtos, toasts }) {
   const [de, setDe] = useState(() => diasAtrasISO(29))
   const [ate, setAte] = useState(hojeISO)
+  const [gerandoPDF, setGerandoPDF] = useState(false)
   const [aba, setAba] = useState('resumo')
   const [vendas, setVendas] = useState(null)
   const [diasParado, setDiasParado] = useState(90)
@@ -123,7 +125,12 @@ export default function Relatorios({ produtos, toasts }) {
     <section>
       <header className="topo-pagina">
         <div><h1>Relatórios</h1><p className="sub-titulo">Vendas, lucro e giro de estoque</p></div>
-        <div className="botoes-topo"><button className="btn" onClick={exportar}>Exportar CSV</button></div>
+        <div className="botoes-topo">
+          <button className="btn" onClick={exportar}>Exportar CSV</button>
+          <button className="btn primario" disabled={gerandoPDF}
+            onClick={async () => { setGerandoPDF(true); await baixarRelatorio({ de, ate }, toasts); setGerandoPDF(false) }}>
+            {gerandoPDF ? 'Gerando…' : 'Relatório PDF do período'}</button>
+        </div>
       </header>
 
       <div className="filtros">
