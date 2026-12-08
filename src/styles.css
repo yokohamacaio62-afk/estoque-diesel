@@ -273,6 +273,7 @@ a.btn { text-decoration: none; display: inline-block; color: inherit; }
 .aba { white-space: nowrap; }
 fieldset.grupo { border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px 12px; background: #faf8f4; }
 fieldset.grupo legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+fieldset.grupo > * + * { margin-top: 12px; }
 
 /* busca com sugestões (peças, clientes) */
 .busca-peca { position: relative; width: 100%; }

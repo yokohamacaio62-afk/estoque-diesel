@@ -4,11 +4,12 @@
  * Formulários de CLIENTE (com o 1º veículo opcional) e de VEÍCULO.
  * O botão "Consultar placa" preenche marca, modelo, versão, ano, cor e combustível
  * usando a função do servidor "consulta-placa".
+ * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP).
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro, chamarFuncao } from '../supabase.js'
-import { limparPlaca, placaValida } from '../util.js'
+import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi } from '../util.js'
 
 // Busca os dados do veículo pela placa e devolve os campos do cadastro.
 async function dadosDaPlaca(placa, toasts) {
@@ -37,15 +38,75 @@ function BotaoPlaca({ placa, toasts, aoPreencher }) {
 
 const txt = (v) => (String(v ?? '').trim() === '' ? null : String(v).trim())
 
+const ESTADOS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
+  'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
+
+// Campos de endereço do cliente. Ao digitar o CEP completo, busca rua, bairro, cidade e estado.
+function CamposEndereco({ f, setF, toasts }) {
+  const [buscando, setBuscando] = useState(false)
+  const set = (k) => (e) => setF((atual) => ({ ...atual, [k]: e.target.value }))
+
+  async function preencherPeloCEP(cep) {
+    if (limparCEP(cep).length !== 8) return
+    setBuscando(true)
+    const d = await buscarCEP(cep)
+    setBuscando(false)
+    if (!d) return toasts.erro('CEP não encontrado. Preencha o endereço à mão.')
+    setF((atual) => ({
+      ...atual,
+      logradouro: d.logradouro || atual.logradouro,
+      bairro: d.bairro || atual.bairro,
+      cidade: d.cidade || atual.cidade,
+      uf: d.uf || atual.uf,
+    }))
+  }
+
+  return (
+    <fieldset className="grupo">
+      <legend>Endereço</legend>
+      <label className="estreito">CEP
+        <span className="campo-com-botao">
+          <input value={f.cep} inputMode="numeric" placeholder="00000-000"
+            onChange={(e) => {
+              const cep = formatarCEP(e.target.value)
+              setF((atual) => ({ ...atual, cep }))
+              if (limparCEP(cep).length === 8 && limparCEP(cep) !== limparCEP(f.cep)) preencherPeloCEP(cep)
+            }} />
+          <button type="button" className="btn mini" disabled={buscando} onClick={() => preencherPeloCEP(f.cep)}>
+            {buscando ? 'Buscando…' : 'Buscar CEP'}
+          </button>
+        </span>
+      </label>
+      <div className="linha-form tres">
+        <label>Rua<input value={f.logradouro} onChange={set('logradouro')} placeholder="ex.: Rua Tibúrcio de Sousa" /></label>
+        <label>Número<input value={f.numero} onChange={set('numero')} /></label>
+        <label>Complemento<input value={f.complemento} onChange={set('complemento')} placeholder="sala, galpão, bloco…" /></label>
+      </div>
+      <div className="linha-form tres">
+        <label>Bairro<input value={f.bairro} onChange={set('bairro')} /></label>
+        <label>Cidade<input value={f.cidade} onChange={set('cidade')} /></label>
+        <label>Estado
+          <select value={f.uf} onChange={set('uf')}>
+            <option value="">—</option>
+            {ESTADOS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+          </select>
+        </label>
+      </div>
+    </fieldset>
+  )
+}
+
 // Cadastro / edição de cliente. Na criação, já permite cadastrar o primeiro veículo.
 export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFechar, aoSalvar }) {
   const novo = !cliente
   const [f, setF] = useState(() => ({
     nome: cliente?.nome ?? nomeInicial ?? '', documento: cliente?.documento ?? '', telefone: cliente?.telefone ?? '',
-    email: cliente?.email ?? '', cidade: cliente?.cidade ?? '', observacoes: cliente?.observacoes ?? '',
+    email: cliente?.email ?? '', observacoes: cliente?.observacoes ?? '',
+    cep: formatarCEP(cliente?.cep), logradouro: cliente?.logradouro ?? '', numero: cliente?.numero ?? '',
+    complemento: cliente?.complemento ?? '', bairro: cliente?.bairro ?? '', cidade: cliente?.cidade ?? '', uf: cliente?.uf ?? '',
     ativo: cliente?.ativo ?? true,
   }))
-  const [v, setV] = useState({ placa: '', marca: '', modelo: '', ano: '', prefixo: '', versao: '', cor: '', combustivel: '' })
+  const [v, setV] = useState({ placa: '', marca: '', modelo: '', ano: '', chassi: '', serie_motor: '', versao: '', cor: '', combustivel: '' })
   const [salvando, setSalvando] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const setVe = (k) => (e) => setV({ ...v, [k]: e.target.value })
@@ -55,7 +116,9 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
     setSalvando(true)
     const dados = {
       nome: f.nome.trim(), documento: txt(f.documento), telefone: txt(f.telefone), email: txt(f.email),
-      cidade: txt(f.cidade), observacoes: txt(f.observacoes), ativo: f.ativo,
+      observacoes: txt(f.observacoes), ativo: f.ativo,
+      cep: limparCEP(f.cep) || null, logradouro: txt(f.logradouro), numero: txt(f.numero), complemento: txt(f.complemento),
+      bairro: txt(f.bairro), cidade: txt(f.cidade), uf: txt(f.uf),
     }
     const r = novo
       ? await supabase.from('clientes').insert(dados).select().single()
@@ -65,7 +128,8 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
     if (novo && (v.placa.trim() || v.modelo.trim())) {
       const rv = await supabase.from('veiculos').insert({
         cliente_id: r.data.id, placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
-        prefixo: txt(v.prefixo), versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
+        chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor),
+        versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
       }).select().single()
       if (rv.error) toasts.erro('Cliente salvo, mas o veículo não: ' + mensagemPlaca(rv.error))
       else veiculo = rv.data
@@ -93,10 +157,8 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
           <label>CNPJ / CPF<input value={f.documento} onChange={set('documento')} /></label>
           <label>Telefone / WhatsApp<input value={f.telefone} onChange={set('telefone')} /></label>
         </div>
-        <div className="linha-form">
-          <label>E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
-          <label>Cidade<input value={f.cidade} onChange={set('cidade')} /></label>
-        </div>
+        <label>E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
+        <CamposEndereco f={f} setF={setF} toasts={toasts} />
         <label>Observações<input value={f.observacoes} onChange={set('observacoes')} placeholder="ex.: paga com boleto 28 dias" /></label>
 
         {novo && (
@@ -113,7 +175,10 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
               <label>Modelo<input value={v.modelo} onChange={setVe('modelo')} placeholder="Sprinter 515" /></label>
               <label>Ano<input value={v.ano} onChange={setVe('ano')} /></label>
             </div>
-            <label className="estreito">Nº da frota<input value={v.prefixo} onChange={setVe('prefixo')} /></label>
+            <div className="linha-form">
+              <label>Nº do chassi<input value={v.chassi} onChange={(e) => setV({ ...v, chassi: limparChassi(e.target.value) })} className="mono" maxLength={22} placeholder="17 caracteres" /></label>
+              <label>Série do motor<input value={v.serie_motor} onChange={setVe('serie_motor')} className="mono" /></label>
+            </div>
           </fieldset>
         )}
         {!novo && (
@@ -140,7 +205,8 @@ export function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSal
   const [v, setV] = useState({
     placa: veiculo?.placa ?? '', marca: veiculo?.marca ?? '', modelo: veiculo?.modelo ?? '', ano: veiculo?.ano ?? '',
     versao: veiculo?.versao ?? '', cor: veiculo?.cor ?? '', combustivel: veiculo?.combustivel ?? '',
-    prefixo: veiculo?.prefixo ?? '', observacoes: veiculo?.observacoes ?? '', ativo: veiculo?.ativo ?? true,
+    chassi: veiculo?.chassi ?? '', serie_motor: veiculo?.serie_motor ?? '',
+    observacoes: veiculo?.observacoes ?? '', ativo: veiculo?.ativo ?? true,
   })
   const [salvando, setSalvando] = useState(false)
   const set = (k) => (e) => setV({ ...v, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -152,7 +218,7 @@ export function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSal
     const dados = {
       placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
       versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
-      prefixo: txt(v.prefixo), observacoes: txt(v.observacoes), ativo: v.ativo,
+      chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor), observacoes: txt(v.observacoes), ativo: v.ativo,
     }
     const r = novo
       ? await supabase.from('veiculos').insert({ ...dados, cliente_id: clienteId }).select().single()
@@ -191,11 +257,12 @@ export function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSal
           <label>Cor<input value={v.cor} onChange={set('cor')} /></label>
           <label>Combustível<input value={v.combustivel} onChange={set('combustivel')} /></label>
         </div>
-        <div className="linha-form">
+        <div className="linha-form tres">
           <label>Ano<input value={v.ano} onChange={set('ano')} /></label>
-          <label>Nº da frota / prefixo<input value={v.prefixo} onChange={set('prefixo')} /></label>
+          <label>Nº do chassi<input value={v.chassi} onChange={(e) => setV({ ...v, chassi: limparChassi(e.target.value) })} className="mono" maxLength={22} placeholder="17 caracteres" /></label>
+          <label>Série do motor<input value={v.serie_motor} onChange={set('serie_motor')} className="mono" /></label>
         </div>
-        <label>Observações<input value={v.observacoes} onChange={set('observacoes')} placeholder="motor, chassi…" /></label>
+        <label>Observações<input value={v.observacoes} onChange={set('observacoes')} /></label>
         {!novo && <label className="check"><input type="checkbox" checked={v.ativo} onChange={set('ativo')} /> Veículo ativo</label>}
         <div className="acoes-form">
           {!novo && admin && <button type="button" className="btn perigo" onClick={excluir}>Excluir</button>}

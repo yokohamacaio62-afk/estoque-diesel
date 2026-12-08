@@ -21,11 +21,12 @@ import { linkWhatsApp } from './Fornecedores.jsx'
 import { LOJA } from '../config.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, escHTML, imprimirHTML,
-  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo,
+  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente,
 } from '../util.js'
 
 export const SELECT_COTACAO =
-  '*, clientes(id, nome, documento, telefone), veiculos(id, placa, marca, modelo, versao, ano, prefixo), ' +
+  '*, clientes(id, nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
+  'veiculos(id, placa, marca, modelo, versao, ano, chassi, serie_motor), ' +
   'vendedor:perfis(nome), cotacao_itens(*)'
 
 export const MOTIVOS_PERDA = [
@@ -482,7 +483,8 @@ export function imprimirCotacao(c) {
         ${c.valido_ate ? `<div>Válido até <b>${dataBR(c.valido_ate)}</b></div>` : ''}</div>
     </div>
     <p><b>Cliente:</b> ${escHTML(nomeCliente(c))}${c.contato_telefone || c.clientes?.telefone ? ' · ' + escHTML(c.contato_telefone || c.clientes?.telefone) : ''}
-      ${c.veiculos ? `<br><b>Veículo:</b> ${escHTML([c.veiculos.placa, c.veiculos.marca, c.veiculos.modelo, c.veiculos.ano].filter(Boolean).join(' · '))}` : ''}</p>
+      ${enderecoCliente(c.clientes) ? `<br><b>Endereço:</b> ${escHTML(enderecoCliente(c.clientes))}` : ''}
+      ${c.veiculos ? `<br><b>Veículo:</b> ${escHTML([c.veiculos.placa, c.veiculos.marca, c.veiculos.modelo, c.veiculos.ano, c.veiculos.chassi && 'Chassi ' + c.veiculos.chassi, c.veiculos.serie_motor && 'Motor ' + c.veiculos.serie_motor].filter(Boolean).join(' · '))}` : ''}</p>
     <table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Qtd</th><th class="num">Preço un.</th><th class="num">Total</th></tr></thead><tbody>${linhas}</tbody></table>
     <table style="width:auto;margin-left:auto;margin-top:8px">
       <tr><td>Subtotal</td><td class="num">${moeda(c.subtotal)}</td></tr>

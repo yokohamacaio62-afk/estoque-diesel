@@ -167,3 +167,39 @@ export const formatarPlaca = (p) => {
   const x = limparPlaca(p)
   return /^[A-Z]{3}[0-9]{4}$/.test(x) ? `${x.slice(0, 3)}-${x.slice(3)}` : x
 }
+
+// CEP: guarda só os 8 números e mostra como 00000-000
+export const limparCEP = (c) => String(c || '').replace(/\D/g, '').slice(0, 8)
+export const formatarCEP = (c) => {
+  const x = limparCEP(c)
+  return x.length > 5 ? `${x.slice(0, 5)}-${x.slice(5)}` : x
+}
+
+// Busca rua, bairro, cidade e estado pelo CEP (ViaCEP, serviço gratuito e sem chave).
+// Devolve null se o CEP não existir ou se não houver internet.
+export async function buscarCEP(cep) {
+  const x = limparCEP(cep)
+  if (x.length !== 8) return null
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${x}/json/`)
+    if (!r.ok) return null
+    const d = await r.json()
+    if (d.erro) return null
+    return { logradouro: d.logradouro || '', bairro: d.bairro || '', cidade: d.localidade || '', uf: d.uf || '' }
+  } catch {
+    return null
+  }
+}
+
+// Endereço do cliente em uma linha: "Rua X, 123 — Sala 2 — Bairro, Cidade - UF, CEP 00000-000"
+export function enderecoCliente(c) {
+  if (!c) return ''
+  const rua = [c.logradouro, c.numero].filter(Boolean).join(', ')
+  const cidadeUF = [c.cidade, c.uf].filter(Boolean).join(' - ')
+  const partes = [rua, c.complemento, [c.bairro, cidadeUF].filter(Boolean).join(', ')].filter(Boolean)
+  const cep = c.cep ? `CEP ${formatarCEP(c.cep)}` : ''
+  return [partes.join(' — '), cep].filter(Boolean).join(', ')
+}
+
+// Chassi em maiúsculas e sem espaços
+export const limparChassi = (s) => String(s || '').toUpperCase().replace(/\s/g, '').slice(0, 17)

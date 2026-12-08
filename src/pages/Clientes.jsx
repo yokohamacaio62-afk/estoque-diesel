@@ -9,7 +9,7 @@ import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import Modal from '../components/Modal.jsx'
 import ClienteForm, { VeiculoForm } from '../components/ClienteForm.jsx'
 import { DetalheVenda } from './Balcao.jsx'
-import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO } from '../util.js'
+import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO, enderecoCliente } from '../util.js'
 
 export default function Clientes({ admin, toasts }) {
   const [clientes, setClientes] = useState(null)
@@ -44,8 +44,8 @@ export default function Clientes({ admin, toasts }) {
       if (!inativos && !c.ativo) return false
       if (!t) return true
       const vs = veicPorCliente[c.id] || []
-      return normalizar([c.nome, c.documento, c.telefone, c.cidade, ...vs.map((v) => `${v.marca} ${v.modelo} ${v.prefixo}`)].join(' ')).includes(t) ||
-        (tc.length >= 2 && vs.some((v) => soAlfanum(v.placa).includes(tc)))
+      return normalizar([c.nome, c.documento, c.telefone, c.cidade, c.bairro, ...vs.map((v) => `${v.marca} ${v.modelo} ${v.serie_motor}`)].join(' ')).includes(t) ||
+        (tc.length >= 2 && vs.some((v) => soAlfanum(v.placa).includes(tc) || (tc.length >= 4 && soAlfanum(v.chassi).includes(tc))))
     })
   }, [clientes, busca, inativos, veicPorCliente])
 
@@ -118,7 +118,7 @@ function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar
 
   const carregarVendas = useCallback(async () => {
     const { data, error } = await supabase.from('vendas')
-      .select('*, clientes(nome, documento), veiculos(placa, marca, modelo, prefixo), vendedor:perfis!vendas_usuario_id_fkey(nome), ' +
+      .select('*, clientes(nome, documento), veiculos(placa, marca, modelo, chassi), vendedor:perfis!vendas_usuario_id_fkey(nome), ' +
         'venda_itens(id, quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao, unidade))')
       .eq('cliente_id', cliente.id).order('criado_em', { ascending: false }).limit(300)
     if (error) toasts.erro(mensagemErro(error))
@@ -147,10 +147,11 @@ function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar
       <div className="detalhe-cab">
         <div><small>CNPJ / CPF</small><b>{cliente.documento || '—'}</b></div>
         <div><small>Telefone</small><b>{cliente.telefone || '—'}</b></div>
-        <div><small>Cidade</small><b>{cliente.cidade || '—'}</b></div>
+        <div><small>Cidade</small><b>{[cliente.cidade, cliente.uf].filter(Boolean).join(' - ') || '—'}</b></div>
         <div><small>Total comprado</small><b>{moeda(totalGasto)}</b></div>
         <div><button className="btn mini" onClick={() => setEditando(true)}>Editar dados</button></div>
       </div>
+      {enderecoCliente(cliente) && <p className="dica">Endereço: {enderecoCliente(cliente)}</p>}
       {cliente.observacoes && <p className="dica">Obs.: {cliente.observacoes}</p>}
 
       <h3 className="titulo-secao">Veículos <button className="btn mini" onClick={() => setVeicForm('novo')}>+ Veículo</button></h3>
@@ -159,7 +160,7 @@ function DetalheCliente({ cliente, veiculos, admin, toasts, aoFechar, recarregar
           {veiculos.map((v) => (
             <div key={v.id} className={'veiculo-card' + (String(v.id) === filtroVeic ? ' ativo' : '') + (!v.ativo ? ' inativo' : '')}>
               <span className="placa">{v.placa || 's/ placa'}</span>
-              <div><strong>{[v.marca, v.modelo].filter(Boolean).join(' ') || 'sem modelo'}</strong><small className="sub">{[v.versao, v.ano, v.cor, v.prefixo && 'frota ' + v.prefixo].filter(Boolean).join(' · ')}</small></div>
+              <div><strong>{[v.marca, v.modelo].filter(Boolean).join(' ') || 'sem modelo'}</strong><small className="sub">{[v.versao, v.ano, v.cor, v.chassi && 'chassi ' + v.chassi, v.serie_motor && 'motor ' + v.serie_motor].filter(Boolean).join(' · ')}</small></div>
               <button className="btn mini" onClick={() => setFiltroVeic(String(v.id) === filtroVeic ? '' : String(v.id))}>
                 {String(v.id) === filtroVeic ? 'Ver todos' : 'Histórico'}
               </button>

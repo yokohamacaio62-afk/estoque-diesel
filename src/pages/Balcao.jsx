@@ -22,11 +22,12 @@ import ConsultaPlaca, { termoBuscaModelo } from '../components/ConsultaPlaca.jsx
 import { LOJA } from '../config.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, FORMAS_PAGAMENTO, escHTML, imprimirHTML,
-  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo,
+  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente,
 } from '../util.js'
 
 const SELECT_VENDA =
-  '*, clientes(nome, documento, telefone), veiculos(placa, marca, modelo, prefixo), ' +
+  '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
+  'veiculos(placa, marca, modelo, chassi, serie_motor), ' +
   'vendedor:perfis!vendas_usuario_id_fkey(nome), ' +
   'venda_itens(id, quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao, unidade))'
 
@@ -491,7 +492,8 @@ export function imprimirRecibo(v) {
     <div><b>Venda #${v.id}</b> — ${escHTML(quando(v.criado_em))}</div>
     ${v.status === 'cancelada' ? '<div><b>*** VENDA CANCELADA ***</b></div>' : ''}
     ${v.clientes?.nome ? `<div>Cliente: ${escHTML(v.clientes.nome)}${v.clientes.documento ? ' — ' + escHTML(v.clientes.documento) : ''}</div>` : ''}
-    ${v.veiculos ? `<div>Veículo: ${escHTML(v.veiculos.placa || '')} ${escHTML([v.veiculos.marca, v.veiculos.modelo].filter(Boolean).join(' '))}${v.veiculos.prefixo ? ' · frota ' + escHTML(v.veiculos.prefixo) : ''}</div>` : ''}
+    ${enderecoCliente(v.clientes) ? `<div>Endereço: ${escHTML(enderecoCliente(v.clientes))}</div>` : ''}
+    ${v.veiculos ? `<div>Veículo: ${escHTML(v.veiculos.placa || '')} ${escHTML([v.veiculos.marca, v.veiculos.modelo].filter(Boolean).join(' '))}${v.veiculos.chassi ? ' · Chassi ' + escHTML(v.veiculos.chassi) : ''}${v.veiculos.serie_motor ? ' · Motor ' + escHTML(v.veiculos.serie_motor) : ''}</div>` : ''}
     <hr>
     <table>${itens}</table>
     <hr>

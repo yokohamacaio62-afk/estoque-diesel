@@ -2,7 +2,7 @@
  * SeletorCliente.jsx
  * ==================
  * Campo para escolher CLIENTE e/ou VEÍCULO (Balcão e Cotações).
- * Busca por nome, CNPJ, telefone, placa, modelo ou nº da frota. Permite cadastrar cliente
+ * Busca por nome, CNPJ, telefone, placa, modelo ou chassi. Permite cadastrar cliente
  * na hora e, se for uma placa nova, oferece consultar na base nacional.
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -11,7 +11,7 @@ import { normalizar, soAlfanum } from '../util.js'
 import ClienteForm from './ClienteForm.jsx'
 import { placaValida, limparPlaca } from '../util.js'
 
-// Escolhe cliente e/ou veículo (busca por nome, CNPJ, placa ou prefixo).
+// Escolhe cliente e/ou veículo (busca por nome, CNPJ, placa ou chassi).
 // valor = { cliente, veiculo }
 export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlaca }) {
   const [clientes, setClientes] = useState([])
@@ -38,7 +38,8 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
     const porId = Object.fromEntries(clientes.map((c) => [c.id, c]))
     const ve = veiculos
       .filter((v) => (tc.length >= 2 && soAlfanum(v.placa).includes(tc)) ||
-        normalizar([v.marca, v.modelo, v.prefixo].join(' ')).includes(t) ||
+        (tc.length >= 4 && soAlfanum(v.chassi).includes(tc)) ||
+        normalizar([v.marca, v.modelo, v.serie_motor].join(' ')).includes(t) ||
         normalizar(porId[v.cliente_id]?.nome).includes(t))
       .slice(0, 6)
       .map((v) => ({ tipo: 'veiculo', veiculo: v, cliente: porId[v.cliente_id] || null }))
@@ -60,7 +61,7 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
           {valor.veiculo && (
             <small className="sub">
               <span className="placa">{valor.veiculo.placa || 's/ placa'}</span> {[valor.veiculo.marca, valor.veiculo.modelo].filter(Boolean).join(' ')}
-              {valor.veiculo.prefixo ? ` · frota ${valor.veiculo.prefixo}` : ''}
+              {valor.veiculo.chassi ? ` · chassi ${valor.veiculo.chassi}` : ''}
             </small>
           )}
         </div>
@@ -74,7 +75,7 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
       <input
         type="search"
         value={texto}
-        placeholder="Cliente, CNPJ, placa ou nº da frota (opcional)"
+        placeholder="Cliente, CNPJ, placa ou chassi (opcional)"
         onChange={(e) => { setTexto(e.target.value); setAberto(true) }}
         onFocus={() => setAberto(true)}
         onBlur={() => setTimeout(() => setAberto(false), 150)}
@@ -87,7 +88,7 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
                 {o.tipo === 'veiculo' ? (
                   <>
                     <span className="placa">{o.veiculo.placa || 's/ placa'}</span> <strong>{[o.veiculo.marca, o.veiculo.modelo].filter(Boolean).join(' ')}</strong>
-                    <small className="sub">{o.cliente?.nome || 'sem cliente'}{o.veiculo.prefixo ? ` · frota ${o.veiculo.prefixo}` : ''}</small>
+                    <small className="sub">{o.cliente?.nome || 'sem cliente'}{o.veiculo.chassi ? ` · chassi ${o.veiculo.chassi}` : ''}</small>
                   </>
                 ) : (
                   <>

@@ -88,7 +88,7 @@ export default function ConsultaPlaca({ placaInicial = '', toasts, aoFechar, aoU
           <span className="tag entrada">já cadastrado na loja</span>
           <strong>{[local.marca, local.modelo].filter(Boolean).join(' ') || 'sem modelo'}</strong>
           <small className="sub">
-            {[local.ano, local.prefixo && 'frota ' + local.prefixo, local.clientes?.nome && 'cliente: ' + local.clientes.nome].filter(Boolean).join(' · ')}
+            {[local.ano, local.chassi && 'chassi ' + local.chassi, local.clientes?.nome && 'cliente: ' + local.clientes.nome].filter(Boolean).join(' · ')}
           </small>
         </div>
       )}

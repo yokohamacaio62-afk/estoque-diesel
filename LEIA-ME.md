@@ -168,6 +168,14 @@ Rode `supabase/v5-financeiro.sql` no SQL Editor. A tela **Financeiro** só apare
 - **Despesas:** você lança salários, luz, água, aluguel… com categoria, vencimento e se já foi pago. As categorias são editáveis.
 - **Despesas fixas:** você cadastra uma vez. Depois, em cada mês, o botão **Lançar fixas do mês** cria todas de uma vez, sem duplicar.
 
+## Atualização V6: endereço do cliente, chassi e série do motor
+
+Rode `supabase/v6-endereco-chassi.sql` no SQL Editor.
+
+- **Cliente:** novo bloco **Endereço** com CEP, rua, número, complemento, bairro, cidade e estado. Ao digitar o CEP completo, rua, bairro, cidade e estado são preenchidos sozinhos (serviço gratuito ViaCEP). O endereço aparece na ficha do cliente, no recibo e no orçamento.
+- **Veículo:** o campo "Nº da frota" foi trocado por **Nº do chassi** e **Série do motor**. Os dois aparecem no cadastro, na busca do Balcão/Cotações (dá para buscar pelo chassi), no recibo e no orçamento.
+- Os números de frota já digitados não se perdem: a atualização copia cada um para as **Observações** do veículo (ex.: "Frota: 12").
+
 ## Estrutura dos arquivos
 
 ```
