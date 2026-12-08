@@ -244,6 +244,7 @@ Rode `supabase/v12-saldo-bancos.sql` no SQL Editor.
   - **Contas a receber:** vendas a prazo/boleto em aberto (menos o que já foi pago).
   - **Contas a pagar:** despesas não pagas + pedidos de compra enviados/recebidos ainda não pagos. Clique no cartão para ver a lista e marcar despesa como paga.
   - **Diferença:** receber − pagar. Verde = o que vai entrar cobre as contas; vermelho = falta dinheiro.
+- **Quadro escuro do Painel:** ao lado de *Contas a pagar (7 dias)* agora tem *Contas a receber (7 dias)* — o que vence ou já venceu — e a **Diferença nos 7 dias** (o que entra − o que sai).
 - **Pedidos antigos já pagos antes do sistema** aparecem como "a pagar". Para tirar da lista sem mexer no saldo do banco: abra o pedido, **Pagar pedido**, e use uma **data anterior à data do saldo inicial** do banco.
 
 ## Estrutura dos arquivos

@@ -2,7 +2,7 @@
  * ResumoFinanceiro.jsx
  * ====================
  * Quadro escuro do topo do Painel (SÓ ADMINISTRADOR): vendas e lucro do mês até agora,
- * barra do ponto de equilíbrio, contas a pagar nos próximos 7 dias e cotações em aberto.
+ * barra do ponto de equilíbrio, contas a pagar e a receber nos próximos 7 dias (e a diferença) e orçamentos em aberto.
  * - Ponto de equilíbrio = despesas do mês ÷ margem bruta (lucro bruto ÷ vendas).
  * - Para mudar a janela de "contas a vencer", troque somaDias(hoje, 7).
  * - "relatório da semana (PDF)": baixa na hora o PDF de segunda a domingo desta semana.
@@ -28,12 +28,15 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
     const hoje = hojeISO()
     const mesISO = hoje.slice(0, 7)
     try {
-      const [vendas, despMes, contas, cot] = await Promise.all([
+      const [vendas, despMes, contas, cot, receber] = await Promise.all([
         buscarTudo(() => supabase.from('vendas').select('total, venda_itens(quantidade, custo_unitario)')
           .eq('status', 'concluida').gte('criado_em', ini.toISOString())),
         buscarTudo(() => supabase.from('despesas').select('valor').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
-        supabase.from('despesas').select('id, descricao, valor, data').eq('pago', false).lte('data', somaDias(hoje, 7)).order('data').limit(8),
+        supabase.from('despesas').select('id, descricao, valor, data').eq('pago', false).lte('data', somaDias(hoje, 7)).order('data'),
         supabase.from('cotacoes').select('total').eq('status', 'aberta'),
+        // contas a receber vencidas ou vencendo nos próximos 7 dias (v8); se não existir, fica vazio
+        supabase.from('contas_receber').select('id, venda_id, valor, valor_pago, vencimento, clientes(nome)')
+          .eq('status', 'aberta').lte('vencimento', somaDias(hoje, 7)).order('vencimento'),
       ])
       if (contas.error) throw contas.error
       const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
@@ -45,6 +48,9 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
         mes: MESES[agora.getMonth()], fat, cmv, despesas, lucro: fat - cmv - despesas, margem,
         equilibrio: margem && margem > 0 ? despesas / margem : null,
         contas: contas.data || [], hoje,
+        totalPagar: (contas.data || []).reduce((s, c) => s + Number(c.valor), 0),
+        receber: (receber.data || []).map((c) => ({ ...c, falta: Number(c.valor) - Number(c.valor_pago) })),
+        totalReceber: (receber.data || []).reduce((s, c) => s + Number(c.valor) - Number(c.valor_pago), 0),
         cotQtd: abertas.length, cotValor: abertas.reduce((s, c) => s + Number(c.total), 0),
       })
     } catch (e) {
@@ -105,33 +111,58 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
         </small>
       </div>
 
-      <div className="resumo-colunas">
+      <div className="resumo-colunas tres">
         <div>
-          <h3>Contas a pagar (próximos 7 dias)</h3>
+          <h3>Contas a pagar (7 dias) · {moeda(r.totalPagar)}</h3>
           {r.contas.length === 0 ? <p className="dica">Nada vencendo. 👍</p> : (
             <ul className="lista contas">
-              {r.contas.map((c) => {
-                const atrasada = c.data < r.hoje
-                return (
-                  <li key={c.id}>
-                    <div>{c.descricao}<small className={'sub' + (atrasada ? ' txt-erro' : '')}>{atrasada ? `ATRASADA · venceu ${dataBR(c.data)}` : c.data === r.hoje ? 'vence hoje' : `vence ${dataBR(c.data)}`}</small></div>
-                    <b>{moeda(c.valor)}</b>
-                    <button className="btn mini" onClick={() => pagar(c)}>Paguei</button>
-                  </li>
-                )
-              })}
+              {r.contas.slice(0, 6).map((c) => (
+                <li key={c.id}>
+                  <div>{c.descricao}<Vence data={c.data} hoje={r.hoje} /></div>
+                  <b>{moeda(c.valor)}</b>
+                  <button className="btn mini" onClick={() => pagar(c)}>Paguei</button>
+                </li>
+              ))}
             </ul>
           )}
-          {r.contas.length >= 8 && <button className="btn-link" onClick={() => irPara('financeiro')}>ver todas as contas no Financeiro →</button>}
+          {r.contas.length > 6 && <button className="btn-link" onClick={() => irPara('financeiro')}>+ {r.contas.length - 6} no Financeiro →</button>}
         </div>
-        <button className="cotacoes-abertas" onClick={() => irPara('cotacoes')}>
-          <small>Orçamentos em aberto</small>
-          <b>{r.cotQtd}</b>
-          <span>{moeda(r.cotValor)} esperando resposta</span>
-        </button>
+        <div>
+          <h3>Contas a receber (7 dias) · {moeda(r.totalReceber)}</h3>
+          {r.receber.length === 0 ? <p className="dica">Nada para receber nesses dias.</p> : (
+            <ul className="lista contas">
+              {r.receber.slice(0, 6).map((c) => (
+                <li key={c.id}>
+                  <div>{c.clientes?.nome || `Venda #${c.venda_id}`}<Vence data={c.vencimento} hoje={r.hoje} /></div>
+                  <b>{moeda(c.falta)}</b>
+                  <button className="btn mini" onClick={() => irPara('receber')}>Receber</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.receber.length > 6 && <button className="btn-link" onClick={() => irPara('receber')}>+ {r.receber.length - 6} em Contas a receber →</button>}
+        </div>
+        <div className="resumo-lado">
+          <div className={'diferenca-7 ' + (r.totalReceber - r.totalPagar >= 0 ? 'positiva' : 'negativa')}>
+            <small>Diferença nos 7 dias</small>
+            <b>{r.totalReceber - r.totalPagar < 0 ? '− ' : ''}{moeda(Math.abs(r.totalReceber - r.totalPagar))}</b>
+            <span>entra {moeda(r.totalReceber)} · sai {moeda(r.totalPagar)}</span>
+          </div>
+          <button className="cotacoes-abertas" onClick={() => irPara('cotacoes')}>
+            <small>Orçamentos em aberto</small>
+            <b>{r.cotQtd}</b>
+            <span>{moeda(r.cotValor)} esperando resposta</span>
+          </button>
+        </div>
       </div>
     </div>
   )
+}
+
+// "ATRASADA · venceu 04/12", "vence hoje" ou "vence 10/12"
+function Vence({ data, hoje }) {
+  const atrasada = data < hoje
+  return <small className={'sub' + (atrasada ? ' txt-erro' : '')}>{atrasada ? `ATRASADA · venceu ${dataBR(data)}` : data === hoje ? 'vence hoje' : `vence ${dataBR(data)}`}</small>
 }
 
 function somaMesISO(chave) {

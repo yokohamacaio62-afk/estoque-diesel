@@ -508,3 +508,13 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .posicao-contas .cartao-receber { border-top-color: var(--verde); }
 .posicao-contas .cartao-pagar { border-top-color: var(--vermelho); }
 .posicao-contas .card span b { font-weight: 600; }
+.resumo-colunas.tres { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+.resumo-lado { display: flex; flex-direction: column; gap: 10px; }
+.diferenca-7 { background: #22252b; border: 1px solid #34383f; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.diferenca-7 small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #9c988f; }
+.diferenca-7 b { font-family: var(--titulo); font-size: 26px; }
+.diferenca-7.positiva b { color: #7fd3a0; }
+.diferenca-7.negativa b { color: #ff8f7d; }
+.diferenca-7 span { font-size: 13px; }
+@media (max-width: 1000px) { .resumo-colunas.tres { grid-template-columns: 1fr 1fr; } .resumo-lado { grid-column: 1 / -1; flex-direction: row; } .resumo-lado > * { flex: 1; } }
+@media (max-width: 720px) { .resumo-colunas.tres { grid-template-columns: 1fr; } .resumo-lado { flex-direction: column; } }
