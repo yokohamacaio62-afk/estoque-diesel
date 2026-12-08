@@ -149,6 +149,38 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
   )
 }
 
+// Quanto foi vendido de cada peça nos últimos 30, 60 e 90 dias (só vendas concluídas).
+// Os períodos são acumulados: "60 dias" inclui os últimos 30.
+function useVendasRecentes(toasts) {
+  const [vendidas, setVendidas] = useState(null)
+  useEffect(() => {
+    let ativo = true
+    const agora = Date.now()
+    const desde = (d) => new Date(agora - d * 864e5).toISOString()
+    buscarTudo(() => supabase.from('venda_itens')
+      .select('produto_id, quantidade, vendas!inner(criado_em, status)')
+      .eq('vendas.status', 'concluida')
+      .gte('vendas.criado_em', desde(90)))
+      .then((linhas) => {
+        if (!ativo) return
+        const lim30 = agora - 30 * 864e5, lim60 = agora - 60 * 864e5
+        const m = {}
+        for (const l of linhas) {
+          const x = (m[l.produto_id] ||= { d30: 0, d60: 0, d90: 0 })
+          const q = Number(l.quantidade) || 0
+          const quando = Date.parse(l.vendas?.criado_em || '') || 0
+          x.d90 += q
+          if (quando >= lim60) x.d60 += q
+          if (quando >= lim30) x.d30 += q
+        }
+        setVendidas(m)
+      })
+      .catch((e) => { if (ativo) { toasts.erro(mensagemErro(e)); setVendidas({}) } })
+    return () => { ativo = false }
+  }, [toasts])
+  return vendidas
+}
+
 function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas, toasts, aoFechar, aoSalvar }) {
   const [fornecedorId, setFornecedorId] = useState(pedido?.fornecedor_id ? String(pedido.fornecedor_id) : '')
   const [obs, setObs] = useState(pedido?.observacao || '')
@@ -157,6 +189,7 @@ function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas, toast
     quantidade: String(i.quantidade).replace('.', ','), custo: i.custo_unitario != null ? String(i.custo_unitario).replace('.', ',') : '',
   })))
   const [salvando, setSalvando] = useState(false)
+  const vendidas = useVendasRecentes(toasts) // { produto_id: { d30, d60, d90 } } — quanto saiu de cada peça
 
   const vincDoForn = useMemo(() => vinculos.filter((v) => String(v.fornecedor_id) === fornecedorId), [vinculos, fornecedorId])
   const custoPadrao = (p) => {
@@ -223,7 +256,7 @@ function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas, toast
         {itens.length > 0 && (
           <div className="tabela-rolagem">
             <table className="tabela compacta">
-              <thead><tr><th>Peça</th><th className="num">Estoque / mín.</th><th className="num">Qtd</th><th className="num">Custo un.</th><th></th></tr></thead>
+              <thead><tr><th>Peça</th><th className="num">Estoque / mín.</th><th className="num" title="Quantidade vendida (vendas concluídas)">Vendeu 30 dias</th><th className="num">60 dias</th><th className="num">90 dias</th><th className="num">Qtd</th><th className="num">Custo un.</th><th></th></tr></thead>
               <tbody>
                 {itens.map((i) => (
                   <tr key={i.produto.id}>
@@ -231,6 +264,12 @@ function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas, toast
                       {jaPedidas[i.produto.id] && jaPedidas[i.produto.id] !== pedido?.id && <small className="sub txt-erro">já está no pedido #{jaPedidas[i.produto.id]}</small>}
                     </td>
                     <td className="num">{qtd(i.produto.estoque)} / {qtd(i.produto.estoque_minimo)}</td>
+                    {[30, 60, 90].map((d) => (
+                      <td key={d} data-r={`Vendeu ${d} dias`} className="num vendas-periodo"
+                        title={d === 90 && vendidas ? `média de ${qtd((vendidas[i.produto.id]?.d90 || 0) / 3)} por mês` : undefined}>
+                        {vendidas ? <b>{qtd(vendidas[i.produto.id]?.['d' + d] || 0)}</b> : '…'}
+                      </td>
+                    ))}
                     <td className="num"><input className="inline num-input" inputMode="decimal" value={i.quantidade} onChange={(e) => alterar(i.produto.id, 'quantidade', e.target.value)} /></td>
                     <td className="num"><input className="inline num-input" inputMode="decimal" value={i.custo} placeholder="—" onChange={(e) => alterar(i.produto.id, 'custo', e.target.value)} /></td>
                     <td className="acoes"><button className="btn mini perigo" onClick={() => setItens((l) => l.filter((x) => x.produto.id !== i.produto.id))}>✕</button></td>

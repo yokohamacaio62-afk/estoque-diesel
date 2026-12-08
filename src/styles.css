@@ -493,3 +493,9 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .margem.boa { color: var(--verde); background: var(--verde-claro); }
 .margem.baixa { color: #9a6400; background: var(--laranja-claro); }
 .margem.negativa { color: var(--vermelho); background: var(--vermelho-claro); }
+
+/* Peças: aplicação em bloco, respeitando as quebras de linha */
+.aplicacao-bloco { display: block; white-space: pre-line; margin: 4px 0 2px; padding: 4px 8px; border-left: 3px solid var(--linha); background: #faf8f4; border-radius: 0 4px 4px 0; line-height: 1.45; }
+.dica-campo { font-weight: 400; font-size: 11px; color: var(--texto-2); }
+.vendas-periodo { color: var(--texto-2); }
+.vendas-periodo b { color: var(--texto); }

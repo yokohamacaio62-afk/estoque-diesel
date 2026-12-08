@@ -164,7 +164,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
                     </td>
                     <td data-r="Peça" className="col-desc">
                       <strong>{p.descricao}</strong>
-                      {p.aplicacao && <small className="sub">{p.aplicacao}</small>}
+                      {p.aplicacao && <small className="sub aplicacao-bloco">{p.aplicacao}</small>}
                       {p.categoria && <span className="cat">{p.categoria}</span>}
                       {p.grupo_equivalencia && qtdEquiv[p.grupo_equivalencia] > 1 && (
                         <span className={'cat equiv' + (viaEquivalencia.has(p.id) ? ' destaque' : '')}>

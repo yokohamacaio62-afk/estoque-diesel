@@ -14,6 +14,9 @@ import { supabase, mensagemErro } from '../supabase.js'
 import { lerNumero, limparNCM, formatarNCM } from '../util.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 
+// 12,5 → "12,5" · 80 → "80" (até 2 casas, com vírgula)
+const formatarPct = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',')
+
 export const CATEGORIAS = [
   'Motor', 'Injeção / Combustível', 'Filtros', 'Arrefecimento', 'Embreagem', 'Câmbio / Transmissão',
   'Freios', 'Suspensão', 'Direção', 'Elétrica', 'Iluminação', 'Carroceria', 'Ar-condicionado',
@@ -46,9 +49,40 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
         }
       : { ...VAZIO, codigo: sugestaoCodigo || '' }
   )
+  // % sobre o custo (markup): preço de venda = custo × (1 + % ÷ 100). Não é gravado: sai do custo e do preço.
+  const [markup, setMarkup] = useState(() => {
+    const c = Number(produto?.custo || 0), pv = Number(produto?.preco_venda || 0)
+    return c > 0 && pv > 0 ? formatarPct((pv / c - 1) * 100) : ''
+  })
   const [estoqueInicial, setEstoqueInicial] = useState('')
   const [salvando, setSalvando] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+
+  // Custo, % e preço de venda andam juntos
+  const precoPeloMarkup = (custoTxt, pctTxt) => {
+    const c = lerNumero(custoTxt), m = lerNumero(pctTxt)
+    if (!(c >= 0) || !Number.isFinite(m) || String(pctTxt).trim() === '') return null
+    return (Math.round(c * (1 + m / 100) * 100) / 100).toFixed(2).replace('.', ',')
+  }
+  function mudarCusto(e) {
+    const custo = e.target.value
+    const preco = precoPeloMarkup(custo, markup)
+    setF({ ...f, custo, ...(preco !== null ? { preco_venda: preco } : {}) })
+  }
+  function mudarMarkup(e) {
+    const pct = e.target.value
+    setMarkup(pct)
+    const preco = precoPeloMarkup(f.custo, pct)
+    if (preco !== null) setF({ ...f, preco_venda: preco })
+  }
+  function mudarPreco(e) {
+    const preco_venda = e.target.value
+    setF({ ...f, preco_venda })
+    const c = lerNumero(f.custo), pv = lerNumero(preco_venda)
+    if (c > 0 && pv >= 0) setMarkup(formatarPct((pv / c - 1) * 100))
+  }
+  const custoNum = lerNumero(f.custo), precoNum = lerNumero(f.preco_venda)
+  const margemVenda = precoNum > 0 && custoNum >= 0 ? (precoNum - custoNum) / precoNum : null
 
   async function salvar(e) {
     e.preventDefault()
@@ -139,9 +173,9 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
             placeholder="ex.: Filtro de óleo lubrificante" />
         </label>
 
-        <label>Aplicação (veículos)
-          <input value={f.aplicacao} onChange={set('aplicacao')}
-            placeholder="ex.: Sprinter 415/515 CDI 2012+, Volare W9, Master 2.3" />
+        <label>Aplicação (veículos) — um por linha
+          <textarea rows={4} value={f.aplicacao} onChange={set('aplicacao')}
+            placeholder={'ex.:\nSprinter 415/515 CDI 2012+\nVolare W9\nMaster 2.3'} />
         </label>
 
         <div className="linha-form tres">
@@ -160,21 +194,34 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
         </div>
 
         <div className="linha-form quatro">
+          <label>Custo (R$)
+            <input inputMode="decimal" value={f.custo} onChange={mudarCusto} placeholder="0,00" />
+          </label>
+          <label>% sobre o custo
+            <input inputMode="decimal" value={markup} onChange={mudarMarkup} placeholder="ex.: 80" />
+          </label>
+          <label>Preço de venda (R$)
+            <input inputMode="decimal" value={f.preco_venda} onChange={mudarPreco} placeholder="0,00" />
+            {margemVenda !== null && <small className={'dica-campo' + (margemVenda < 0 ? ' txt-erro' : '')}>margem sobre a venda: {formatarPct(margemVenda * 100)}%</small>}
+          </label>
           <label>Unidade
             <input value={f.unidade} onChange={set('unidade')} list="unidades" />
             <datalist id="unidades">
               {['UN', 'PC', 'JG', 'KIT', 'PAR', 'L', 'M', 'KG', 'CX'].map((u) => <option key={u} value={u} />)}
             </datalist>
           </label>
-          <label>Custo (R$)
-            <input inputMode="decimal" value={f.custo} onChange={set('custo')} placeholder="0,00" />
-          </label>
-          <label>Preço de venda (R$)
-            <input inputMode="decimal" value={f.preco_venda} onChange={set('preco_venda')} placeholder="0,00" />
-          </label>
+        </div>
+
+        <div className="linha-form quatro">
           <label>Estoque mínimo
             <input inputMode="decimal" value={f.estoque_minimo} onChange={set('estoque_minimo')} placeholder="0" />
           </label>
+          {novo && (
+            <label>Estoque inicial (que já tem)
+              <input inputMode="decimal" value={estoqueInicial}
+                onChange={(e) => setEstoqueInicial(e.target.value)} placeholder="0" />
+            </label>
+          )}
         </div>
 
         <fieldset className="grupo">
@@ -198,13 +245,6 @@ export default function ProdutoForm({ produto, produtos = [], recarregar, toasts
             </label>
           </div>
         </fieldset>
-
-        {novo && (
-          <label className="estreito">Estoque inicial (quantidade que já tem)
-            <input inputMode="decimal" value={estoqueInicial}
-              onChange={(e) => setEstoqueInicial(e.target.value)} placeholder="0" />
-          </label>
-        )}
 
         <label>Observações
           <textarea rows={2} value={f.observacoes} onChange={set('observacoes')} />

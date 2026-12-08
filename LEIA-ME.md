@@ -203,6 +203,14 @@ Não precisa rodar nada no Supabase, é só publicar o site de novo.
 - O campo **"Válida até"** saiu do orçamento (da tela, da impressão e do WhatsApp).
 - O **administrador** vê a **margem de lucro** de cada peça do orçamento — (preço − custo) ÷ preço, usando o custo atual da peça: verde a partir de 15%, amarela abaixo de 15% e vermelha quando o preço está abaixo do custo. Embaixo aparece a margem e o lucro do orçamento inteiro, já com o desconto. Funcionário não vê.
 
+## Atualização V10: aplicação em bloco, preço pela % e vendas no pedido de compra
+
+Não precisa rodar nada no Supabase, é só publicar o site de novo.
+
+- **Aplicação da peça:** agora é um campo de várias linhas (um veículo por linha) e, na lista de Peças, aparece em um bloco com as quebras de linha.
+- **Custo → % → preço de venda:** no cadastro da peça, digite o custo e a **% sobre o custo** e o preço de venda é calculado sozinho (custo × (1 + %)). Se mudar o custo, o preço acompanha mantendo a %. Se digitar o preço direto, a % se ajusta. Embaixo do preço aparece a **margem sobre a venda** (a mesma conta usada nos orçamentos). Ex.: 100% sobre o custo = 50% de margem sobre a venda.
+- **Pedido de compra:** cada peça do pedido mostra quanto foi **vendido nos últimos 30, 60 e 90 dias** (só vendas concluídas; os períodos são acumulados). Passe o mouse no número de 90 dias para ver a média por mês.
+
 ## Estrutura dos arquivos
 
 ```
