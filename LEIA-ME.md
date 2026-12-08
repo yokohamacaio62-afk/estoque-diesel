@@ -211,6 +211,26 @@ Não precisa rodar nada no Supabase, é só publicar o site de novo.
 - **Custo → % → preço de venda:** no cadastro da peça, digite o custo e a **% sobre o custo** e o preço de venda é calculado sozinho (custo × (1 + %)). Se mudar o custo, o preço acompanha mantendo a %. Se digitar o preço direto, a % se ajusta. Embaixo do preço aparece a **margem sobre a venda** (a mesma conta usada nos orçamentos). Ex.: 100% sobre o custo = 50% de margem sobre a venda.
 - **Pedido de compra:** cada peça do pedido mostra quanto foi **vendido nos últimos 30, 60 e 90 dias** (só vendas concluídas; os períodos são acumulados). Passe o mouse no número de 90 dias para ver a média por mês.
 
+## Atualização V11: bancos (para onde foi o Pix)
+
+Rode `supabase/v11-bancos.sql` no SQL Editor.
+
+- **Bancos** (novo item no menu, só administrador): cadastre as contas que recebem dinheiro — Bradesco, Mercado Pago, Nubank… — com tipo (banco, carteira digital, maquininha) e detalhes (agência/conta, chave Pix). Marque um como **padrão**. A tela mostra quanto cada banco recebeu no Pix nos últimos 30 dias.
+- **Balcão:** quando o pagamento é **Pix**, aparece **"Banco que recebeu o Pix"** (o padrão já vem escolhido). A lista de vendas mostra "Pix · Bradesco" e os totais separam o Pix por banco. O recibo também mostra o banco.
+- **Contas a receber:** ao receber um pagamento em Pix, também se escolhe o banco.
+- Banco que já recebeu dinheiro **não pode ser excluído** (para não perder o histórico): desmarque **Ativo** para escondê-lo.
+- Se nenhum banco estiver cadastrado, o Pix funciona como antes, sem pedir banco.
+
+## Atualização V12: saldo dos bancos e pagamento de pedido de compra
+
+Rode `supabase/v12-saldo-bancos.sql` no SQL Editor.
+
+- **Saldo inicial:** em **Bancos › Editar**, informe quanto tem hoje em cada conta e a data. O sistema soma e diminui a partir dessa data.
+- **Pagar pedido de compra:** abra o pedido e clique em **Pagar pedido**. Escolha o banco de onde sai o dinheiro, confira o valor (se o pedido já foi recebido, a sugestão é o que chegou × custo) e a data. O valor **sai do saldo** desse banco. A janela mostra como o saldo fica depois. Na lista de pedidos aparece **"a pagar"** ou **"pago · banco"**. Lançou errado? **Desfazer pagamento** devolve o valor ao banco.
+- **Saldo atual e extrato:** a tela **Bancos** mostra o saldo de cada conta. O botão **Extrato** lista tudo que entrou (Pix das vendas e das contas a receber) e saiu (pedidos pagos), com o saldo linha a linha.
+- **+ Lançamento** (no extrato): para o que não passa pelo sistema — tarifa do banco, depósito do dinheiro do caixa, transferência entre contas, outros pagamentos. Lançamento avulso pode ser excluído.
+- **Importante:** o sistema **não mexe no dinheiro de verdade**, só anota. O saldo só bate com o do banco se tudo for lançado. Confira de vez em quando e acerte com um lançamento.
+
 ## Estrutura dos arquivos
 
 ```

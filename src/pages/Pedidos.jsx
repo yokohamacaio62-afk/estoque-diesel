@@ -13,10 +13,11 @@ import Modal from '../components/Modal.jsx'
 import BuscaPeca from '../components/BuscaPeca.jsx'
 import { linkWhatsApp } from './Fornecedores.jsx'
 import { LOJA } from '../config.js'
-import { moeda, qtd, quando, lerNumero, estoqueBaixo, escHTML, imprimirHTML, plural } from '../util.js'
+import { moeda, qtd, quando, lerNumero, estoqueBaixo, escHTML, imprimirHTML, plural, hojeISO, dataCurta } from '../util.js'
+import { useBancos, carregarSaldos } from './Bancos.jsx'
 
 const STATUS = { aberto: 'Rascunho', enviado: 'Enviado', recebido: 'Recebido', cancelado: 'Cancelado' }
-const SELECT_PEDIDO = '*, fornecedores(nome, whatsapp, email, contato), pedido_itens(*, produtos(codigo, descricao, unidade, codigo_original, codigo_fabricante))'
+const SELECT_PEDIDO = '*, fornecedores(nome, whatsapp, email, contato), banco_pago:contas_bancarias(nome), pedido_itens(*, produtos(codigo, descricao, unidade, codigo_original, codigo_fabricante))'
 
 const sugestaoQtd = (p) => Math.max(1, Math.ceil(Number(p.estoque_minimo) * 2 - Number(p.estoque)))
 
@@ -124,7 +125,10 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
                     <td data-r="Fornecedor"><strong>{p.fornecedores?.nome || '—'}</strong></td>
                     <td data-r="Itens">{plural(p.pedido_itens.length, 'peça', 'peças')}</td>
                     <td data-r="Valor" className="num">{moeda(valor)}</td>
-                    <td data-r="Situação"><span className={'tag pedido-' + p.status}>{STATUS[p.status]}</span></td>
+                    <td data-r="Situação"><span className={'tag pedido-' + p.status}>{STATUS[p.status]}</span>
+                      {p.status !== 'cancelado' && (p.pago_em
+                        ? <small className="sub">pago · {p.banco_pago?.nome}</small>
+                        : <small className="sub txt-erro">a pagar</small>)}</td>
                     <td data-r="Criado">{quando(p.criado_em)}</td>
                     <td className="acoes"><button className="btn mini" onClick={() => setAberto(p)}>Abrir</button></td>
                   </tr>
@@ -302,7 +306,18 @@ function textoPedido(p) {
 
 function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }) {
   const [recebendo, setRecebendo] = useState(false)
+  const [pagando, setPagando] = useState(false)
   const valor = p.pedido_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.custo_unitario || 0), 0)
+  // depois de recebido, o valor a pagar é o que chegou de verdade
+  const valorRecebido = p.pedido_itens.reduce((s, i) => s + Number(i.quantidade_recebida ?? i.quantidade) * Number(i.custo_unitario || 0), 0)
+
+  async function desfazerPagamento() {
+    if (!confirm(`Desfazer o pagamento de ${moeda(p.valor_pago)}? O valor volta para o saldo do ${p.banco_pago?.nome || 'banco'}.`)) return
+    const { error } = await supabase.rpc('desfazer_pagamento_pedido', { p_pedido_id: p.id })
+    if (error) return toasts.erro(mensagemErro(error))
+    toasts.ok('Pagamento desfeito.')
+    aoMudar(true)
+  }
 
   async function mudarStatus(status) {
     const extra = status === 'enviado' ? { enviado_em: new Date().toISOString() } : {}
@@ -333,6 +348,9 @@ function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }) {
         {p.enviado_em && <div><small>Enviado</small><b>{quando(p.enviado_em)}</b></div>}
         {p.recebido_em && <div><small>Recebido</small><b>{quando(p.recebido_em)}</b></div>}
         <div><small>Valor estimado</small><b>{moeda(valor)}</b></div>
+        <div><small>Pagamento</small><b>{p.pago_em
+          ? <>{moeda(p.valor_pago)} · {p.banco_pago?.nome} · {dataCurta(p.pago_em)}</>
+          : p.status === 'cancelado' ? '—' : <span className="txt-erro">a pagar</span>}</b></div>
       </div>
       <div className="tabela-rolagem">
         <table className="tabela compacta">
@@ -354,6 +372,7 @@ function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }) {
         {(p.status === 'aberto' || p.status === 'enviado') && (
           <button className="btn perigo" onClick={() => confirm('Cancelar este pedido?') && mudarStatus('cancelado')}>Cancelar pedido</button>
         )}
+        {p.pago_em && <button className="btn perigo" onClick={desfazerPagamento}>Desfazer pagamento</button>}
         <span className="espaco" />
         <button className="btn" onClick={imprimir}>Imprimir</button>
         {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
@@ -361,7 +380,10 @@ function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }) {
         {p.status === 'aberto' && <button className="btn" onClick={aoEditar}>Editar</button>}
         {p.status === 'aberto' && <button className="btn" onClick={() => mudarStatus('enviado')}>Marcar enviado</button>}
         {(p.status === 'aberto' || p.status === 'enviado') && <button className="btn primario entrada" onClick={() => setRecebendo(true)}>Receber mercadoria</button>}
+        {!p.pago_em && p.status !== 'cancelado' && <button className="btn primario" onClick={() => setPagando(true)}>Pagar pedido</button>}
       </div>
+      {pagando && <PagarPedido pedido={p} valorSugerido={p.status === 'recebido' ? valorRecebido : valor} toasts={toasts}
+        aoFechar={() => setPagando(false)} aoSalvar={() => { setPagando(false); aoMudar(true) }} />}
       {recebendo && <ReceberPedido pedido={p} toasts={toasts} aoFechar={() => setRecebendo(false)} aoSalvar={() => { setRecebendo(false); aoMudar(true) }} />}
     </Modal>
   )
@@ -411,6 +433,63 @@ function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
           <button type="button" className="btn primario entrada" disabled={salvando} onClick={confirmar}>{salvando ? 'Lançando…' : 'Dar entrada no estoque'}</button>
         </div>
       </div>
+    </Modal>
+  )
+}
+
+// Paga o pedido: escolhe o banco e o valor sai do saldo dele.
+function PagarPedido({ pedido, valorSugerido, toasts, aoFechar, aoSalvar }) {
+  const bancos = useBancos()
+  const [bancoId, setBancoId] = useState('')
+  const [valor, setValor] = useState(valorSugerido > 0 ? valorSugerido.toFixed(2).replace('.', ',') : '')
+  const [data, setData] = useState(hojeISO())
+  const [saldos, setSaldos] = useState({})
+  const [salvando, setSalvando] = useState(false)
+  useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId])
+  useEffect(() => { carregarSaldos().then(setSaldos).catch(() => {}) }, [])
+
+  const v = Math.round(lerNumero(valor) * 100) / 100
+  const saldo = saldos[bancoId] ?? null
+  const fica = saldo !== null && v > 0 ? saldo - v : null
+
+  async function salvar(e) {
+    e.preventDefault()
+    if (!bancoId) return toasts.erro(bancos.length ? 'Escolha o banco.' : 'Cadastre um banco primeiro (menu Bancos).')
+    if (!(v > 0)) return toasts.erro('Informe o valor pago.')
+    if (fica !== null && fica < 0 && !confirm(`O saldo do banco vai ficar negativo (${moeda(fica)}). Continuar?`)) return
+    setSalvando(true)
+    const { error } = await supabase.rpc('pagar_pedido', {
+      p_pedido_id: pedido.id, p_conta_bancaria_id: Number(bancoId), p_valor: v, p_data: data,
+    })
+    setSalvando(false)
+    if (error) return toasts.erro(mensagemErro(error))
+    toasts.ok(`Pedido #${pedido.id} pago: ${moeda(v)} saiu do banco.`)
+    aoSalvar()
+  }
+
+  return (
+    <Modal titulo={`Pagar pedido #${pedido.id} · ${pedido.fornecedores?.nome || ''}`} aoFechar={aoFechar}>
+      <form className="form" onSubmit={salvar}>
+        {!bancos.length && <p className="txt-erro pequeno">Nenhum banco cadastrado. Cadastre no menu Bancos.</p>}
+        <div className="linha-form tres">
+          <label>Banco (de onde sai o dinheiro)
+            <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
+              {bancos.map((b) => <option key={b.id} value={b.id}>{b.nome}{b.padrao ? ' (padrão)' : ''}</option>)}
+            </select>
+          </label>
+          <label>Valor pago (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus /></label>
+          <label>Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
+        </div>
+        {saldo !== null && (
+          <p className="dica">Saldo do banco: <b>{moeda(saldo)}</b>{fica !== null && <> · depois do pagamento: <b className={fica < 0 ? 'txt-erro' : ''}>{moeda(fica)}</b></>}</p>
+        )}
+        <p className="dica">{pedido.status === 'recebido' ? 'Valor sugerido = o que chegou × custo.' : 'Valor sugerido = valor estimado do pedido.'} Ajuste se a nota vier diferente.</p>
+        <div className="acoes-form">
+          <span className="espaco" />
+          <button type="button" className="btn" onClick={aoFechar}>Cancelar</button>
+          <button className="btn primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Confirmar pagamento'}</button>
+        </div>
+      </form>
     </Modal>
   )
 }

@@ -22,13 +22,14 @@ import ConsultaPlaca, { termoBuscaModelo } from '../components/ConsultaPlaca.jsx
 import { LOJA } from '../config.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, FORMAS_PAGAMENTO, escHTML, imprimirHTML,
-  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente, somarDias, dataCurta,
+  hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, enderecoCliente, somarDias, dataCurta, nomePagamento,
 } from '../util.js'
+import { useBancos } from './Bancos.jsx'
 
 const SELECT_VENDA =
   '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
   'veiculos(placa, marca, modelo, chassi, serie_motor), ' +
-  'vendedor:perfis!vendas_usuario_id_fkey(nome), ' +
+  'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +
   'venda_itens(id, quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao, unidade))'
 
 export default function Balcao(props) {
@@ -65,6 +66,9 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
   const [consultaPlaca, setConsultaPlaca] = useState(null) // texto inicial da placa
   const [pedidoBusca, setPedidoBusca] = useState(null)
   const [vencimento, setVencimento] = useState('')
+  const bancos = useBancos()
+  const [bancoId, setBancoId] = useState('') // banco que recebeu o Pix
+  useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId]) // padrão primeiro
   const [credito, setCredito] = useState(null) // { liberado, prazoDias, limite, emAberto } do cliente escolhido
 
   // estoque sempre atualizado (a lista de produtos recarrega após cada venda)
@@ -148,6 +152,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     if (semLiberacao) return toasts.erro('Este cliente não está liberado para comprar a prazo.')
     if (estouraLimite) return toasts.erro('Esta venda passa do limite de crédito do cliente.')
     if (vencimentoInvalido) return toasts.erro('Informe um vencimento a partir de hoje.')
+    if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
     setSalvando(true)
     const { data: id, error } = await supabase.rpc('registrar_venda', {
       p_itens: linhas.map((l) => ({ produto_id: l.produto.id, quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100 })),
@@ -157,6 +162,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
       p_veiculo_id: cli.veiculo?.id ?? null,
       p_observacao: obs.trim() || null,
       p_vencimento: exigeCliente ? vencimento : null,
+      p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
@@ -174,7 +180,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
     setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs(''); setRecebido(''); setForma('dinheiro')
     carregarProdutos()
   }, [podeFinalizar, exigeCliente, cli, linhas, forma, desconto, obs, total, toasts, carregarProdutos, perfil, cotacaoEmVenda, limparCotacaoEmVenda,
-    semLiberacao, estouraLimite, vencimentoInvalido, vencimento])
+    semLiberacao, estouraLimite, vencimentoInvalido, vencimento, bancos, bancoId])
 
   useEffect(() => {
     const tecla = (e) => { if (e.key === 'F2') { e.preventDefault(); finalizar() } }
@@ -264,6 +270,13 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
               </button>
             ))}
           </div>
+          {forma === 'pix' && bancos.length > 0 && (
+            <label className="banco-pix">Banco que recebeu o Pix
+              <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
+                {bancos.map((b) => <option key={b.id} value={b.id}>{b.nome}{b.padrao ? ' (padrão)' : ''}</option>)}
+              </select>
+            </label>
+          )}
           {exigeCliente && !cli.cliente && <p className="txt-erro pequeno">Escolha o cliente para vender {FORMAS_PAGAMENTO[forma].toLowerCase()}.</p>}
           {semLiberacao && <p className="txt-erro pequeno">Este cliente não está liberado para comprar a prazo. Um administrador pode liberar no cadastro do cliente.</p>}
           {exigeCliente && credito?.liberado && (
@@ -327,7 +340,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
         <Modal titulo={`Venda #${vendaFeita.id} concluída`} aoFechar={() => setVendaFeita(null)}>
           <div className="venda-ok">
             <div className="venda-ok-total">{moeda(vendaFeita.total)}</div>
-            <p>{FORMAS_PAGAMENTO[vendaFeita.forma_pagamento]} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}
+            <p>{nomePagamento(vendaFeita)} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}
               {vendaFeita.vencimento && <> · vence em <b>{dataCurta(vendaFeita.vencimento)}</b></>}</p>
             <div className="acoes-form">
               <button className="btn" onClick={() => imprimirRecibo(vendaFeita)}>Imprimir recibo</button>
@@ -376,7 +389,8 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
 
   const concluidas = filtradas.filter((v) => v.status === 'concluida')
   const soma = concluidas.reduce((s, v) => s + Number(v.total), 0)
-  const porForma = concluidas.reduce((m, v) => ({ ...m, [v.forma_pagamento]: (m[v.forma_pagamento] || 0) + Number(v.total) }), {})
+  // total por forma de pagamento; o Pix aparece separado por banco ("Pix · Bradesco")
+  const porForma = concluidas.reduce((m, v) => ({ ...m, [nomePagamento(v)]: (m[nomePagamento(v)] || 0) + Number(v.total) }), {})
 
   function exportar() {
     const cols = [
@@ -386,6 +400,7 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
       { titulo: 'cliente', valor: (v) => v.clientes?.nome },
       { titulo: 'placa', valor: (v) => v.veiculos?.placa },
       { titulo: 'pagamento', valor: (v) => FORMAS_PAGAMENTO[v.forma_pagamento] },
+      { titulo: 'banco', valor: (v) => v.banco?.nome },
       { titulo: 'subtotal', valor: (v) => String(v.subtotal).replace('.', ',') },
       { titulo: 'desconto', valor: (v) => String(v.desconto).replace('.', ',') },
       { titulo: 'total', valor: (v) => String(v.total).replace('.', ',') },
@@ -399,7 +414,7 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
       <div className="cards compactos">
         <div className="card"><small>Vendas</small><strong>{concluidas.length}</strong><span>{filtradas.length - concluidas.length} canceladas</span></div>
         <div className="card"><small>Total vendido</small><strong>{moeda(soma)}</strong>
-          <span>{Object.entries(porForma).map(([k, v]) => `${FORMAS_PAGAMENTO[k]} ${moeda(v)}`).join(' · ') || '—'}</span></div>
+          <span>{Object.entries(porForma).map(([k, v]) => `${k} ${moeda(v)}`).join(' · ') || '—'}</span></div>
         <div className="card"><small>Ticket médio</small><strong>{moeda(concluidas.length ? soma / concluidas.length : 0)}</strong><span>por venda</span></div>
       </div>
 
@@ -437,7 +452,7 @@ function ListaVendas({ admin, toasts, carregarProdutos }) {
                     ))}
                     {(v.venda_itens || []).length > 2 && <small className="sub">+ {v.venda_itens.length - 2}…</small>}
                   </td>
-                  <td data-r="Pagamento">{FORMAS_PAGAMENTO[v.forma_pagamento]}</td>
+                  <td data-r="Pagamento">{nomePagamento(v)}</td>
                   <td data-r="Total" className="num">
                     <b>{moeda(v.total)}</b>
                     {v.status === 'cancelada' && <small className="sub txt-erro">CANCELADA</small>}
@@ -481,7 +496,7 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
         <div><small>Data</small><b>{quando(venda.criado_em)}</b></div>
         <div><small>Cliente</small><b>{venda.clientes?.nome || 'Balcão'}</b></div>
         <div><small>Veículo</small><b>{venda.veiculos ? `${venda.veiculos.placa || ''} ${venda.veiculos.modelo || ''}` : '—'}</b></div>
-        <div><small>Pagamento</small><b>{FORMAS_PAGAMENTO[venda.forma_pagamento]}</b></div>
+        <div><small>Pagamento</small><b>{nomePagamento(venda)}</b></div>
         <div><small>Vendedor</small><b>{venda.vendedor?.nome || '—'}</b></div>
       </div>
       {venda.status === 'cancelada' && (
@@ -548,7 +563,7 @@ export function imprimirRecibo(v) {
       <tr><td>Subtotal</td><td class="num">${moeda(v.subtotal)}</td></tr>
       ${Number(v.desconto) > 0 ? `<tr><td>Desconto</td><td class="num">− ${moeda(v.desconto)}</td></tr>` : ''}
       <tr><td><b>TOTAL</b></td><td class="num"><b>${moeda(v.total)}</b></td></tr>
-      <tr><td>Pagamento</td><td class="num">${escHTML(FORMAS_PAGAMENTO[v.forma_pagamento])}</td></tr>
+      <tr><td>Pagamento</td><td class="num">${escHTML(nomePagamento(v))}</td></tr>
       ${v.vencimento ? `<tr><td>Vencimento</td><td class="num">${dataCurta(v.vencimento)}</td></tr>` : ''}
     </table>
     ${v.observacao ? `<p>Obs.: ${escHTML(v.observacao)}</p>` : ''}

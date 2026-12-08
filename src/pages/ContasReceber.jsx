@@ -12,6 +12,7 @@ import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
 import Modal from '../components/Modal.jsx'
 import { linkWhatsApp } from './Fornecedores.jsx'
 import { LOJA } from '../config.js'
+import { useBancos } from './Bancos.jsx'
 import {
   moeda, lerNumero, normalizar, plural, hojeISO, somarDias, dataCurta, diasEntre, gerarCSV, baixarArquivo,
 } from '../util.js'
@@ -48,7 +49,7 @@ export default function ContasReceber({ admin, perfil, toasts }) {
       const [c, p] = await Promise.all([
         buscarTudo(() => supabase.from('contas_receber')
           .select('*, clientes(id, nome, contato, telefone, documento, vendedor_id), vendas(id, criado_em, forma_pagamento), ' +
-            'recebimentos(id, valor, forma, recebido_em, observacao, usuario:perfis(nome))')
+            'recebimentos(id, valor, forma, recebido_em, observacao, usuario:perfis(nome), banco:contas_bancarias(nome))')
           .order('vencimento', { ascending: true })),
         supabase.from('perfis').select('id, nome, ativo').order('nome'),
       ])
@@ -202,15 +203,20 @@ function Receber({ conta, toasts, aoFechar, aoSalvar }) {
   const [data, setData] = useState(hojeISO())
   const [obs, setObs] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const bancos = useBancos()
+  const [bancoId, setBancoId] = useState('')
+  useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId])
 
   async function salvar(e) {
     e.preventDefault()
     const v = Math.round(lerNumero(valor) * 100) / 100
     if (!(v > 0)) return toasts.erro('Informe o valor recebido.')
     if (v > aberto + 0.001) return toasts.erro(`O valor é maior que o saldo (${moeda(aberto)}).`)
+    if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
     setSalvando(true)
     const { error } = await supabase.rpc('registrar_recebimento', {
       p_conta_id: conta.id, p_valor: v, p_forma: forma, p_data: data, p_observacao: obs.trim() || null,
+      p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
@@ -231,6 +237,13 @@ function Receber({ conta, toasts, aoFechar, aoSalvar }) {
           </label>
           <label>Data<input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} /></label>
         </div>
+        {forma === 'pix' && bancos.length > 0 && (
+          <label className="estreito">Banco que recebeu o Pix
+            <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
+              {bancos.map((b) => <option key={b.id} value={b.id}>{b.nome}{b.padrao ? ' (padrão)' : ''}</option>)}
+            </select>
+          </label>
+        )}
         <label>Observação<input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="opcional (ex.: comprovante Pix)" /></label>
         <p className="dica">Pode receber só uma parte: o restante continua em aberto.</p>
         <div className="acoes-form">
@@ -283,7 +296,7 @@ function Detalhe({ conta, admin, toasts, hoje, aoFechar, recarregar, aoReceber }
             {recs.map((r) => (
               <tr key={r.id}>
                 <td data-r="Data">{dataCurta(r.recebido_em)}</td>
-                <td data-r="Forma">{FORMAS_RECEBIMENTO[r.forma] || r.forma}{r.observacao && <small className="sub">{r.observacao}</small>}</td>
+                <td data-r="Forma">{FORMAS_RECEBIMENTO[r.forma] || r.forma}{r.banco?.nome && ` · ${r.banco.nome}`}{r.observacao && <small className="sub">{r.observacao}</small>}</td>
                 <td data-r="Valor" className="num">{moeda(r.valor)}</td>
                 <td data-r="Quem lançou">{r.usuario?.nome || '—'}</td>
                 <td className="acoes">{admin && conta.status !== 'cancelada' && <button className="btn mini perigo" onClick={() => estornar(r)}>Desfazer</button>}</td>

@@ -123,6 +123,10 @@ export const FORMAS_PAGAMENTO = {
   prazo: 'A prazo',
 }
 
+// "Pix · Bradesco": forma de pagamento + banco que recebeu (quando houver)
+export const nomePagamento = (v) =>
+  (FORMAS_PAGAMENTO[v?.forma_pagamento] || v?.forma_pagamento || '') + (v?.banco?.nome ? ' · ' + v.banco.nome : '')
+
 export const escHTML = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
