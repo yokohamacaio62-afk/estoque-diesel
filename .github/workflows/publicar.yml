@@ -68,10 +68,8 @@ jobs:
         run: |
           if [ -z "$ENV_PRODUCAO" ]; then echo "::error::Falta o secret ENV_PRODUCAO (o conteúdo do seu .env)."; exit 1; fi
           printf '%s\n' "$ENV_PRODUCAO" | tr -d '\r' > .env   # tira o fim de linha do Windows
-          grep -q '^VITE_SUPABASE_URL=https://' .env || { echo "::error::ENV_PRODUCAO sem VITE_SUPABASE_URL."; exit 1; }
-          grep -q '^VITE_SUPABASE_KEY=' .env || { echo "::error::ENV_PRODUCAO sem VITE_SUPABASE_KEY."; exit 1; }
-          # segurança: a chave SECRETA nunca pode ir para o site
-          if grep -Eqi 'sb_secret_|service_role' .env; then echo "::error::O ENV_PRODUCAO tem uma chave SECRETA. Use só a chave publishable."; exit 1; fi
+          # confere URL e chave, e para se tiver chave SECRETA (comentários do .env não contam)
+          node scripts/conferir-env.mjs .env
 
       - name: Montar o site
         run: npm run build

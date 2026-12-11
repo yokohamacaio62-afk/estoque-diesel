@@ -24,5 +24,5 @@ export default [
     },
   },
   { files: ['public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
-  { files: ['src/testes/**', 'e2e/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['src/testes/**', 'e2e/**', 'scripts/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
 ]
