@@ -7,21 +7,23 @@
  * QUALQUER item, nada é gravado. Sem internet, a venda entra na fila do modo offline (lib/offline.js).
  * Quando vem de um orçamento ("Virou venda"), o carrinho chega preenchido e, ao finalizar,
  * o orçamento é marcado como vendido.
+ * A CONTA (total, desconto, troco, limite de crédito) fica em carrinho.js, com testes próprios.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase, mensagemErro } from '../../lib/supabase.js'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
 import Modal from '../../components/Modal.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import Assistente from '../../components/Assistente.jsx'
-import { moeda, qtd, lerNumero, plural, FORMAS_PAGAMENTO, hojeISO, somarDias, dataCurta, nomePagamento } from '../../lib/util.js'
+import { moeda, qtd, plural, FORMAS_PAGAMENTO, hojeISO, somarDias, dataCurta, nomePagamento } from '../../lib/util.js'
 import { useBancos } from '../../lib/bancos.js'
 import { useConexao, estaOnline, ehErroDeRede, ehProvisorio, enfileirar, novoId, numeroProvisorio } from '../../lib/offline.js'
 import { SELECT_VENDA, imprimirRecibo } from '../../components/DetalheVenda.jsx'
+import { useCarrinho, calcularCarrinho, situacaoCredito, itensDaCotacao, argumentosVenda, formaExigeCliente } from './carrinho.js'
 
 export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda, limparCotacaoEmVenda, baixarEstoqueLocal }) {
-  const [itens, setItens] = useState([]) // { produto, quantidade, preco }
+  const { itens, setItens, porId, adicionar, alterar, remover } = useCarrinho(produtos)
   const [cli, setCli] = useState({ cliente: null, veiculo: null })
   const [forma, setForma] = useState('dinheiro')
   const [descontoTxt, setDescontoTxt] = useState('')
@@ -40,54 +42,23 @@ export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoE
   const [credito, setCredito] = useState(null) // { liberado, prazoDias, limite, emAberto } do cliente escolhido
   const { online } = useConexao()
 
-  // estoque sempre atualizado (a lista de produtos recarrega após cada venda)
-  const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
-
   // Venda a partir de uma cotação: carrega as peças, o cliente e o desconto.
   useEffect(() => {
     const c = cotacaoEmVenda
     if (!c) return
-    const comCadastro = c.cotacao_itens.filter((i) => i.produto_id && porId[i.produto_id])
-    setItens(comCadastro.map((i) => ({
-      produto: porId[i.produto_id],
-      quantidade: String(i.quantidade).replace('.', ','),
-      preco: Number(i.preco_unitario).toFixed(2).replace('.', ','),
-    })))
+    const { itens: daCotacao, fora } = itensDaCotacao(c, porId)
+    setItens(daCotacao)
     setCli({ cliente: c.clientes || null, veiculo: c.veiculos || null })
     setDescontoPct(false)
     setDescontoTxt(Number(c.desconto) > 0 ? Number(c.desconto).toFixed(2).replace('.', ',') : '')
     setObs(`Orçamento #${ehProvisorio(c.id) ? numeroProvisorio(c.id) : c.id}${!c.clientes && c.contato_nome ? ' · ' + c.contato_nome : ''}`)
-    const fora = c.cotacao_itens.length - comCadastro.length
     if (fora > 0) toasts.erro(`${fora} item(ns) do orçamento não têm cadastro no estoque e ficaram de fora. Cadastre a peça para vender.`)
   }, [cotacaoEmVenda?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function adicionar(p) {
-    setItens((l) => {
-      const i = l.findIndex((x) => x.produto.id === p.id)
-      if (i >= 0) {
-        const n = [...l]; n[i] = { ...n[i], quantidade: String(lerNumero(n[i].quantidade) + 1) }; return n
-      }
-      return [...l, { produto: p, quantidade: '1', preco: Number(p.preco_venda).toFixed(2).replace('.', ',') }]
-    })
-  }
-  const alterar = (id, campo, valor) =>
-    setItens((l) => l.map((x) => (x.produto.id === id ? { ...x, [campo]: valor } : x)))
-  const remover = (id) => setItens((l) => l.filter((x) => x.produto.id !== id))
-
-  const linhas = itens.map((x) => {
-    const q = lerNumero(x.quantidade)
-    const pr = lerNumero(x.preco)
-    const estoque = Number(porId[x.produto.id]?.estoque ?? x.produto.estoque)
-    return { ...x, q, pr, total: q * pr, estoque, falta: q > estoque, invalido: !(q > 0) || !(pr >= 0) }
-  })
-  const subtotal = linhas.reduce((s, l) => s + (Number.isFinite(l.total) ? l.total : 0), 0)
-  const descNum = lerNumero(descontoTxt) || 0
-  const desconto = Math.min(subtotal, Math.max(0, descontoPct ? (subtotal * descNum) / 100 : descNum))
-  const total = Math.round((subtotal - desconto) * 100) / 100
-  const troco = forma === 'dinheiro' && recebido ? lerNumero(recebido) - total : null
-  const temProblema = linhas.some((l) => l.falta || l.invalido)
+  const { linhas, subtotal, desconto, total, troco, temProblema } =
+    calcularCarrinho({ itens, porId, descontoTxt, descontoPct, forma, recebido })
   const podeFinalizar = linhas.length > 0 && !temProblema && !salvando
-  const exigeCliente = forma === 'prazo' || forma === 'boleto'
+  const exigeCliente = formaExigeCliente(forma)
   const clienteId = cli.cliente?.id ?? null
 
   // Venda a prazo/boleto: busca no banco a liberação, o prazo e quanto o cliente já deve.
@@ -121,9 +92,8 @@ export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoE
     return () => { ativo = false }
   }, [exigeCliente, clienteId, online]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const semLiberacao = exigeCliente && credito && !credito.liberado
-  const estouraLimite = exigeCliente && credito?.liberado && credito.limite !== null && credito.emAberto !== null && credito.emAberto + total > credito.limite + 0.005
-  const vencimentoInvalido = exigeCliente && (!vencimento || vencimento < hojeISO())
+  const { semLiberacao, estouraLimite, vencimentoInvalido, disponivel } =
+    situacaoCredito({ exigeCliente, credito, total, vencimento, hoje: hojeISO() })
 
   const finalizar = useCallback(async () => {
     if (!podeFinalizar) return
@@ -133,16 +103,7 @@ export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoE
     if (vencimentoInvalido) return toasts.erro('Informe um vencimento a partir de hoje.')
     if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
     setSalvando(true)
-    const args = {
-      p_itens: linhas.map((l) => ({ produto_id: l.produto.id, quantidade: l.q, preco_unitario: Math.round(l.pr * 100) / 100 })),
-      p_forma_pagamento: forma,
-      p_desconto: Math.round(desconto * 100) / 100,
-      p_cliente_id: cli.cliente?.id ?? null,
-      p_veiculo_id: cli.veiculo?.id ?? null,
-      p_observacao: obs.trim() || null,
-      p_vencimento: exigeCliente ? vencimento : null,
-      p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
-    }
+    const args = argumentosVenda({ linhas, forma, desconto, cliente: cli.cliente, veiculo: cli.veiculo, obs, vencimento, bancoId })
     // id_offline: se a internet cair no meio, o reenvio não duplica a venda
     const idOff = novoId()
     const feitoEm = new Date().toISOString()
@@ -190,7 +151,7 @@ export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoE
     setItens([]); setCli({ cliente: null, veiculo: null }); setDescontoTxt(''); setObs(''); setRecebido(''); setForma('dinheiro')
     carregarProdutos()
   }, [podeFinalizar, exigeCliente, cli, linhas, forma, desconto, obs, total, toasts, carregarProdutos, perfil, cotacaoEmVenda, limparCotacaoEmVenda,
-    semLiberacao, estouraLimite, vencimentoInvalido, vencimento, bancos, bancoId, subtotal, baixarEstoqueLocal])
+    semLiberacao, estouraLimite, vencimentoInvalido, vencimento, bancos, bancoId, subtotal, baixarEstoqueLocal, setItens])
 
   useEffect(() => {
     const tecla = (e) => { if (e.key === 'F2') { e.preventDefault(); finalizar() } }
@@ -301,7 +262,7 @@ export function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoE
                 Prazo do cliente: {credito.prazoDias} dias · Em aberto: {credito.emAberto === null ? 'não conferido (sem internet)' : moeda(credito.emAberto)}
                 {credito.limite !== null && <> · Limite: {moeda(credito.limite)}</>}
               </small>
-              {estouraLimite && <p className="txt-erro pequeno">Passa do limite: disponível {moeda(Math.max(0, credito.limite - credito.emAberto))}.</p>}
+              {estouraLimite && <p className="txt-erro pequeno">Passa do limite: disponível {moeda(disponivel)}.</p>}
             </div>
           )}
 

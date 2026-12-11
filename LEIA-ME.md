@@ -100,6 +100,14 @@ Como ficou configurado:
 
 ### Como atualizar o site depois de mudar o código
 
+**Jeito principal (V17): criar uma versão.** Depois de configurar uma vez (seção V17, item 4), é só:
+```
+npm version minor
+git push --follow-tags
+```
+O GitHub confere tudo e publica sozinho. O número da versão aparece no menu, embaixo do seu nome (ex.: "Administrador · v1.18.0").
+
+**Jeito manual (se precisar):**
 1. Na pasta `estoque-diesel`, clique na barra de endereço do Explorador, digite `cmd` e aperte Enter.
 2. Rode `npm run build`. Espere aparecer **✓ built**.
 3. No Netlify, abra o app **yokohama-pecas**, clique em **Drop new files** e escolha a pasta **`dist`**. Não escolha a pasta `estoque-diesel` inteira, porque ela tem o `.env`.
@@ -349,6 +357,40 @@ Para trocar o modelo, mude `MODELO` em `supabase/functions/assistente/index.ts`.
 - **Dependabot** (`.github/dependabot.yml`): toda segunda o GitHub abre pedidos de atualização das bibliotecas (pequenas e de segurança). Se o CI ficar ✅ no pedido, é só clicar em **Merge**.
 - **Site mais leve:** as telas de gestão (Financeiro, Relatórios, Pedidos…) só são baixadas quando abertas (ou em segundo plano depois do login), e React e Supabase ficam em arquivos separados que o navegador reaproveita entre versões.
 
+## Atualização V17: conta do Balcão com testes, endereço por tela, testes das telas e publicação pelo GitHub
+
+### 1. Endereço por tela
+Cada tela tem o seu endereço: `yokohama-pecas.netlify.app/#/balcao`, `…/#/financeiro` etc. O **F5** continua na mesma tela, o **voltar** do navegador funciona e dá para mandar o link de uma tela. Tela de administrador aberta por funcionário volta para o Painel. A aba do navegador mostra o nome da tela.
+
+### 2. A conta do Balcão tem testes próprios
+Total, desconto (R$ ou %), troco, falta de estoque, limite de crédito e vencimento da venda a prazo saíram da tela para `src/pages/balcao/carrinho.js`, com 17 testes (`src/testes/carrinho.test.js`). O Balcão funciona igual; a diferença é que agora um erro nessa conta é pego pelo `npm test`.
+
+### 3. Testes das telas (navegador de verdade)
+- `npm run test:e2e` abre o sistema num navegador, ligado a um **Supabase de mentira** com dados de exemplo (`e2e/supabase-falso.mjs`), passa por **todas as telas do menu**, faz uma **venda** (confere total, desconto, troco e o que vai para o banco), tenta vender sem estoque, grava um **orçamento** e confere os endereços. O GitHub roda isso a cada push (job **Testes das telas** no CI).
+- No seu computador, na primeira vez: `npx playwright install chromium` (baixa o navegador de teste).
+- Se falhar no GitHub, abra a execução em **Actions** e baixe o **relatorio-testes-das-telas**: tem print e passo a passo do que deu errado.
+
+**Bônus: `npm run demo`** abre o sistema com os mesmos dados de exemplo, sem precisar de Supabase. Entre com **qualquer e-mail e senha**. Bom para mostrar o projeto a alguém sem expor a loja.
+
+### 4. Publicar pelo GitHub (ao criar uma versão)
+Em vez de montar a pasta `dist` e arrastar no Netlify, você cria uma **versão** e o GitHub publica sozinho, **só se tudo passar** (lint, testes e testes das telas). Cada publicação continua gastando créditos do Netlify, então junte as mudanças.
+
+**Configurar uma vez** (GitHub › repositório › **Settings › Secrets and variables › Actions › New repository secret**), três secrets:
+1. **`ENV_PRODUCAO`**: abra o seu `.env` no Bloco de Notas, copie **tudo** e cole como valor. Ele só pode ter a chave *publishable*; se tiver uma chave secreta, a publicação para e avisa.
+2. **`NETLIFY_AUTH_TOKEN`**: Netlify › seu avatar › **User settings › Applications › Personal access tokens › New access token**. Dê um nome (ex.: `github-publicar`), escolha a validade e copie.
+3. **`NETLIFY_SITE_ID`**: Netlify › app **yokohama-pecas** › **Site configuration › Site details › Site ID**.
+
+**Para publicar:**
+```
+npm version minor
+git push --follow-tags
+```
+- `npm version minor` muda a versão (1.17.0 → 1.18.0), faz o commit e cria a etiqueta `v1.18.0`. Para uma correção pequena use `npm version patch` (1.18.0 → 1.18.1).
+- Acompanhe em **Actions › Publicar**. Quando ficar ✅, o site já está no ar e a versão aparece em **Releases**, com a lista do que mudou.
+- No sistema, o número da versão aparece no menu, embaixo do seu nome (ex.: "Administrador · v1.18.0"). Se ainda mostrar a antiga, aperte **Ctrl + F5**.
+- **Migrações do banco não são aplicadas por aqui.** Se a versão tem migração nova, rode `npx supabase db push --remote=…` **antes** de publicar (primeiro no teste, depois na loja).
+- Também dá para publicar o que está no `main` sem criar versão: **Actions › Publicar › Run workflow**.
+
 ## Organização do código (dez/2026)
 
 Faxina sem mudar nada no funcionamento:
@@ -372,4 +414,5 @@ src/lib/               → lógica: conexão, dados da loja, util, modo offline,
 src/pages/             → as telas (as grandes em pastas: balcao/, cotacoes/, pedidos/, financeiro/)
 src/components/        → pedaços de tela reaproveitados (formulários, busca, gráficos, assistente…)
 src/testes/            → testes automáticos (npm test)
+e2e/                   → testes das telas e o Supabase de mentira (npm run test:e2e, npm run demo)
 ```

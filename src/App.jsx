@@ -13,6 +13,7 @@
  * - Estado global: sessão de login, perfil do usuário, lista de PEÇAS (carregada uma vez
  *   e compartilhada com todas as telas) e a cotação que está sendo transformada em venda.
  * - props: tudo que é passado para as telas (perfil, admin, produtos, toasts, irPara…).
+ * - A tela aberta fica no endereço (#/balcao, #/financeiro…), em lib/rota.js.
  *
  * MODO OFFLINE (lib/offline.js): sem internet, a sessão, o perfil e as peças vêm da cópia guardada
  * no computador; só as telas de TELAS_OFFLINE abrem; a faixa amarela avisa; vendas feitas offline
@@ -63,6 +64,7 @@ import './lib/sincronizar.js'
 import { identificarUsuario } from './lib/monitoramento.js'
 import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
 import { LOJA } from './lib/config.js'
+import { usePaginaNaUrl, PAGINA_INICIAL } from './lib/rota.js'
 
 // Itens do menu lateral, na ordem em que aparecem.
 // id = nome interno da tela · titulo = texto do menu · icone = símbolo à esquerda
@@ -83,13 +85,14 @@ const PAGINAS = [
   { id: 'alteracoes', titulo: 'Alterações', icone: '⟲', soAdmin: true },
   { id: 'backup', titulo: 'Backup', icone: '⛁', soAdmin: true },
 ]
+const IDS_PAGINAS = PAGINAS.map((p) => p.id)
 
 export default function App() {
   const [sessao, setSessao] = useState(undefined)       // undefined = ainda verificando; null = não logado
   const [perfil, setPerfil] = useState(null)
   const [produtos, setProdutos] = useState([])          // todas as peças (usadas em quase todas as telas)
   const [carregando, setCarregando] = useState(false)
-  const [pagina, setPagina] = useState('painel')
+  const [pagina, setPagina] = usePaginaNaUrl(IDS_PAGINAS) // a tela fica no endereço (#/balcao): F5 e "voltar" funcionam
   const [mov, setMov] = useState(null) // janela de entrada/saída aberta: { produto, tipo }
   const [versaoMov, setVersaoMov] = useState(0)         // muda a cada movimentação → telas recarregam
   const [cotacaoEmVenda, setCotacaoEmVenda] = useState(null)
@@ -167,6 +170,14 @@ export default function App() {
     return () => clearTimeout(t)
   }, [perfil?.ativo])
 
+  // Endereço de tela só de administrador aberto por funcionário: volta para o Painel.
+  // E o título da aba do navegador mostra a tela (ajuda quando há várias abas abertas).
+  const infoPagina = PAGINAS.find((p) => p.id === pagina)
+  useEffect(() => {
+    if (perfil && perfil.papel !== 'admin' && infoPagina?.soAdmin) setPagina(PAGINA_INICIAL)
+  }, [perfil, infoPagina, setPagina])
+  useEffect(() => { document.title = `${infoPagina?.titulo || 'Painel'} · ${LOJA.nome}` }, [infoPagina])
+
   async function sair() {
     const fila = await listarFila()
     if (fila.length && !confirm(`Há ${fila.length} item(ns) feitos sem internet que ainda não subiram.\n` +
@@ -235,7 +246,7 @@ export default function App() {
         <div className="usuario">
           <div>
             <strong>{perfil.nome || perfil.email}</strong>
-            <small>{admin ? 'Administrador' : 'Funcionário'}</small>
+            <small>{admin ? 'Administrador' : 'Funcionário'} · <span title="Versão do sistema">v{__VERSAO__}</span></small>
           </div>
           <button className="btn-link" onClick={sair}>Sair</button>
         </div>

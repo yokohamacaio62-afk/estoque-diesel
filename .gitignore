@@ -17,3 +17,7 @@ Thumbs.db
 
 # zip do site para o Netlify (é gerado de novo a cada build)
 *.zip
+
+# testes das telas (Playwright)
+test-results/
+playwright-report/

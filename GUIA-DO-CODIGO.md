@@ -42,7 +42,8 @@ estoque-diesel/
 ├── GUIA-DO-CODIGO.md         ← este guia
 ├── docs/                     ← imagens do README
 ├── public/sw.js              ← service worker: guarda o site para abrir sem internet
-├── .github/                  ← CI (lint + testes + build a cada push), Vigia e Dependabot
+├── .github/                  ← CI (lint, testes, testes das telas, build), Publicar (ao criar versão), Vigia e Dependabot
+├── e2e/                      ← testes das telas (Playwright) e o Supabase de mentira (npm run test:e2e / npm run demo)
 │
 ├── src/                      ← O SISTEMA (telas)
 │   ├── App.jsx               ← menu lateral, login e troca de telas
@@ -55,12 +56,13 @@ estoque-diesel/
 │   │   ├── offline.js        ← modo offline (cópias locais, fila, conexão)
 │   │   ├── sincronizar.js    ← envia a fila quando a internet volta
 │   │   ├── bancos.js         ← lista de bancos e saldos (usado em várias telas)
+│   │   ├── rota.js           ← endereço por tela (#/balcao): F5 e "voltar" funcionam
 │   │   ├── contas.js         ← contas a pagar × a receber
 │   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
 │   ├── pages/                ← AS TELAS. Tela grande tem pasta própria:
-│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · ListaVendas.jsx
+│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · ListaVendas.jsx · carrinho.js (a conta, com testes)
 │   │   ├── cotacoes/         ← Cotacoes.jsx (lista) · CotacaoForm.jsx · DetalheCotacao.jsx · comum.jsx
 │   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx · comum.js
 │   │   ├── financeiro/       ← Financeiro.jsx · DespesaForm.jsx · DespesasFixas.jsx · Categorias.jsx
@@ -156,7 +158,8 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 
 > **Antes de mexer:** rode `npm run dev:teste` (sistema ligado ao banco de **teste**). Toda alteração em `src/` aparece no navegador assim que você salva o arquivo. Se algo quebrar, desfaça com **Ctrl + Z** no editor e salve de novo.
 > Para editar arquivos, use um editor de código (recomendado: **VS Code**, grátis).
-> **Depois de mexer:** rode `npm run lint` e `npm test`. O GitHub roda os dois de novo a cada push.
+> **Depois de mexer:** rode `npm run lint`, `npm test` e `npm run test:e2e` (testes das telas). O GitHub roda os três de novo a cada push.
+> Para ver o sistema com dados de exemplo sem banco nenhum: `npm run demo` (entre com qualquer e-mail e senha).
 
 ### Dados da loja (recibo, orçamento, pedido)
 Arquivo `.env` (linhas `VITE_LOJA_…`). Os valores padrão ficam em `src/lib/config.js`.
@@ -215,6 +218,7 @@ Nunca mexa direto no banco da loja. Crie uma **migração**, teste no projeto de
 3. Para mostrar na lista, edite a tabela em `src/pages/Pecas.jsx`.
 
 ### Criar uma tela nova
+0. O endereço da tela (`#/minhatela`) sai sozinho do `id` em `PAGINAS`.
 1. Crie `src/pages/MinhaTela.jsx`, copiando uma tela simples (ex.: `Backup.jsx`) como modelo. Se ela crescer (mais de ~300 linhas), crie uma pasta `src/pages/minhatela/` e separe as partes, como no Balcão.
 2. Em `src/App.jsx`:
    - acrescente a tela em `CARREGAR` e a linha `const MinhaTela = lazy(CARREGAR.minhatela)` (ela só é baixada quando alguém abre)
@@ -238,9 +242,13 @@ Depois tire `soAdmin: true` do item no menu (`App.jsx`).
 `FORMATOS` em `src/components/Etiquetas.jsx`. Copie o bloco `termica` e mude `width`, `height` e `@page size`.
 
 ### Publicar uma mudança no site online
-Depois de mudar qualquer arquivo de `src/` (ou `index.html`/`public/`), o site online só muda quando você publica de novo:
-`npm run build` › no Netlify, app **yokohama-pecas** › **Drop new files** › arraste a pasta **`dist`** › no site, **Ctrl + F5**.
-Cada publicação gasta créditos do Netlify: junte as mudanças e publique uma vez. Mudanças só no banco ou nas Edge Functions não precisam disso.
+Depois de mudar qualquer arquivo de `src/` (ou `index.html`/`public/`), o site online só muda quando você publica:
+```
+npm version minor
+git push --follow-tags
+```
+O GitHub confere tudo (lint, testes, testes das telas) e publica no Netlify sozinho (`.github/workflows/publicar.yml`). Acompanhe em **Actions › Publicar**; a versão nova aparece no menu, embaixo do nome do usuário. Correção pequena: `npm version patch`.
+Cada publicação gasta créditos do Netlify: junte as mudanças e publique uma vez. Mudanças só no banco ou nas Edge Functions não precisam disso. O jeito manual (arrastar a pasta `dist`) continua no `LEIA-ME.md`, Passo 6.
 
 ### Atualizar uma função do servidor (Edge Function)
 `npx supabase functions deploy NOME --no-verify-jwt --use-api --remote=ID_DA_LOJA` (ex.: `assistente`, `consulta-placa`, `gerenciar-equipe`).
@@ -273,6 +281,8 @@ Cada publicação gasta créditos do Netlify: junte as mudanças e publique uma 
 | "Recusou o login na função" | publique a função com `--no-verify-jwt` |
 | Erro dizendo que uma tabela ou função não existe | falta aplicar migração: `npx supabase migration list --remote=ID` mostra quais faltam |
 | Assistente responde "Não consegui responder" | falta a chave `ANTHROPIC_API_KEY` nos Secrets, ou acabou o crédito na Anthropic |
+| Publicar vermelho no GitHub | abra **Actions › Publicar** e veja o passo: testes (nada foi publicado; corrija e crie outra versão), `ENV_PRODUCAO` / `NETLIFY_…` (falta secret) ou etiqueta diferente do `package.json` (use `npm version`) |
+| Teste das telas falhou no CI | em **Actions**, abra a execução e baixe **relatorio-testes-das-telas** (tem print e passo a passo); no computador, `npm run test:e2e` |
 | CI vermelho no GitHub | abra a aba **Actions**, veja qual passo falhou (lint, testes, build ou banco) e rode o mesmo comando no seu computador |
 | Mudei o código e nada aconteceu | confira se o `npm run dev` está rodando e aperte **F5** |
 | `npm` dá erro de "execução de scripts" | use `npm.cmd run dev` |

@@ -1,0 +1,95 @@
+# =====================================================================
+#  PUBLICAR — põe o site no ar no Netlify. Roda SÓ quando você cria uma versão:
+#      npm version minor      (ex.: 1.17.0 → 1.18.0; cria o commit e a etiqueta v1.18.0)
+#      git push --follow-tags
+#  ou pelo botão "Run workflow" na aba Actions (publica o que está no main, sem criar versão).
+#
+#  Passos: confere o código (lint, testes, testes das telas) → monta o site com o .env da loja
+#  (guardado no secret ENV_PRODUCAO) → publica no Netlify → cria a "Release" com o resumo das mudanças.
+#  Se qualquer passo falhar, NADA é publicado e o site continua na versão anterior.
+#
+#  Cada publicação gasta créditos do Netlify (igual a arrastar a pasta dist): junte as mudanças.
+#  Migrações do banco NÃO são aplicadas aqui: rode "npx supabase db push" antes de publicar.
+#
+#  Secrets necessários (Settings › Secrets and variables › Actions):
+#    ENV_PRODUCAO        o conteúdo inteiro do seu .env (URL e chave PUBLISHABLE do Supabase + dados da loja)
+#    NETLIFY_AUTH_TOKEN  Netlify › User settings › Applications › Personal access tokens
+#    NETLIFY_SITE_ID     Netlify › Site configuration › Site details › Site ID
+# =====================================================================
+name: Publicar
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # para criar a Release
+
+jobs:
+  publicar:
+    name: Conferir e publicar no Netlify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: producao
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: A etiqueta bate com a versão do package.json?
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          VERSAO="v$(node -p "require('./package.json').version")"
+          if [ "$VERSAO" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::A etiqueta é $GITHUB_REF_NAME mas o package.json diz $VERSAO. Use 'npm version' para criar a versão."
+            exit 1
+          fi
+
+      - name: Lint
+        run: npm run lint
+      - name: Testes
+        run: npm test
+      - name: Testes das telas
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Montar o .env da loja (do secret ENV_PRODUCAO)
+        env:
+          ENV_PRODUCAO: ${{ secrets.ENV_PRODUCAO }}
+        run: |
+          if [ -z "$ENV_PRODUCAO" ]; then echo "::error::Falta o secret ENV_PRODUCAO (o conteúdo do seu .env)."; exit 1; fi
+          printf '%s\n' "$ENV_PRODUCAO" | tr -d '\r' > .env   # tira o fim de linha do Windows
+          grep -q '^VITE_SUPABASE_URL=https://' .env || { echo "::error::ENV_PRODUCAO sem VITE_SUPABASE_URL."; exit 1; }
+          grep -q '^VITE_SUPABASE_KEY=' .env || { echo "::error::ENV_PRODUCAO sem VITE_SUPABASE_KEY."; exit 1; }
+          # segurança: a chave SECRETA nunca pode ir para o site
+          if grep -Eqi 'sb_secret_|service_role' .env; then echo "::error::O ENV_PRODUCAO tem uma chave SECRETA. Use só a chave publishable."; exit 1; fi
+
+      - name: Montar o site
+        run: npm run build
+
+      - name: Publicar no Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then echo "::error::Faltam os secrets NETLIFY_AUTH_TOKEN e/ou NETLIFY_SITE_ID."; exit 1; fi
+          npx --yes netlify-cli deploy --prod --dir=dist --message "${GITHUB_REF_NAME} (${GITHUB_SHA::7})"
+
+      - name: Apagar o .env do servidor do GitHub
+        if: always()
+        run: rm -f .env
+
+      - name: Criar a Release (resumo das mudanças desta versão)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Versão ${GITHUB_REF_NAME#v}" --generate-notes

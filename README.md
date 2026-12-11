@@ -38,6 +38,7 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 - **Bancos:** saldo por conta, extrato, Pix entrando no banco escolhido e pagamento de pedido de compra debitando do banco.
 - **Modo offline (PWA):** sem internet, o balcão continua vendendo; vendas, orçamentos e clientes novos ficam numa fila local (IndexedDB) e sobem sozinhos quando a conexão volta, sem duplicar (chave de idempotência) e com a data/hora original.
 - **Histórico de alterações (auditoria):** quem mudou preço, custo, limite de crédito, bancos e papéis da equipe, com o valor de antes e o de depois, gravado por gatilhos no banco.
+- **Endereço por tela** (`#/balcao`, `#/financeiro`…): F5 mantém a tela, o "voltar" funciona e dá para mandar o link.
 - **Relatórios e gráficos**, exportação para Excel e importação de peças por planilha CSV.
 - **Etiquetas com código de barras** (Code 128), geradas no próprio sistema.
 - **Consulta de veículo pela placa**, por meio de uma API externa chamada de uma Edge Function.
@@ -69,9 +70,9 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 | Banco: versões | Supabase CLI (migrations) + ambiente de teste separado (staging) |
 | Agendamento | pg_cron (backup diário) |
 | Offline | Service Worker + IndexedDB (fila com idempotência) |
-| Testes | Vitest + Testing Library (front) e testes SQL das regras de negócio (banco) |
+| Testes | Vitest + Testing Library (funções e a conta do Balcão), Playwright (telas num navegador de verdade, contra um Supabase falso) e testes SQL das regras de negócio |
 | Qualidade | ESLint + Dependabot |
-| CI | GitHub Actions: lint, testes e build a cada push; verificação de disponibilidade de hora em hora |
+| CI/CD | GitHub Actions: lint, testes, testes das telas e build a cada push; **publicação no Netlify ao criar uma versão** (tag), só se tudo passar; verificação de disponibilidade de hora em hora |
 | Monitoramento | Sentry (erros do front, opcional) |
 | Deploy | Netlify |
 
@@ -79,8 +80,9 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 
 ```
 ├── .github/
-│   ├── workflows/    # CI (lint + testes + build) e Vigia (site e banco no ar)
+│   ├── workflows/    # CI (lint, testes, telas, build), Publicar (versão → Netlify) e Vigia
 │   └── dependabot.yml
+├── e2e/              # Testes das telas (Playwright) + Supabase falso com dados de exemplo
 ├── docs/             # Imagens do README
 ├── src/
 │   ├── pages/        # As telas; as grandes têm pasta (balcao/, cotacoes/, pedidos/, financeiro/)
@@ -110,6 +112,8 @@ npx supabase login
 npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v17)
 ```
 
+**Só para ver funcionando (sem banco):** `npm run demo` abre o sistema com dados de exemplo; entre com qualquer e-mail e senha.
+
 **3. Configurar e abrir**
 ```bash
 cp .env.example .env    # preencha com a URL e a chave publishable do seu projeto
@@ -124,7 +128,10 @@ Crie o primeiro usuário em *Authentication › Users › Add user* no Supabase:
 | `npm run dev` | Abre o sistema ligado ao banco do `.env` |
 | `npm run dev:teste` | Abre o sistema ligado ao banco de teste (`.env.teste`), com a faixa "AMBIENTE DE TESTE" |
 | `npm run lint` | Confere o código com o ESLint |
-| `npm test` | Roda os testes automáticos do front e da lógica da IA |
+| `npm run demo` | Abre o sistema com dados de exemplo, sem Supabase (qualquer e-mail e senha) |
+| `npm test` | Roda os testes automáticos (funções, conta do Balcão, lógica da IA) |
+| `npm run test:e2e` | Testes das telas num navegador de verdade (1ª vez: `npx playwright install chromium`) |
+| `npm version minor` + `git push --follow-tags` | Cria uma versão: o GitHub confere e publica no Netlify |
 | `npm run build` | Gera a versão de produção na pasta `dist` |
 | `npx supabase migration list --remote=ID` | Mostra quais versões do banco já foram aplicadas |
 
@@ -140,6 +147,7 @@ Os testes do banco (`supabase/tests`) rodam no CI, num PostgreSQL 16 criado a ca
 - [x] Modo offline
 - [x] Testes automatizados e CI (GitHub Actions)
 - [x] Histórico de alterações, ESLint, Dependabot, migrações com Supabase CLI e ambiente de teste
+- [x] Testes das telas (Playwright), endereço por tela e publicação automática por versão (CI/CD)
 - [ ] **Assistente com IA** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?"): pronto no código, falta ativar na loja
 - [ ] Testes na loja e ajustes a partir do uso real
 - [ ] Integração com o sistema de faturamento da loja (nota fiscal e marketplaces)

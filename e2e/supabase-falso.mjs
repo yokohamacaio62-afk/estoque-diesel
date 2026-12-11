@@ -1,0 +1,300 @@
+/*
+ * supabase-falso.mjs
+ * ==================
+ * Um "Supabase de mentira" para os TESTES DAS TELAS (e2e/telas.spec.js) e para tirar prints do README.
+ * Responde como a API do Supabase (REST + login), com DADOS DE EXEMPLO inventados: nenhum dado da loja.
+ * - Guarda tudo na memória; POST /test/reset volta aos dados iniciais e GET /test/log mostra o que as telas gravaram.
+ * - Entende os filtros que o sistema usa (eq, gte, lt, in, is…), order, limit e paginação (Range).
+ * - registrar_venda() cria a venda (com itens, cliente e vendedor) como o banco de verdade faria.
+ * Uso: node e2e/supabase-falso.mjs   (porta 54321; o Playwright sobe sozinho)
+ */
+import http from 'node:http'
+
+const PORTA = Number(process.env.PORTA_SUPABASE_FALSO || 54321)
+export const ADMIN = '11111111-1111-1111-1111-111111111111'
+const VEND = '22222222-2222-2222-2222-222222222222'
+const NOMES = { [ADMIN]: 'Caio', [VEND]: 'Marcos' }
+
+// números "aleatórios" sempre iguais (os testes e os prints não mudam de uma vez para outra)
+function sorteador(semente) {
+  let s = semente
+  const prox = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648 }
+  return { entre: (a, b) => a + Math.floor(prox() * (b - a + 1)), um: (l) => l[Math.floor(prox() * l.length)], prox }
+}
+
+const iso = (d) => d.toISOString()
+const diaISO = (d) => d.toISOString().slice(0, 10)
+
+function criarDados() {
+  const r = sorteador(7)
+  const agora = new Date()
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 12)
+  const P = (id, codigo, descricao, marca, categoria, aplicacao, localizacao, estoque, estoque_minimo, custo, preco_venda, codigo_original = '', codigo_fabricante = '') => ({
+    id, codigo, codigo_original, codigo_fabricante, descricao, marca, categoria, aplicacao, localizacao, unidade: 'UN',
+    estoque, estoque_minimo, custo, preco_venda, ativo: true, foto_path: null, grupo_equivalencia: null, ncm: null,
+    criado_em: iso(new Date(hoje - 200 * 864e5)),
+  })
+  const produtos = [
+    P(1, 'FO-950', 'Filtro de óleo lubrificante', 'MANN', 'Filtros', 'Sprinter 311/313/415 CDI\nSprinter 515 CDI', 'A1', 14, 4, 38.5, 69.9, 'A6511800109', 'W 712/80'),
+    P(2, 'FC-1230', 'Filtro de combustível', 'Bosch', 'Filtros', 'Ducato 2.3 Multijet\nMaster 2.3 dCi', 'A2', 9, 4, 52, 94, '', 'F026402230'),
+    P(3, 'FA-8840', 'Filtro de ar do motor', 'Tecfil', 'Filtros', 'Sprinter 415/515 CDI 2012+', 'A3', 6, 3, 61, 109, 'A9060940004', 'ARL8840'),
+    P(4, 'PF-2210', 'Pastilha de freio dianteira', 'Fras-le', 'Freios', 'Sprinter 415/515 CDI 2012+\nVolare W9', 'B1', 8, 3, 118, 219, '', 'PD/2210'),
+    P(5, 'DF-4471', 'Disco de freio dianteiro (par)', 'Fremax', 'Freios', 'Ducato 2.3 Multijet', 'B2', 2, 2, 289, 489, '', 'BD4471'),
+    P(6, 'CR-6PK', 'Correia poly-V 6PK1220', 'Gates', 'Motor', 'Master 2.3 dCi', 'C1', 5, 2, 44, 85, '', '6PK1220'),
+    P(7, 'TC-311', 'Tensor da correia', 'INA', 'Motor', 'Sprinter 311/313 CDI', 'C2', 1, 2, 198, 349, 'A6112000970', '534 0109 10'),
+    P(8, 'BA-150', 'Bomba d\'água', 'Urba', 'Arrefecimento', 'Ducato 2.3 Multijet\nDaily 35S14', 'C3', 3, 2, 236, 419),
+    P(9, 'AM-3321', 'Amortecedor dianteiro', 'Cofap', 'Suspensão', 'Sprinter 415/515 CDI 2012+', 'D1', 4, 2, 265, 459),
+    P(10, 'KE-9080', 'Kit embreagem completo', 'Sachs', 'Transmissão', 'Master 2.3 dCi 2013+', 'D2', 0, 1, 980, 1690),
+    P(11, 'VE-500', 'Vela aquecedora', 'NGK', 'Motor', 'Sprinter 311/313/415 CDI', 'A4', 12, 4, 64, 119),
+    P(12, 'OL-15W', 'Óleo de motor 15W40 (balde 20 L)', 'Lubrax', 'Lubrificantes', 'Linha diesel em geral', 'E1', 7, 3, 389, 599),
+  ]
+  const PROD = Object.fromEntries(produtos.map((p) => [p.id, p]))
+  const pp = (id) => { const p = PROD[id]; return { codigo: p.codigo, descricao: p.descricao, unidade: p.unidade, codigo_original: p.codigo_original, codigo_fabricante: p.codigo_fabricante } }
+  const clientes = [
+    { id: 1, nome: 'Transportes Rota Sul Ltda', documento: '12.345.678/0001-90', telefone: '(11) 98888-1234', contato: 'Sr. Paulo', ativo: true, prazo_liberado: true, prazo_dias: 30, limite_credito: 8000, vendedor_id: VEND, cidade: 'Guarulhos', uf: 'SP' },
+    { id: 2, nome: 'Viação Bom Caminho', documento: '98.765.432/0001-10', telefone: '(11) 97777-4321', contato: null, ativo: true, prazo_liberado: true, prazo_dias: 28, limite_credito: 5000, vendedor_id: VEND, cidade: 'São Paulo', uf: 'SP' },
+    { id: 3, nome: 'Oficina do Zé Diesel', documento: '', telefone: '(11) 96666-1111', contato: null, ativo: true, prazo_liberado: false, prazo_dias: 30, limite_credito: null, vendedor_id: null, cidade: 'Osasco', uf: 'SP' },
+    { id: 4, nome: 'Escolar Pequeno Mundo', documento: '', telefone: '(11) 95555-2222', contato: null, ativo: true, prazo_liberado: true, prazo_dias: 15, limite_credito: 3000, vendedor_id: null, cidade: 'Barueri', uf: 'SP' },
+  ]
+  const CLI = Object.fromEntries(clientes.map((c) => [c.id, c]))
+  const veiculos = [
+    { id: 1, cliente_id: 1, placa: 'FRT2A31', marca: 'Mercedes-Benz', modelo: 'Sprinter 415 CDI', ano: 2019, ativo: true },
+    { id: 2, cliente_id: 2, placa: 'BCM4E77', marca: 'Marcopolo', modelo: 'Volare W9', ano: 2018, ativo: true },
+  ]
+  const VEI = Object.fromEntries(veiculos.map((v) => [v.id, v]))
+
+  // vendas dos últimos 12 meses, crescendo (o mês atual até hoje)
+  const vendas = [], movimentacoes = []
+  let vid = 0
+  for (let k = 11; k >= 0; k--) {
+    const ini = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1, 12)
+    const ultimoDia = k === 0 ? hoje.getDate() : new Date(ini.getFullYear(), ini.getMonth() + 1, 0).getDate()
+    const n = k === 0 ? Math.max(4, Math.round(ultimoDia * 3.6)) : 26 + (11 - k) * 4
+    for (let j = 0; j < n; j++) {
+      vid++
+      const quando = new Date(ini.getFullYear(), ini.getMonth(), r.entre(1, ultimoDia), r.entre(8, 17), r.entre(0, 59))
+      if (quando > agora) quando.setTime(agora - r.entre(10, 300) * 60000)
+      const usados = new Set(), itens = []
+      let total = 0
+      for (let t = r.entre(1, 3); t > 0; t--) {
+        const p = r.um(produtos); if (usados.has(p.id)) continue; usados.add(p.id)
+        const q = p.preco_venda < 150 ? r.um([1, 1, 1, 2, 2, 4]) : 1
+        itens.push({ id: vid * 10 + itens.length, venda_id: vid, produto_id: p.id, quantidade: q, preco_unitario: p.preco_venda, custo_unitario: p.custo, produtos: pp(p.id) })
+        total += q * p.preco_venda
+      }
+      total = Math.round(total * r.um([1, 1, 0.95]) * 100) / 100
+      const forma = r.um(['pix', 'pix', 'dinheiro', 'credito', 'debito', 'prazo'])
+      const cid = r.um([1, 2, 3, 4, null, null]), uid = r.um([ADMIN, VEND])
+      vendas.push({ id: vid, criado_em: iso(quando), total, subtotal: total, desconto: 0, status: 'concluida', forma_pagamento: forma, observacao: null,
+        cliente_id: cid, veiculo_id: cid === 1 ? 1 : null, usuario_id: uid, clientes: CLI[cid] || null, veiculos: cid === 1 ? VEI[1] : null,
+        vendedor: { nome: NOMES[uid] }, banco: forma === 'pix' ? { nome: 'Bradesco' } : null, venda_itens: itens })
+      if (diaISO(quando) === diaISO(agora)) {
+        for (const it of itens) movimentacoes.push({ id: movimentacoes.length + 1, tipo: 'saida', produto_id: it.produto_id, quantidade: it.quantidade, documento: `Venda #${vid}`, criado_em: iso(quando), usuario_id: uid })
+      }
+    }
+  }
+  const nove = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), 9, 5)
+  movimentacoes.push({ id: movimentacoes.length + 1, tipo: 'entrada', produto_id: 1, quantidade: 10, documento: 'NF 45.812', criado_em: iso(nove), usuario_id: ADMIN })
+  movimentacoes.push({ id: movimentacoes.length + 1, tipo: 'entrada', produto_id: 4, quantidade: 6, documento: 'NF 45.812', criado_em: iso(nove), usuario_id: ADMIN })
+  for (const m of movimentacoes) { m.produtos = pp(m.produto_id); m.perfis = { nome: NOMES[m.usuario_id] } }
+
+  // despesas: fixas todo mês + frete
+  const FIXAS = [['Aluguel do galpão', 'Aluguel', 3200, 5], ['Salário — balconista', 'Salários e funcionários', 2400, 5], ['INSS e FGTS', 'Encargos (INSS, FGTS)', 690, 20],
+    ['Energia elétrica', 'Energia elétrica', 410, 15], ['Internet e telefone', 'Internet e telefone', 189, 10], ['Escritório de contabilidade', 'Contador', 650, 10],
+    ['Simples Nacional (DAS)', 'Impostos', 1450, 20]]
+  const despesas = []
+  for (let k = 11; k >= 0; k--) {
+    for (const [descricao, categoria, v, dia] of FIXAS) {
+      const data = new Date(hoje.getFullYear(), hoje.getMonth() - k, dia, 12)
+      const valor = ['Energia elétrica', 'Impostos'].includes(categoria) ? Math.round(v * (0.85 + r.prox() * 0.3) * 100) / 100 : v
+      const pago = data < hoje
+      despesas.push({ id: despesas.length + 1, descricao, categoria, valor, data: diaISO(data), pago, pago_em: pago ? diaISO(data) : null })
+    }
+    despesas.push({ id: despesas.length + 1, descricao: 'Frete de mercadoria', categoria: 'Frete e combustível', valor: Math.round((180 + r.prox() * 240) * 100) / 100,
+      data: diaISO(new Date(hoje.getFullYear(), hoje.getMonth() - k, Math.min(8, hoje.getDate()), 12)), pago: true, pago_em: null })
+  }
+  const despesa_categorias = ['Salários e funcionários', 'Encargos (INSS, FGTS)', 'Pró-labore', 'Aluguel', 'Energia elétrica', 'Água', 'Internet e telefone',
+    'Impostos', 'Contador', 'Sistemas e assinaturas', 'Frete e combustível', 'Manutenção', 'Taxas de cartão', 'Outros'].map((nome, i) => ({ id: i + 1, nome, ordem: i + 1, ativo: true }))
+  const despesas_fixas = FIXAS.map(([descricao, categoria, valor, dia], i) => ({ id: i + 1, descricao, categoria, valor, dia, ativo: true }))
+
+  const emDias = (d) => diaISO(new Date(+hoje + d * 864e5))
+  const conta = (id, venda, cid, valor, valor_pago, venc) => ({ id, venda_id: venda, cliente_id: cid, valor, valor_pago, vencimento: emDias(venc), status: 'aberta', observacao: null,
+    clientes: { ...CLI[cid] }, vendas: { id: venda, criado_em: iso(new Date(+hoje - 20 * 864e5)), forma_pagamento: 'prazo' },
+    recebimentos: valor_pago ? [{ id: 1, valor: valor_pago, forma: 'pix', recebido_em: iso(new Date(+hoje - 2 * 864e5)), observacao: null, usuario: { nome: 'Caio' }, banco: { nome: 'Bradesco' } }] : [] })
+  const contas_receber = [conta(1, vid - 2, 1, 1840, 0, 3), conta(2, vid - 7, 2, 978, 300, 5), conta(3, vid - 19, 4, 459, 0, -2), conta(4, vid - 1, 1, 2310, 0, 28)]
+
+  const fornecedores = [
+    { id: 1, nome: 'Distribuidora Diesel Forte', cnpj: '11.222.333/0001-44', contato: 'Rita', telefone: '(11) 4000-1000', whatsapp: '(11) 94000-1000', email: 'vendas@dieselforte.exemplo', cidade: 'São Paulo', prazo_entrega_dias: 2, observacoes: null, ativo: true },
+    { id: 2, nome: 'Freios & Cia Atacado', cnpj: '55.666.777/0001-88', contato: 'Jorge', telefone: '(11) 4000-2000', whatsapp: '(11) 94000-2000', email: 'pedidos@freioscia.exemplo', cidade: 'Campinas', prazo_entrega_dias: 4, observacoes: null, ativo: true },
+  ]
+  const forn = (f) => ({ nome: f.nome, whatsapp: f.whatsapp, email: f.email, contato: f.contato })
+  const pit = (id, pid, produto_id, quantidade, custo_unitario, quantidade_recebida = null) => ({ id, pedido_id: pid, produto_id, quantidade, custo_unitario, quantidade_recebida, produtos: pp(produto_id) })
+  const ped = (id, f, status, dias, itens, extra = {}) => ({ id, fornecedor_id: f.id, status, observacao: null, usuario_id: ADMIN, criado_em: iso(new Date(+agora - dias * 864e5)),
+    enviado_em: status === 'aberto' ? null : iso(new Date(+agora - dias * 864e5)), recebido_em: null, pago_em: null, banco_pago: null, fornecedores: forn(f), pedido_itens: itens, ...extra })
+  const pedidos_compra = [
+    ped(3, fornecedores[0], 'aberto', 0.1, [pit(31, 3, 7, 3, 198), pit(32, 3, 10, 2, 980)]),
+    ped(2, fornecedores[1], 'enviado', 2, [pit(21, 2, 5, 4, 289)], { observacao: 'Entregar até sexta' }),
+    ped(1, fornecedores[0], 'recebido', 3, [pit(11, 1, 1, 10, 38.5, 10), pit(12, 1, 4, 6, 118, 6)], { recebido_em: iso(new Date(+agora - 864e5)) }),
+  ]
+
+  const cot = (id, cid, veid, status, itens, dias, motivo_perda = null) => {
+    const its = itens.map(([pid, q], k) => ({ id: id * 10 + k, cotacao_id: id, produto_id: pid, codigo: PROD[pid].codigo, descricao: PROD[pid].descricao, quantidade: q, preco_unitario: PROD[pid].preco_venda }))
+    const tot = its.reduce((s, x) => s + x.quantidade * x.preco_unitario, 0)
+    return { id, cliente_id: cid, veiculo_id: veid, contato_nome: null, contato_telefone: null, subtotal: tot, desconto: 0, total: tot, status, valido_ate: null, motivo_perda,
+      observacao: null, venda_id: null, usuario_id: VEND, criado_em: iso(new Date(+agora - dias * 864e5)), atualizado_em: iso(new Date(+agora - dias * 864e5)), fechada_em: null,
+      clientes: CLI[cid] || null, veiculos: VEI[veid] || null, vendedor: { nome: 'Marcos' }, cotacao_itens: its }
+  }
+  const cotacoes = [cot(5, 2, 2, 'aberta', [[10, 1]], 1), cot(4, 3, null, 'aberta', [[4, 1], [11, 4]], 0.2), cot(3, 1, 1, 'vendida', [[9, 2], [1, 2]], 4),
+    cot(2, 4, null, 'perdida', [[8, 1]], 6, 'Preço alto'), { ...cot(1, null, null, 'perdida', [[6, 1]], 9, 'Não tinha a peça'), contato_nome: 'Sr. Antônio', contato_telefone: '(11) 93333-0000' }]
+
+  const extrato_bancario = [[1, 690, 'Venda Pix'], [2, 1250, 'Venda Pix'], [3, -1093, 'Pedido de compra #1'], [5, 980, 'Venda Pix'], [8, -3200, 'Aluguel do galpão']]
+    .map(([d, valor, descricao], i) => ({ conta_bancaria_id: 1, data: emDias(-d), valor, descricao, origem: valor > 0 ? 'venda' : 'pedido', origem_id: i + 1, tipo: valor > 0 ? 'entrada' : 'saida' }))
+  const auditoria = [
+    { id: 1, tabela: 'produtos', registro_id: '4', descricao: 'PF-2210 · Pastilha de freio dianteira', campo: 'preco_venda', valor_antigo: '209', valor_novo: '219', usuario_id: ADMIN, em: iso(new Date(+agora - 2 * 36e5)), usuario: { nome: 'Caio' } },
+    { id: 2, tabela: 'clientes', registro_id: '1', descricao: 'Transportes Rota Sul Ltda', campo: 'limite_credito', valor_antigo: '5000', valor_novo: '8000', usuario_id: ADMIN, em: iso(new Date(+agora - 864e5)), usuario: { nome: 'Caio' } },
+  ]
+  return {
+    perfis: [{ id: ADMIN, nome: 'Caio', email: 'caio@exemplo.com', papel: 'admin', ativo: true }, { id: VEND, nome: 'Marcos', email: 'marcos@exemplo.com', papel: 'funcionario', ativo: true }],
+    produtos, clientes, veiculos, vendas, movimentacoes, despesas, despesa_categorias, despesas_fixas, contas_receber, fornecedores, pedidos_compra, cotacoes,
+    cotacao_itens: cotacoes.flatMap((c) => c.cotacao_itens), extrato_bancario, auditoria, recebimentos: [], lancamentos_bancarios: [], produto_fornecedores: [],
+    contas_bancarias: [{ id: 1, nome: 'Bradesco', tipo: 'banco', padrao: true, ativo: true, saldo_inicial: 5000, saldo_inicial_em: emDias(-60) }],
+  }
+}
+
+let DB = criarDados()
+let LOG = []
+let ID = 1000
+const proxId = () => ++ID
+
+// ---------------- filtros do PostgREST (só os que o sistema usa)
+function casa(linha, coluna, op) {
+  if (op.startsWith('not.')) return !casa(linha, coluna, op.slice(4))
+  const [o, ...resto] = op.split('.'); const x = resto.join('.')
+  let v = linha[coluna]
+  if (o === 'is') return x === 'null' ? v == null : v === (x === 'true')
+  if (o === 'in') return x.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/"/g, '')).includes(String(v))
+  if (v === undefined || v === null) return false
+  if (typeof v === 'boolean') v = String(v)
+  const a = Number(v), b = Number(x), num = !Number.isNaN(a) && !Number.isNaN(b) && x !== ''
+  const [p, q] = num ? [a, b] : [String(v), x]
+  return { eq: p === q, neq: p !== q, gte: p >= q, gt: p > q, lte: p <= q, lt: p < q, ilike: String(v).toLowerCase().includes(x.replace(/\*/g, '').toLowerCase()) }[o] ?? true
+}
+function filtrar(linhas, params) {
+  let l = [...linhas]
+  for (const [k, v] of params) {
+    if (['select', 'order', 'limit', 'offset', 'or', 'on_conflict', 'columns'].includes(k) || k.includes('.')) continue
+    l = l.filter((r) => casa(r, k, v))
+  }
+  return l
+}
+function ordenar(l, order) {
+  if (!order) return l
+  for (const parte of order.split(',').reverse()) {
+    const [col, ...mods] = parte.split('.')
+    const desc = mods.includes('desc')
+    l.sort((a, b) => { const x = a[col], y = b[col]; if (x === y) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : 1) * (desc ? -1 : 1) })
+  }
+  return l
+}
+
+// ---------------- funções do banco
+function registrarVenda(a) {
+  for (const it of a.p_itens) {
+    const p = DB.produtos.find((x) => x.id === it.produto_id)
+    if (!p || p.estoque < it.quantidade) return { erro: { code: 'P0001', message: `Estoque insuficiente para "${p?.descricao}": disponível ${p?.estoque}, saída de ${it.quantidade}.` } }
+  }
+  const ja = a.p_id_offline && DB.vendas.find((v) => v.id_offline === a.p_id_offline)
+  if (ja) return { valor: ja.id }
+  const id = proxId()
+  const itens = a.p_itens.map((it, k) => {
+    const p = DB.produtos.find((x) => x.id === it.produto_id); p.estoque -= it.quantidade
+    return { id: id * 10 + k, venda_id: id, produto_id: p.id, quantidade: it.quantidade, preco_unitario: it.preco_unitario, custo_unitario: p.custo,
+      produtos: { codigo: p.codigo, descricao: p.descricao, unidade: p.unidade } }
+  })
+  const subtotal = itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0)
+  const cli = DB.clientes.find((c) => c.id === a.p_cliente_id) || null
+  DB.vendas.push({ id, id_offline: a.p_id_offline || null, criado_em: new Date().toISOString(), status: 'concluida', subtotal, desconto: a.p_desconto, total: Math.round((subtotal - a.p_desconto) * 100) / 100,
+    forma_pagamento: a.p_forma_pagamento, observacao: a.p_observacao, vencimento: a.p_vencimento, cliente_id: a.p_cliente_id, veiculo_id: a.p_veiculo_id, usuario_id: ADMIN,
+    clientes: cli, veiculos: DB.veiculos.find((v) => v.id === a.p_veiculo_id) || null, vendedor: { nome: 'Caio' },
+    banco: a.p_conta_bancaria_id ? { nome: 'Bradesco' } : null, venda_itens: itens })
+  return { valor: id }
+}
+
+// ---------------- servidor
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS,HEAD', 'Access-Control-Expose-Headers': '*' }
+function responder(res, status, corpo, extra = {}) {
+  const txt = corpo === undefined ? '' : JSON.stringify(corpo)
+  res.writeHead(status, { ...CORS, 'Content-Type': 'application/json', ...extra }); res.end(txt)
+}
+function sessao() {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const exp = Math.floor(Date.now() / 1000) + 3 * 86400
+  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ADMIN, exp, role: 'authenticated' })}.sig`, refresh_token: 'r', expires_in: 3 * 86400, expires_at: exp, token_type: 'bearer',
+    user: { id: ADMIN, email: 'caio@exemplo.com', aud: 'authenticated', role: 'authenticated' } }
+}
+export { sessao }
+
+const servidor = http.createServer((req, res) => {
+  let corpoTxt = ''
+  req.on('data', (c) => { corpoTxt += c })
+  req.on('end', () => {
+    const u = new URL(req.url, 'http://x')
+    const corpo = corpoTxt ? JSON.parse(corpoTxt) : null
+    const umSo = (req.headers.accept || '').includes('vnd.pgrst.object')
+    const devolver = (req.headers.prefer || '').includes('return=representation')
+    if (req.method === 'OPTIONS') return responder(res, 204)
+    if (u.pathname === '/test/reset') { DB = criarDados(); LOG = []; ID = 1000; return responder(res, 200, { ok: true }) }
+    if (u.pathname === '/test/log') return responder(res, 200, LOG)
+    if (u.pathname.startsWith('/auth/v1/token')) return responder(res, 200, sessao())
+    if (u.pathname.startsWith('/auth/v1/user')) return responder(res, 200, sessao().user)
+    if (u.pathname.startsWith('/auth/v1/logout')) return responder(res, 204)
+    if (u.pathname.startsWith('/auth/v1')) return responder(res, 200, {})
+    if (u.pathname.startsWith('/functions/v1/')) return responder(res, 503, { error: 'Função não disponível no Supabase falso.' })
+    const m = u.pathname.match(/^\/rest\/v1\/(rpc\/)?(\w+)/)
+    if (!m) return responder(res, 404, { message: 'não encontrado' })
+    const [, rpc, nome] = m
+    const params = [...u.searchParams.entries()]
+
+    if (rpc) {
+      LOG.push({ rpc: nome, args: corpo })
+      if (nome === 'registrar_venda') { const r = registrarVenda(corpo); return r.erro ? responder(res, 400, r.erro) : responder(res, 200, r.valor) }
+      if (nome === 'listar_backups') return responder(res, 200, [])
+      return responder(res, 200, null)
+    }
+    const tabela = DB[nome] || (DB[nome] = [])
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      let l = ordenar(filtrar(tabela, params), u.searchParams.get('order'))
+      const range = req.headers.range
+      if (range) { const [a, b] = range.split('-').map(Number); l = l.slice(a, b + 1) }
+      if (u.searchParams.get('limit')) l = l.slice(0, Number(u.searchParams.get('limit')))
+      if (umSo) return l.length ? responder(res, 200, l[0]) : responder(res, 406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' })
+      return responder(res, 200, l, { 'Content-Range': `0-${Math.max(l.length - 1, 0)}/*` })
+    }
+    if (req.method === 'POST') {
+      const linhas = (Array.isArray(corpo) ? corpo : [corpo]).map((x) => ({ id: proxId(), criado_em: new Date().toISOString(), ...x }))
+      for (const l of linhas) {
+        if (nome === 'cotacoes') Object.assign(l, { status: l.status || 'aberta', cotacao_itens: [], clientes: DB.clientes.find((c) => c.id === l.cliente_id) || null, veiculos: null, vendedor: { nome: 'Caio' } })
+        if (nome === 'cotacao_itens') DB.cotacoes.find((c) => c.id === l.cotacao_id)?.cotacao_itens.push(l)
+        tabela.push(l)
+      }
+      LOG.push({ insert: nome, linhas })
+      if (!devolver) return responder(res, 201)
+      return responder(res, 201, umSo ? linhas[0] : linhas)
+    }
+    if (req.method === 'PATCH') {
+      const alvo = filtrar(tabela, params); for (const r of alvo) Object.assign(r, corpo)
+      LOG.push({ update: nome, filtro: Object.fromEntries(params), dados: corpo })
+      return devolver ? responder(res, 200, umSo ? alvo[0] : alvo) : responder(res, 204)
+    }
+    if (req.method === 'DELETE') {
+      const alvo = new Set(filtrar(tabela, params)); DB[nome] = tabela.filter((r) => !alvo.has(r))
+      LOG.push({ delete: nome, filtro: Object.fromEntries(params) })
+      return responder(res, 204)
+    }
+    return responder(res, 405, {})
+  })
+})
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) {
+  servidor.listen(PORTA, () => console.log(`Supabase falso em http://localhost:${PORTA}`))
+}

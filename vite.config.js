@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import pacote from './package.json' with { type: 'json' }
 
 export default defineConfig({
   plugins: [react()],
+  // número da versão (package.json) aparece embaixo do nome do usuário, no menu: confirma que o site novo entrou no ar
+  define: { __VERSAO__: JSON.stringify(pacote.version) },
   build: {
     rolldownOptions: {
       output: {

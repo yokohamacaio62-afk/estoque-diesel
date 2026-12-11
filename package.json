@@ -1,17 +1,19 @@
 {
   "name": "estoque-diesel",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.17.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:teste": "vite --mode teste",
+    "demo": "node e2e/demo.mjs",
     "build": "vite build",
     "build:teste": "vite build --mode teste",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@sentry/react": "11.26.0",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@vitejs/plugin-react": "6.3.1",

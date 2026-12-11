@@ -4,8 +4,10 @@
 #             confere se o site compila (npm run build)
 #  2. banco:  sobe um PostgreSQL vazio, aplica TODAS as migrações (supabase/migrations) e roda os testes
 #             das regras de negócio (supabase/tests).
+#  3. telas:  abre o sistema num navegador de verdade, ligado a um Supabase de mentira com dados de
+#             exemplo (e2e/), passa por todas as telas, faz uma venda e um orçamento (npm run test:e2e).
 #  Se algo falhar, aparece um X vermelho no commit e o GitHub manda e-mail.
-#  NÃO publica no Netlify (cada publicação gasta crédito): publicar continua manual.
+#  NÃO publica no Netlify: quem publica é o publicar.yml, só quando você cria uma versão (tag v1.2.3).
 # =====================================================================
 name: CI
 
@@ -66,3 +68,25 @@ jobs:
       - name: Instalar o psql
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - run: bash supabase/tests/rodar-testes.sh
+
+  telas:
+    name: Testes das telas (navegador)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar o navegador (Chromium)
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Guardar o relatório (prints e passo a passo) se algum teste falhar
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-testes-das-telas
+          path: playwright-report/
+          retention-days: 7
