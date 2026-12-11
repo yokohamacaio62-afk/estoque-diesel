@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from './Modal.jsx'
 import { useConexao, sincronizar, tentarDeNovo, descartar, testarConexao } from '../lib/offline.js'
-import { moeda, quando } from '../util.js'
+import { moeda, quando } from '../lib/util.js'
 
 const NOMES = { venda: 'Venda', cliente: 'Cliente novo', orcamento: 'Orçamento' }
 export const TELAS_OFFLINE = ['balcao', 'cotacoes', 'pecas', 'clientes']

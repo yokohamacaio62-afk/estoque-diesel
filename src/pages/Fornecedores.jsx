@@ -5,17 +5,10 @@
  * - linkWhatsApp(): monta o link wa.me (acrescenta 55 se o número não tiver DDI).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
-import { moeda, normalizar, qtd } from '../util.js'
+import { moeda, normalizar, qtd, linkWhatsApp, textoOuNulo } from '../lib/util.js'
 
-const txt = (v) => (String(v ?? '').trim() === '' ? null : String(v).trim())
-export const linkWhatsApp = (numero, texto = '') => {
-  let n = String(numero || '').replace(/\D/g, '')
-  if (!n) return null
-  if (n.length <= 11) n = '55' + n
-  return `https://wa.me/${n}${texto ? '?text=' + encodeURIComponent(texto) : ''}`
-}
 
 export default function Fornecedores({ toasts, produtos }) {
   const [lista, setLista] = useState(null)
@@ -96,8 +89,8 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
     if (prazo !== null && (!Number.isFinite(prazo) || prazo < 0)) return toasts.erro('Prazo inválido.')
     setSalvando(true)
     const dados = {
-      nome: f.nome.trim(), cnpj: txt(f.cnpj), contato: txt(f.contato), telefone: txt(f.telefone), whatsapp: txt(f.whatsapp),
-      email: txt(f.email), cidade: txt(f.cidade), prazo_entrega_dias: prazo, observacoes: txt(f.observacoes), ativo: f.ativo,
+      nome: f.nome.trim(), cnpj: textoOuNulo(f.cnpj), contato: textoOuNulo(f.contato), telefone: textoOuNulo(f.telefone), whatsapp: textoOuNulo(f.whatsapp),
+      email: textoOuNulo(f.email), cidade: textoOuNulo(f.cidade), prazo_entrega_dias: prazo, observacoes: textoOuNulo(f.observacoes), ativo: f.ativo,
     }
     const { error } = novo
       ? await supabase.from('fornecedores').insert(dados)

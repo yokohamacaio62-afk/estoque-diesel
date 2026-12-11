@@ -7,9 +7,9 @@
  * - venda:     chama registrar_venda com o id_offline e a hora em que a venda foi feita;
  *              se veio de um orçamento, marca o orçamento como "virou venda".
  * - orcamento: grava o orçamento e os itens.
- * O id_offline faz o banco reconhecer um reenvio e não duplicar (supabase/v14-modo-offline.sql).
+ * O id_offline faz o banco reconhecer um reenvio e não duplicar (migração supabase/migrations/20261114000000_v14_modo_offline.sql).
  */
-import { supabase } from '../supabase.js'
+import { supabase } from './supabase.js'
 import { registrarExecutores, guardarIdReal } from './offline.js'
 
 // insere com id_offline; se já tinha sido inserido antes (reenvio), devolve o id existente

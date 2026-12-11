@@ -13,6 +13,7 @@
  * - escHTML / imprimirHTML .......... abre uma janela de impressão (recibo, orçamento, etiquetas)
  * - hojeISO / diasAtrasISO / periodoISO ..... datas no fuso do computador
  * - limparPlaca / placaValida / formatarPlaca ... placas antigas (ABC1234) e Mercosul (ABC1D23)
+ * - pct / diaMes / textoOuNulo / linkWhatsApp ... porcentagem, data curta, campo vazio vira nulo, link do WhatsApp
  */
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const num = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
@@ -226,3 +227,17 @@ export const somarDias = (iso, dias) => {
 export const dataCurta = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
 export const diasEntre = (deISO, ateISO) =>
   Math.round((Date.parse(ateISO + 'T00:00:00Z') - Date.parse(deISO + 'T00:00:00Z')) / 86400000)
+
+// 0,253 → "25,3%". Valor inválido (divisão por zero) mostra `vazio`. No PDF use pct(v, '-'): a fonte do PDF não tem "—".
+export const pct = (v, vazio = '—') => (Number.isFinite(v) ? (v * 100).toFixed(1).replace('.', ',') + '%' : vazio)
+// "2026-12-15" → "15/12"
+export const diaMes = (iso) => (iso ? String(iso).slice(5, 10).split('-').reverse().join('/') : '')
+// Campo de formulário: texto vazio (ou só espaços) vira null, para gravar "sem valor" no banco
+export const textoOuNulo = (v) => (String(v ?? '').trim() === '' ? null : String(v).trim())
+// Link do WhatsApp com o número (DDD + número; põe o 55 do Brasil se faltar) e a mensagem pronta
+export const linkWhatsApp = (numero, texto = '') => {
+  let n = String(numero || '').replace(/\D/g, '')
+  if (!n) return null
+  if (n.length <= 11) n = '55' + n
+  return `https://wa.me/${n}${texto ? '?text=' + encodeURIComponent(texto) : ''}`
+}

@@ -1,9 +1,9 @@
-// Testes das funções pequenas de src/util.js (dinheiro, busca, datas, CEP, NCM, placas, CSV)
+// Testes das funções pequenas de src/lib/util.js (dinheiro, busca, datas, CEP, NCM, placas, CSV)
 import { describe, it, expect } from 'vitest'
 import {
   moeda, lerNumero, combinaBusca, estoqueBaixo, nomePagamento, lerCSV, gerarCSV, somarDias, dataCurta, diasEntre,
   formatarCEP, limparCEP, enderecoCliente, limparChassi, formatarNCM, placaValida, formatarPlaca, plural,
-} from '../util.js'
+} from '../lib/util.js'
 
 const sp = (s) => s.replace(/\s/g, ' ')   // o Intl usa espaço especial entre "R$" e o número
 

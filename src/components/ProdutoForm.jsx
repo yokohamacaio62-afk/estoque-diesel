@@ -10,8 +10,8 @@
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../supabase.js'
-import { lerNumero, limparNCM, formatarNCM } from '../util.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { lerNumero, limparNCM, formatarNCM } from '../lib/util.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 
 // 12,5 → "12,5" · 80 → "80" (até 2 casas, com vírgula)

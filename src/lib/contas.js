@@ -7,8 +7,8 @@
  *   Pedido rascunho não conta (ainda não virou compra). Pedido recebido vale o que chegou × custo.
  * - Usado nos cartões do Painel e do Financeiro e no relatório em PDF.
  */
-import { supabase, buscarTudo } from '../supabase.js'
-import { hojeISO, somarDias } from '../util.js'
+import { supabase, buscarTudo } from './supabase.js'
+import { hojeISO, somarDias } from './util.js'
 
 // valor de um pedido de compra: depois de recebido, o que chegou de verdade
 export const valorPedido = (p) => (p.pedido_itens || []).reduce((s, i) =>

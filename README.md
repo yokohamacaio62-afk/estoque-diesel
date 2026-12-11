@@ -83,12 +83,10 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 │   └── dependabot.yml
 ├── docs/             # Imagens do README
 ├── src/
-│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Financeiro, Bancos, Alterações...
+│   ├── pages/        # As telas; as grandes têm pasta (balcao/, cotacoes/, pedidos/, financeiro/)
 │   ├── components/   # Busca de peça, formulários, gráficos, assistente, status de conexão...
-│   ├── lib/          # Modo offline, sincronização, relatório PDF, monitoramento
-│   ├── testes/       # Testes automáticos do front (npm test)
-│   ├── config.js     # Dados da loja (lidos do .env)
-│   └── supabase.js   # Conexão com o banco
+│   ├── lib/          # Lógica: conexão, dados da loja, util, modo offline, sincronização, PDF, bancos
+│   └── testes/       # Testes automáticos do front (npm test)
 └── supabase/
     ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v17
     ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)

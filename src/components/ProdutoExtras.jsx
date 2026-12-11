@@ -8,10 +8,10 @@
  *   e qual é o preferencial — usado no “Gerar pedidos do estoque baixo”).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
 import BuscaPeca from './BuscaPeca.jsx'
 import FotoPeca from './FotoPeca.jsx'
-import { moeda, qtd, lerNumero } from '../util.js'
+import { moeda, qtd, lerNumero } from '../lib/util.js'
 
 const novoGrupo = () =>
   (crypto.randomUUID?.() ||

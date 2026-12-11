@@ -5,8 +5,8 @@
  */
 import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../supabase.js'
-import { qtd, quando, NOME_TIPO, moeda } from '../util.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { qtd, quando, NOME_TIPO, moeda } from '../lib/util.js'
 import FotoPeca from './FotoPeca.jsx'
 import { equivalentesDe } from './ProdutoExtras.jsx'
 

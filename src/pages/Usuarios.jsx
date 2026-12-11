@@ -6,9 +6,9 @@
  * (supabase/functions/gerenciar-equipe), porque precisam da chave secreta.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
-import { quando } from '../util.js'
+import { quando } from '../lib/util.js'
 
 // Chama a função do servidor (Edge Function) que cria usuários e troca senhas.
 async function chamarEquipe(corpo) {

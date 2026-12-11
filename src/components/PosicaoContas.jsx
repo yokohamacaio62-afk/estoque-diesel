@@ -7,10 +7,10 @@
  * - "A pagar" abre a lista do que falta pagar (despesas + pedidos de compra), com o botão "Paguei".
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
 import Modal from './Modal.jsx'
 import { carregarPosicao } from '../lib/contas.js'
-import { moeda, plural, dataCurta, hojeISO } from '../util.js'
+import { moeda, plural, dataCurta, hojeISO } from '../lib/util.js'
 
 export default function PosicaoContas({ toasts, irPara, versao }) {
   const [p, setP] = useState(null)

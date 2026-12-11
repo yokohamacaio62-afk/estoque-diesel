@@ -7,11 +7,11 @@
  * Sem internet: usa a cópia guardada e mostra também os clientes cadastrados offline (ainda não enviados).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { normalizar, soAlfanum } from '../util.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { normalizar, soAlfanum } from '../lib/util.js'
 import { comCache, useConexao, clientesPendentes } from '../lib/offline.js'
 import ClienteForm from './ClienteForm.jsx'
-import { placaValida, limparPlaca } from '../util.js'
+import { placaValida, limparPlaca } from '../lib/util.js'
 
 // Escolhe cliente e/ou veículo (busca por nome, CNPJ, placa ou chassi).
 // valor = { cliente, veiculo }

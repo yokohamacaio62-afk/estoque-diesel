@@ -8,45 +8,16 @@
  * - SALDO (v12): saldo inicial + tudo que entrou e saiu depois da data do saldo inicial.
  *   Entradas: Pix das vendas e de contas a receber. Saídas: pedidos de compra pagos.
  *   Lançamentos avulsos (tarifa, depósito, transferência…) no botão "Extrato".
- *   O extrato vem da view extrato_bancario (supabase/v12-saldo-bancos.sql).
- * - Tabela contas_bancarias, criada em supabase/v11-bancos.sql.
+ *   O extrato vem da view extrato_bancario (migração supabase/migrations/20261112000000_v12_saldo_bancos.sql).
+ * - Tabela contas_bancarias, criada na migração supabase/migrations/20261111000000_v11_bancos.sql.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { comCache } from '../lib/offline.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
-import { moeda, hojeISO, dataCurta, lerNumero } from '../util.js'
+import { carregarSaldos } from '../lib/bancos.js'
+import { moeda, hojeISO, dataCurta, lerNumero } from '../lib/util.js'
 
 export const TIPOS_BANCO = { banco: 'Banco', carteira: 'Carteira digital', maquininha: 'Maquininha', outro: 'Outro' }
-
-// Lista de bancos ativos para escolher no Pix (padrão primeiro). Usado no Balcão e em Contas a receber.
-export function useBancos() {
-  const [bancos, setBancos] = useState([])
-  useEffect(() => {
-    // com cópia guardada: no Pix sem internet ainda dá para escolher o banco
-    comCache('bancos', async () => {
-      const r = await supabase.from('contas_bancarias').select('id, nome, tipo, padrao').eq('ativo', true)
-        .order('padrao', { ascending: false }).order('nome')
-      if (r.error) throw r.error
-      return r.data || []
-    }).then(setBancos).catch(() => setBancos([]))
-  }, [])
-  return bancos
-}
-
-// Saldo atual de cada banco: { banco_id: valor }
-export async function carregarSaldos() {
-  const [b, e] = await Promise.all([
-    supabase.from('contas_bancarias').select('id, saldo_inicial, saldo_inicial_em'),
-    buscarTudo(() => supabase.from('extrato_bancario').select('conta_bancaria_id, data, valor')),
-  ])
-  if (b.error) throw b.error
-  const m = {}
-  for (const x of b.data || []) m[x.id] = Number(x.saldo_inicial || 0)
-  const inicio = Object.fromEntries((b.data || []).map((x) => [x.id, x.saldo_inicial_em]))
-  for (const l of e) if (l.data >= (inicio[l.conta_bancaria_id] || '')) m[l.conta_bancaria_id] = (m[l.conta_bancaria_id] || 0) + Number(l.valor)
-  return m
-}
 
 export default function Bancos({ toasts }) {
   const [lista, setLista] = useState(null)

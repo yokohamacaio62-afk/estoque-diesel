@@ -5,8 +5,8 @@
  * os usuários são criados pelo administrador na tela Equipe.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
-import { LOJA } from '../config.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { LOJA } from '../lib/config.js'
 
 export default function Login({ toasts }) {
   const [email, setEmail] = useState('')

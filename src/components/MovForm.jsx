@@ -3,14 +3,14 @@
  * ===========
  * Janela de ENTRADA / SAÍDA / AJUSTE de estoque de uma peça (botões “+ Entrada” e “− Saída”).
  * Grava na tabela "movimentacoes"; quem atualiza o estoque é o próprio banco
- * (função private.aplicar_movimentacao no schema.sql), que também bloqueia estoque negativo.
+ * (função private.aplicar_movimentacao, migração v1_schema), que também bloqueia estoque negativo.
  * - Ajuste (inventário) só aparece para administrador.
  * - Para VENDA use o Balcão (registra preço, cliente e pagamento); aqui é para o resto.
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../supabase.js'
-import { lerNumero, qtd, moeda } from '../util.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { lerNumero, qtd, moeda } from '../lib/util.js'
 
 const TIPOS = {
   entrada: { titulo: 'Entrada', verbo: 'Registrar entrada', dica: 'Compra, devolução de cliente, troca de garantia…' },

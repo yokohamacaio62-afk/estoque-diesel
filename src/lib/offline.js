@@ -12,7 +12,7 @@
  * - FILA: venda, orçamento e cliente novo feitos sem internet vão para uma fila NESTE computador
  *   e são enviados, na ordem, assim que a internet volta (sincronizar()).
  *   Cada item leva um código único (id_offline): se o envio for repetido, o banco não duplica
- *   (supabase/v14-modo-offline.sql).
+ *   (migração supabase/migrations/20261114000000_v14_modo_offline.sql).
  * - Cliente criado sem internet ganha um número provisório "off:…". Quando ele é enviado, o
  *   sistema troca pelo número de verdade nas vendas e orçamentos que dependem dele.
  * - Se um item da fila for recusado (ex.: estoque insuficiente porque outro computador vendeu a

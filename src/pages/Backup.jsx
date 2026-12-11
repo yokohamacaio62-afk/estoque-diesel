@@ -3,11 +3,11 @@
  * ==========
  * BACKUP (só admin): lista as cópias diárias guardadas no banco (últimos 30 dias)
  * e baixa qualquer uma em JSON. O horário automático é definido no Supabase
- * (veja supabase/v2-backup-agendado.sql e o GUIA-DO-CODIGO.md).
+ * (veja migração supabase/migrations/20261102000100_v2_backup_agendado.sql e o GUIA-DO-CODIGO.md).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
-import { quando, baixarArquivo } from '../util.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { quando, baixarArquivo } from '../lib/util.js'
 
 const ORIGEM = { automatico: 'Automático (diário)', manual: 'Manual', instalacao: 'Instalação' }
 
@@ -59,8 +59,8 @@ export default function Backup({ toasts }) {
       {atrasado && (
         <p className="caixa-erro">
           {ultimoAuto
-            ? `O último backup automático foi em ${quando(ultimoAuto.criado_em)}. Confira se o agendamento está ativo (arquivo v2-backup-agendado.sql).`
-            : 'Ainda não há backup automático. Se você já rodou o arquivo v2-backup-agendado.sql, o primeiro sai hoje às 17h.'}
+            ? `O último backup automático foi em ${quando(ultimoAuto.criado_em)}. Confira se o agendamento está ativo (migração v2_backup_agendado).`
+            : 'Ainda não há backup automático. Se a migração v2_backup_agendado já foi aplicada, o primeiro sai hoje às 17h.'}
         </p>
       )}
 

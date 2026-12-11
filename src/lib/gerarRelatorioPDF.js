@@ -1,6 +1,6 @@
 /*
- * relatorioPDF.js
- * ===============
+ * gerarRelatorioPDF.js
+ * ====================
  * RELATÓRIO FINANCEIRO EM PDF (só admin). Cada clique gera e baixa um PDF novo do período escolhido.
  * Conteúdo:
  *   1. Resumo: vendas, custo das peças, lucro bruto, despesas, lucro líquido, recebimentos e
@@ -15,9 +15,9 @@
  */
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { supabase, buscarTudo } from '../supabase.js'
-import { LOJA } from '../config.js'
-import { moeda, qtd, quando, dataCurta, periodoISO, nomePagamento, FORMAS_PAGAMENTO, plural } from '../util.js'
+import { supabase, buscarTudo } from './supabase.js'
+import { LOJA } from './config.js'
+import { moeda, qtd, quando, dataCurta, periodoISO, nomePagamento, FORMAS_PAGAMENTO, plural, pct } from './util.js'
 import { carregarPosicao } from './contas.js'
 
 const ESCURO = [31, 32, 35]
@@ -32,7 +32,6 @@ const tx = (s) => String(s ?? '').replace(/[\u2212]/g, '-').replace(/[\u00a0\u20
   .replace(/[^\n\x20-\xff]/g, (c) => (WIN.includes(c) ? c : '?'))
 const m = (v) => tx(moeda(v))
 const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))
-const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1).replace('.', ',') + '%' : '-')
 
 export async function gerarRelatorioPDF({ de, ate }) {
   // ---------- dados
@@ -125,9 +124,9 @@ export async function gerarRelatorioPDF({ de, ate }) {
     body: [
       [tx(`Vendas (${plural(vendas.length, 'venda', 'vendas')})`), m(fat)],
       ['(-) Custo das peças vendidas', m(cmv)],
-      [{ content: tx(`(=) Lucro bruto · margem ${pct(fat ? bruto / fat : NaN)}`), styles: { fontStyle: 'bold' } }, { content: sinal(bruto), styles: { fontStyle: 'bold' } }],
+      [{ content: tx(`(=) Lucro bruto · margem ${pct(fat ? bruto / fat : NaN, '-')}`), styles: { fontStyle: 'bold' } }, { content: sinal(bruto), styles: { fontStyle: 'bold' } }],
       [tx(`(-) Despesas da loja (${plural(despesas.length, 'despesa', 'despesas')}; pagas ${moeda(despPagas)})`), m(totDesp)],
-      [{ content: tx(`(=) LUCRO LÍQUIDO · margem ${pct(fat ? liquido / fat : NaN)}`), styles: { ...destaque(liquido >= 0 ? VERDE : VERMELHO), fillColor: FUNDO, fontSize: 12 } },
+      [{ content: tx(`(=) LUCRO LÍQUIDO · margem ${pct(fat ? liquido / fat : NaN, '-')}`), styles: { ...destaque(liquido >= 0 ? VERDE : VERMELHO), fillColor: FUNDO, fontSize: 12 } },
         { content: sinal(liquido), styles: { ...destaque(liquido >= 0 ? VERDE : VERMELHO), fillColor: FUNDO, fontSize: 12 } }],
       [{ content: 'Dinheiro que entrou e saiu no período', colSpan: 2, styles: { fontStyle: 'bold', fontSize: 9, textColor: CINZA, cellPadding: { top: 4, bottom: 1, left: 2.2 } } }],
       [tx(`Recebido de contas a receber (${recebimentos.length})`), m(totRec)],
@@ -158,7 +157,7 @@ export async function gerarRelatorioPDF({ de, ate }) {
     head: [['Categoria', 'Qtd', 'Total', '%']],
     columnStyles: { 1: { halign: 'right', cellWidth: 11 }, 2: { halign: 'right', cellWidth: 26 }, 3: { halign: 'right', cellWidth: 13 } },
     body: Object.entries(porCategoria).sort((a, b) => b[1].total - a[1].total)
-      .map(([k, x]) => [tx(k), x.n, m(x.total), pct(totDesp ? x.total / totDesp : NaN)])
+      .map(([k, x]) => [tx(k), x.n, m(x.total), pct(totDesp ? x.total / totDesp : NaN, '-')])
       .concat([[{ content: 'Total', styles: { fontStyle: 'bold' } }, { content: despesas.length, styles: { fontStyle: 'bold' } }, { content: m(totDesp), styles: { fontStyle: 'bold' } }, '']]),
   })
   y = Math.max(fimEsq, doc.lastAutoTable.finalY) + 10

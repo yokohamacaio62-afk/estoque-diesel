@@ -8,7 +8,7 @@
  * - BarrasHorizontais: ranking com valor e % (ex.: despesas por categoria).
  */
 import { useState } from 'react'
-import { moeda } from '../util.js'
+import { moeda } from '../lib/util.js'
 
 // Cores validadas (daltonismo / contraste) — ver skill de visualização
 export const COR = {
@@ -30,7 +30,8 @@ const curto = (v) => {
 }
 
 function escalaBonita(max) {
-  if (max <= 0) return { topo: 1000, passo: 250 }
+  if (max <= 0) return { topo: 1000, passo: 250 } // tudo zerado: escala padrão (antes repetia R$ 0 / R$ 1)
+  if (max < 100) return { topo: 100, passo: 25 }    // valores pequenos: sem marcas quebradas tipo R$ 0,25
   const bruto = max / 4
   const mag = 10 ** Math.floor(Math.log10(bruto))
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto)
@@ -93,7 +94,7 @@ export function BarrasComSinal({ dados, chave, nome, altura = 200 }) {
   const [foco, setFoco] = useState(null)
   const L = 720, ML = 62, MR = 8, MT = 10, MB = 26
   const H = altura - MT - MB
-  const maxAbs = Math.max(1, ...dados.map((d) => Math.abs(d[chave])))
+  const maxAbs = Math.max(0, ...dados.map((d) => Math.abs(d[chave])))
   const temNeg = dados.some((d) => d[chave] < 0)
   const temPos = dados.some((d) => d[chave] > 0) || !temNeg
   const { topo } = escalaBonita(maxAbs)

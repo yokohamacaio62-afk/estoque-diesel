@@ -14,7 +14,7 @@ import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
 import Assistente from '../components/Assistente.jsx'
 import { urlFoto } from '../components/FotoPeca.jsx'
-import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo, formatarNCM } from '../util.js'
+import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo, formatarNCM } from '../lib/util.js'
 
 const POR_PAGINA = 100
 

@@ -32,8 +32,14 @@ O sistema também tem estas proteções:
 1. Crie uma conta em **https://supabase.com** e clique em **New project**.
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
-2. Quando o projeto terminar de criar, abra **SQL Editor** › **New query**.
-3. Abra o arquivo `supabase/migrations/20261101000000_v1_schema.sql` desta pasta, copie **tudo**, cole no editor e clique em **Run**. (Ou, com o Supabase CLI, aplique tudo de uma vez: veja a seção V16.) A mensagem esperada é *"Success. No rows returned"*.
+2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v17):
+   ```
+   npm install
+   npx supabase login
+   npx supabase db push --remote=PROJECT_ID
+   ```
+   Ele lista as migrações e pergunta se pode aplicar: responda **Y**. Tem que terminar com *"Finished supabase db push"*.
 
 ## Passo 2: bloquear cadastro público (importante)
 
@@ -124,13 +130,15 @@ Colunas aceitas: `codigo`, `codigo original`, `codigo fabricante`, `descricao`, 
 - **Backup:** exporte o CSV de **Peças** e de **Movimentações** de vez em quando. O Supabase também guarda backups do banco.
 - No plano grátis, o Supabase pode **pausar o projeto depois de alguns dias sem uso**. Se isso acontecer, entre no painel do Supabase e clique em *Restore*. Com uso diário, isso não acontece.
 
+> **Histórico.** As seções V2 a V14 abaixo contam como o banco da loja foi atualizado na época, colando os arquivos no SQL Editor. Esses arquivos agora são as migrações de `supabase/migrations/` (por exemplo, `supabase/v3-consulta-placa.sql` virou `…_v3_consulta_placa.sql`). Numa instalação nova não precisa rodar nada disso: o `npx supabase db push` do Passo 1 já aplica tudo.
+
 ## Atualização V2 (vendas, clientes, fornecedores, relatórios, backup)
 
 No Supabase, rode no SQL Editor, **nesta ordem**:
 1. `supabase/v2-vendas-clientes-fornecedores.sql`
 2. `supabase/v2-backup-agendado.sql` (backup automático todo dia às 17h)
 
-Para mudar o nome da loja que sai no recibo e no pedido de compra, edite `src/config.js`.
+Para mudar o nome da loja que sai no recibo e no pedido de compra, edite as linhas `VITE_LOJA_…` do `.env` (os valores padrão ficam em `src/lib/config.js`).
 
 Novidades:
 - **Balcão:** venda com várias peças, desconto (R$ ou %), forma de pagamento, troco, cliente/veículo e recibo. **F2** finaliza. Aceita leitor de código de barras.
@@ -341,14 +349,27 @@ Para trocar o modelo, mude `MODELO` em `supabase/functions/assistente/index.ts`.
 - **Dependabot** (`.github/dependabot.yml`): toda segunda o GitHub abre pedidos de atualização das bibliotecas (pequenas e de segurança). Se o CI ficar ✅ no pedido, é só clicar em **Merge**.
 - **Site mais leve:** as telas de gestão (Financeiro, Relatórios, Pedidos…) só são baixadas quando abertas (ou em segundo plano depois do login), e React e Supabase ficam em arquivos separados que o navegador reaproveita entre versões.
 
+## Organização do código (dez/2026)
+
+Faxina sem mudar nada no funcionamento:
+- **Lógica junta em `src/lib/`:** `config.js`, `supabase.js` e `util.js` saíram da raiz de `src/`. O relatório em PDF virou `lib/gerarRelatorioPDF.js` (a janela continua em `components/RelatorioPDF.jsx`), e a lista de bancos e os saldos foram para `lib/bancos.js`.
+- **Funções repetidas viraram uma só**, no `lib/util.js`: porcentagem (`pct`), data curta (`diaMes`), campo vazio vira nulo (`textoOuNulo`) e link do WhatsApp (`linkWhatsApp`).
+- **Telas grandes ganharam pasta própria:** `pages/balcao/`, `pages/cotacoes/`, `pages/pedidos/` e `pages/financeiro/`, cada parte num arquivo. O detalhe da venda e o recibo foram para `components/DetalheVenda.jsx` (o Balcão e Clientes usam).
+- **Gráfico "Lucro líquido por mês":** com tudo zerado, a escala não repete mais "R$ 0 / R$ 1".
+- Comentários e o `GUIA-DO-CODIGO.md` atualizados com os caminhos novos.
+
+Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos estão na mensagem da entrega). Publicar no Netlify não é urgente: entra no próximo pacote de mudanças.
+
 ## Estrutura dos arquivos
 
+O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
+
 ```
-supabase/migrations/     → banco de dados, uma versão por arquivo (v1 = tabelas, regras de acesso, cálculo do estoque)
-src/App.jsx              → menu e login
-src/pages/Painel.jsx     → resumo, estoque baixo, últimas movimentações
-src/pages/Pecas.jsx      → lista e busca de peças
-src/pages/Movimentacoes.jsx → histórico com filtros e exportação
-src/pages/Usuarios.jsx   → equipe (admin)
-src/components/          → formulários (peça, movimentação, importação, histórico)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v17)
+supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
+src/App.jsx            → menu, login e troca de telas
+src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos
+src/pages/             → as telas (as grandes em pastas: balcao/, cotacoes/, pedidos/, financeiro/)
+src/components/        → pedaços de tela reaproveitados (formulários, busca, gráficos, assistente…)
+src/testes/            → testes automáticos (npm test)
 ```

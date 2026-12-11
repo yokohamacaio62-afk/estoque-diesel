@@ -6,8 +6,8 @@
  * movimentações (regra do banco) — para corrigir, faça uma movimentação contrária ou um ajuste.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { qtd, quando, moeda, normalizar, gerarCSV, baixarArquivo, NOME_TIPO, plural } from '../util.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { qtd, quando, moeda, normalizar, gerarCSV, baixarArquivo, NOME_TIPO, plural } from '../lib/util.js'
 
 const diaISO = (d) => {
   const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset())

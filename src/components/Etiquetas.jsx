@@ -10,7 +10,7 @@ import { useState } from 'react'
 import Modal from './Modal.jsx'
 import BuscaPeca from './BuscaPeca.jsx'
 import { svgCode128, limparCodigo } from '../lib/code128.js'
-import { escHTML, imprimirHTML, moeda } from '../util.js'
+import { escHTML, imprimirHTML, moeda } from '../lib/util.js'
 
 const FORMATOS = {
   a4: { nome: 'Folha A4 — 3 por linha (papel adesivo comum)', css: `

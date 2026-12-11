@@ -8,8 +8,8 @@
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../supabase.js'
-import { lerCSV, lerNumero, normalizar, gerarCSV, baixarArquivo, limparNCM } from '../util.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
+import { lerCSV, lerNumero, normalizar, gerarCSV, baixarArquivo, limparNCM } from '../lib/util.js'
 
 // Nomes de coluna aceitos (sem acento, minúsculo) → campo no banco
 const MAPA = {

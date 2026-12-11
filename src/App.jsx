@@ -5,7 +5,9 @@
  *
  * O QUE FICA AQUI
  * - PAGINAS: a lista do menu. Para criar uma tela nova: crie o arquivo em src/pages/,
- *   importe aqui em cima, acrescente um item em PAGINAS e uma linha em <main> lá embaixo.
+ *   acrescente em CARREGAR (+ a linha "const MinhaTela = lazy(...)"), um item em PAGINAS
+ *   e uma linha em <main> lá embaixo. Telas usadas sem internet (Balcão, Orçamentos, Peças,
+ *   Clientes) e o Painel são importadas direto, para já estarem no computador.
  *   "soAdmin: true" esconde o item de quem não é administrador.
  *   "grupo" mostra um subtítulo no menu (ex.: GESTÃO) antes daquele item.
  * - Estado global: sessão de login, perfil do usuário, lista de PEÇAS (carregada uma vez
@@ -17,16 +19,16 @@
  * baixam o estoque na cópia local (baixarEstoqueLocal) até subirem para o servidor.
  *
  * IMPORTANTE: esconder um menu é só aparência. Quem realmente bloqueia o acesso são as
- * regras do banco (RLS) nos arquivos supabase/*.sql.
+ * regras do banco (RLS), nas migrações em supabase/migrations/.
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { supabase, configurado, buscarTudo, mensagemErro } from './supabase.js'
+import { supabase, configurado, buscarTudo, mensagemErro } from './lib/supabase.js'
 import Login from './pages/Login.jsx'
 import Painel from './pages/Painel.jsx'
 import Pecas from './pages/Pecas.jsx'
-import Balcao from './pages/Balcao.jsx'
+import Balcao from './pages/balcao/Balcao.jsx'
 import Clientes from './pages/Clientes.jsx'
-import Cotacoes from './pages/Cotacoes.jsx'
+import Cotacoes from './pages/cotacoes/Cotacoes.jsx'
 
 // SITE MAIS LEVE: as telas abaixo só são baixadas quando alguém abre (ou, depois do login,
 // em segundo plano — assim ficam guardadas para quando a internet estiver lenta).
@@ -35,10 +37,10 @@ const CARREGAR = {
   movimentacoes: () => import('./pages/Movimentacoes.jsx'),
   usuarios: () => import('./pages/Usuarios.jsx'),
   fornecedores: () => import('./pages/Fornecedores.jsx'),
-  pedidos: () => import('./pages/Pedidos.jsx'),
+  pedidos: () => import('./pages/pedidos/Pedidos.jsx'),
   relatorios: () => import('./pages/Relatorios.jsx'),
   backup: () => import('./pages/Backup.jsx'),
-  financeiro: () => import('./pages/Financeiro.jsx'),
+  financeiro: () => import('./pages/financeiro/Financeiro.jsx'),
   receber: () => import('./pages/ContasReceber.jsx'),
   bancos: () => import('./pages/Bancos.jsx'),
   alteracoes: () => import('./pages/Alteracoes.jsx'),
@@ -55,12 +57,12 @@ const Bancos = lazy(CARREGAR.bancos)
 const Alteracoes = lazy(CARREGAR.alteracoes)
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/Toasts.jsx'
-import { estoqueBaixo } from './util.js'
+import { estoqueBaixo } from './lib/util.js'
 import { comCache, guardarCache, limparCache, iniciarOffline, depoisDeSincronizar, estaOnline, useConexao, listarFila } from './lib/offline.js'
 import './lib/sincronizar.js'
 import { identificarUsuario } from './lib/monitoramento.js'
 import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
-import { LOJA } from './config.js'
+import { LOJA } from './lib/config.js'
 
 // Itens do menu lateral, na ordem em que aparecem.
 // id = nome interno da tela · titulo = texto do menu · icone = símbolo à esquerda

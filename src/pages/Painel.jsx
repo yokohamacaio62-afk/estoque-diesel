@@ -5,10 +5,10 @@
  * e últimas movimentações.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
 import ResumoFinanceiro from '../components/ResumoFinanceiro.jsx'
 import PosicaoContas from '../components/PosicaoContas.jsx'
-import { estoqueBaixo, moeda, qtd, quando, NOME_TIPO, plural } from '../util.js'
+import { estoqueBaixo, moeda, qtd, quando, NOME_TIPO, plural } from '../lib/util.js'
 
 export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, irPara }) {
   const [ultimas, setUltimas] = useState(null)

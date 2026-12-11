@@ -6,15 +6,14 @@
  * Conta só as vendas feitas pelo Balcão (tabela vendas). Para despesas e lucro líquido, veja Financeiro.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { moeda, qtd, quando, hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, FORMAS_PAGAMENTO, plural } from '../util.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { moeda, qtd, quando, hojeISO, diasAtrasISO, periodoISO, gerarCSV, baixarArquivo, FORMAS_PAGAMENTO, plural, pct } from '../lib/util.js'
 import { baixarRelatorio } from '../components/RelatorioPDF.jsx'
 
 const ATALHOS = [
   ['Hoje', 0], ['7 dias', 6], ['30 dias', 29], ['90 dias', 89], ['12 meses', 364],
 ]
 const diaLocal = (iso) => { const x = new Date(iso); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) }
-const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1).replace('.', ',') + '%' : '—')
 
 export default function Relatorios({ produtos, toasts }) {
   const [de, setDe] = useState(() => diasAtrasISO(29))

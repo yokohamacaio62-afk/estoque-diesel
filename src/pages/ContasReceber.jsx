@@ -2,20 +2,17 @@
  * ContasReceber.jsx
  * =================
  * CONTAS A RECEBER: tudo que foi vendido a prazo ou no boleto.
- * - A conta é criada sozinha pelo banco quando a venda é registrada (v8 .sql).
+ * - A conta é criada sozinha pelo banco quando a venda é registrada (migração v8).
  * - "Receber": registra um pagamento, total ou parcial (função registrar_recebimento).
  * - Administrador pode desfazer um recebimento lançado errado e mudar o vencimento.
  * - "Cobrar": abre o WhatsApp do cliente com a mensagem pronta.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
-import { linkWhatsApp } from './Fornecedores.jsx'
-import { LOJA } from '../config.js'
-import { useBancos } from './Bancos.jsx'
-import {
-  moeda, lerNumero, normalizar, plural, hojeISO, somarDias, dataCurta, diasEntre, gerarCSV, baixarArquivo,
-} from '../util.js'
+import { LOJA } from '../lib/config.js'
+import { useBancos } from '../lib/bancos.js'
+import { moeda, lerNumero, normalizar, plural, hojeISO, somarDias, dataCurta, diasEntre, gerarCSV, baixarArquivo, linkWhatsApp } from '../lib/util.js'
 
 export const FORMAS_RECEBIMENTO = {
   dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Débito', credito: 'Crédito',

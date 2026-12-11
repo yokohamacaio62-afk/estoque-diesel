@@ -11,7 +11,7 @@
  * - Quantidade de sugestões: .slice(0, 12) abaixo.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { combinaBusca, soAlfanum, qtd, moeda } from '../util.js'
+import { combinaBusca, soAlfanum, qtd, moeda } from '../lib/util.js'
 import { urlFoto } from './FotoPeca.jsx'
 
 // Campo de busca de peça com sugestões. Funciona com leitor de código de barras:

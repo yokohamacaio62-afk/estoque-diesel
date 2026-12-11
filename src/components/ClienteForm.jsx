@@ -6,13 +6,13 @@
  * usando a função do servidor "consulta-placa".
  * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP).
  * Venda a prazo (liberação, prazo e limite de crédito): só administrador altera
- * (o banco também bloqueia, ver supabase/v8-cliente-prazo-receber.sql).
+ * (o banco também bloqueia, ver migração supabase/migrations/20261108000000_v8_cliente_prazo_receber.sql).
  */
 import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, mensagemErro, chamarFuncao } from '../supabase.js'
+import { supabase, mensagemErro, chamarFuncao } from '../lib/supabase.js'
 import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
-import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi, lerNumero } from '../util.js'
+import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi, lerNumero, textoOuNulo } from '../lib/util.js'
 
 // Busca os dados do veículo pela placa e devolve os campos do cadastro.
 async function dadosDaPlaca(placa, toasts) {
@@ -39,7 +39,6 @@ function BotaoPlaca({ placa, toasts, aoPreencher }) {
   )
 }
 
-const txt = (v) => (String(v ?? '').trim() === '' ? null : String(v).trim())
 
 const ESTADOS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
   'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
@@ -133,19 +132,19 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
     if (admin && limite !== null && (!Number.isFinite(limite) || limite < 0)) return toasts.erro('Limite de crédito inválido.')
     setSalvando(true)
     const dados = {
-      nome: f.nome.trim(), documento: txt(f.documento), telefone: txt(f.telefone), email: txt(f.email),
-      observacoes: txt(f.observacoes), ativo: f.ativo,
-      cep: limparCEP(f.cep) || null, logradouro: txt(f.logradouro), numero: txt(f.numero), complemento: txt(f.complemento),
-      bairro: txt(f.bairro), cidade: txt(f.cidade), uf: txt(f.uf),
-      ie: txt(f.ie)?.toUpperCase() ?? null, contato: txt(f.contato), pais: txt(f.pais) || 'Brasil', vendedor_id: f.vendedor_id || null,
+      nome: f.nome.trim(), documento: textoOuNulo(f.documento), telefone: textoOuNulo(f.telefone), email: textoOuNulo(f.email),
+      observacoes: textoOuNulo(f.observacoes), ativo: f.ativo,
+      cep: limparCEP(f.cep) || null, logradouro: textoOuNulo(f.logradouro), numero: textoOuNulo(f.numero), complemento: textoOuNulo(f.complemento),
+      bairro: textoOuNulo(f.bairro), cidade: textoOuNulo(f.cidade), uf: textoOuNulo(f.uf),
+      ie: textoOuNulo(f.ie)?.toUpperCase() ?? null, contato: textoOuNulo(f.contato), pais: textoOuNulo(f.pais) || 'Brasil', vendedor_id: f.vendedor_id || null,
       // só o administrador manda os campos de crédito (para funcionário o banco recusaria)
       ...(admin ? { prazo_liberado: f.prazo_liberado, prazo_dias: prazoDias, limite_credito: limite } : {}),
     }
     const temVeiculo = novo && (v.placa.trim() || v.modelo.trim())
     const dadosVeiculo = temVeiculo ? {
-      placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
-      chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor),
-      versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
+      placa: textoOuNulo(v.placa)?.toUpperCase() ?? null, marca: textoOuNulo(v.marca), modelo: textoOuNulo(v.modelo), ano: textoOuNulo(v.ano),
+      chassi: textoOuNulo(limparChassi(v.chassi)), serie_motor: textoOuNulo(v.serie_motor),
+      versao: textoOuNulo(v.versao), cor: textoOuNulo(v.cor), combustivel: textoOuNulo(v.combustivel),
     } : null
     // id_offline: se a internet cair no meio do envio, o cadastro não é duplicado
     const idOff = novoId(), idOffV = novoId()
@@ -284,9 +283,9 @@ export function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSal
     if (!v.placa.trim() && !v.modelo.trim()) return toasts.erro('Informe a placa ou o modelo.')
     setSalvando(true)
     const dados = {
-      placa: txt(v.placa)?.toUpperCase() ?? null, marca: txt(v.marca), modelo: txt(v.modelo), ano: txt(v.ano),
-      versao: txt(v.versao), cor: txt(v.cor), combustivel: txt(v.combustivel),
-      chassi: txt(limparChassi(v.chassi)), serie_motor: txt(v.serie_motor), observacoes: txt(v.observacoes), ativo: v.ativo,
+      placa: textoOuNulo(v.placa)?.toUpperCase() ?? null, marca: textoOuNulo(v.marca), modelo: textoOuNulo(v.modelo), ano: textoOuNulo(v.ano),
+      versao: textoOuNulo(v.versao), cor: textoOuNulo(v.cor), combustivel: textoOuNulo(v.combustivel),
+      chassi: textoOuNulo(limparChassi(v.chassi)), serie_motor: textoOuNulo(v.serie_motor), observacoes: textoOuNulo(v.observacoes), ativo: v.ativo,
     }
     const r = novo
       ? await supabase.from('veiculos').insert({ ...dados, cliente_id: clienteId }).select().single()

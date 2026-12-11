@@ -10,9 +10,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal.jsx'
-import { chamarFuncao } from '../supabase.js'
+import { chamarFuncao } from '../lib/supabase.js'
 import { useConexao } from '../lib/offline.js'
-import { moeda, qtd } from '../util.js'
+import { moeda, qtd } from '../lib/util.js'
 
 const EXEMPLOS = ['Filtro de óleo para Sprinter 311 CDI', 'Pastilha de freio dianteira Ducato 2.3', 'Tem algum código A6511800109?']
 

@@ -10,9 +10,9 @@
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
-import { supabase, chamarFuncao, mensagemErro } from '../supabase.js'
+import { supabase, chamarFuncao, mensagemErro } from '../lib/supabase.js'
 import { mensagemPlaca } from './ClienteForm.jsx'
-import { moeda, quando, limparPlaca, placaValida, formatarPlaca } from '../util.js'
+import { moeda, quando, limparPlaca, placaValida, formatarPlaca } from '../lib/util.js'
 
 // Texto curto do modelo para buscar peças: "SPRINTER 515 CDI" → "sprinter 515"
 export const termoBuscaModelo = (v) =>

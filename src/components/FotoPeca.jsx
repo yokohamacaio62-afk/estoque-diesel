@@ -4,10 +4,10 @@
  * Foto da peça (Supabase Storage, pasta pública "fotos-pecas").
  * - Antes de enviar, a foto é reduzida para no máximo 1000 px em JPEG (fica ~150 KB).
  *   Mude "max" e a qualidade 0.82 em reduzir() se quiser.
- * - Só administrador envia/remove (regra no v2-vendas-clientes-fornecedores.sql).
+ * - Só administrador envia/remove (regra na migração v2_vendas_clientes_fornecedores).
  */
 import { useRef, useState } from 'react'
-import { supabase, mensagemErro } from '../supabase.js'
+import { supabase, mensagemErro } from '../lib/supabase.js'
 
 export const BUCKET_FOTOS = 'fotos-pecas'
 

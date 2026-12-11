@@ -8,13 +8,12 @@
  * - "relatório da semana (PDF)": baixa na hora o PDF de segunda a domingo desta semana.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { moeda, hojeISO } from '../util.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { moeda, hojeISO, diaMes } from '../lib/util.js'
 import { baixarRelatorio } from './RelatorioPDF.jsx'
 import { semanaDe } from '../lib/contas.js'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-const dataBR = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 
 // Quadro do Painel (só admin): como o mês está indo, contas a vencer e cotações em aberto.
@@ -162,7 +161,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
 // "ATRASADA · venceu 04/12", "vence hoje" ou "vence 10/12"
 function Vence({ data, hoje }) {
   const atrasada = data < hoje
-  return <small className={'sub' + (atrasada ? ' txt-erro' : '')}>{atrasada ? `ATRASADA · venceu ${dataBR(data)}` : data === hoje ? 'vence hoje' : `vence ${dataBR(data)}`}</small>
+  return <small className={'sub' + (atrasada ? ' txt-erro' : '')}>{atrasada ? `ATRASADA · venceu ${diaMes(data)}` : data === hoje ? 'vence hoje' : `vence ${diaMes(data)}`}</small>
 }
 
 function somaMesISO(chave) {

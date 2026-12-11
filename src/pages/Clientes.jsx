@@ -5,12 +5,12 @@
  * por cliente e por veículo (clique em "Histórico" no veículo para filtrar).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import { comCache, useConexao, clientesPendentes } from '../lib/offline.js'
 import Modal from '../components/Modal.jsx'
 import ClienteForm, { VeiculoForm } from '../components/ClienteForm.jsx'
-import { DetalheVenda } from './Balcao.jsx'
-import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO, enderecoCliente, hojeISO } from '../util.js'
+import { DetalheVenda } from '../components/DetalheVenda.jsx'
+import { moeda, qtd, quando, normalizar, soAlfanum, plural, FORMAS_PAGAMENTO, enderecoCliente, hojeISO } from '../lib/util.js'
 
 export default function Clientes({ admin, perfil, toasts, irPara }) {
   const [clientes, setClientes] = useState(null)

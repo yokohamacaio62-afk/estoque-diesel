@@ -13,7 +13,7 @@
  * - fetchMonitorado (lib/offline.js): percebe quando a internet cai e volta (modo offline).
  */
 import { createClient } from '@supabase/supabase-js'
-import { fetchMonitorado } from './lib/offline.js'
+import { fetchMonitorado } from './offline.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY

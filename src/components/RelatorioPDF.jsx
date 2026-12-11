@@ -2,18 +2,18 @@
  * RelatorioPDF.jsx
  * ================
  * Janela "Relatório em PDF": escolhe o período (esta semana, semana passada, mês, ou datas livres)
- * e baixa o PDF. A montagem do PDF fica em lib/relatorioPDF.js (só é carregada quando clica).
+ * e baixa o PDF. A montagem do PDF fica em lib/gerarRelatorioPDF.js (só é carregada quando clica).
  * baixarRelatorio() também é usado direto pelo atalho "relatório da semana" do Painel.
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
-import { mensagemErro } from '../supabase.js'
-import { hojeISO, somarDias } from '../util.js'
+import { mensagemErro } from '../lib/supabase.js'
+import { hojeISO, somarDias } from '../lib/util.js'
 import { semanaDe } from '../lib/contas.js'
 
 export async function baixarRelatorio(periodo, toasts) {
   try {
-    const { gerarRelatorioPDF } = await import('../lib/relatorioPDF.js')
+    const { gerarRelatorioPDF } = await import('../lib/gerarRelatorioPDF.js')
     await gerarRelatorioPDF(periodo)
     toasts.ok('Relatório baixado (veja na pasta Downloads).')
     return true

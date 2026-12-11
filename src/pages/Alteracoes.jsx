@@ -8,8 +8,8 @@
  * não dá para apagar nem editar o histórico pelo sistema.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { quando, moeda, normalizar, gerarCSV, baixarArquivo, plural, diasAtrasISO, hojeISO, periodoISO, dataCurta } from '../util.js'
+import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { quando, moeda, normalizar, gerarCSV, baixarArquivo, plural, diasAtrasISO, hojeISO, periodoISO, dataCurta } from '../lib/util.js'
 
 export const TABELAS = { produtos: 'Peça', clientes: 'Cliente', contas_bancarias: 'Banco', perfis: 'Equipe' }
 export const CAMPOS = {
