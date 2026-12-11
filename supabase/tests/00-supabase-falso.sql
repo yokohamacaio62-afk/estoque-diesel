@@ -22,3 +22,8 @@ create table storage.objects (id uuid default gen_random_uuid(), bucket_id text,
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
 grant usage on schema storage to authenticated;
+
+-- extensões que o Supabase já traz
+create schema if not exists extensions;
+create extension if not exists unaccent with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;

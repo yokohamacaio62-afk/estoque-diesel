@@ -19,6 +19,7 @@ import BuscaPeca from '../components/BuscaPeca.jsx'
 import SeletorCliente from '../components/SeletorCliente.jsx'
 import Modal from '../components/Modal.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../components/ConsultaPlaca.jsx'
+import Assistente from '../components/Assistente.jsx'
 import { LOJA } from '../config.js'
 import {
   moeda, qtd, quando, lerNumero, normalizar, plural, FORMAS_PAGAMENTO, escHTML, imprimirHTML,
@@ -65,6 +66,7 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
   const [salvando, setSalvando] = useState(false)
   const [vendaFeita, setVendaFeita] = useState(null)
   const [consultaPlaca, setConsultaPlaca] = useState(null) // texto inicial da placa
+  const [assistente, setAssistente] = useState(false)       // janela do assistente com IA
   const [pedidoBusca, setPedidoBusca] = useState(null)
   const [vencimento, setVencimento] = useState('')
   const bancos = useBancos()
@@ -247,6 +249,9 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
           <button type="button" className="btn btn-placa" onClick={() => setConsultaPlaca('')} title="Descobrir o veículo pela placa">
             <span className="placa mini">ABC·1D23</span> Consultar placa
           </button>
+          <button type="button" className="btn" onClick={() => setAssistente(true)} title="Perguntar ao assistente com IA (precisa de internet)">
+            Perguntar à IA
+          </button>
         </div>
         {cli.veiculo && (cli.veiculo.modelo || cli.veiculo.marca) && (
           <div className="veiculo-venda">
@@ -373,6 +378,8 @@ function NovaVenda({ produtos, carregarProdutos, toasts, perfil, cotacaoEmVenda,
         </div>
       </aside>
 
+      {assistente && <Assistente produtos={produtos} aoFechar={() => setAssistente(false)}
+        aoAdicionar={(p) => { adicionar(p); toasts.ok(`${p.codigo} adicionado à venda.`) }} />}
       {consultaPlaca !== null && (
         <ConsultaPlaca placaInicial={consultaPlaca} toasts={toasts} aoFechar={() => setConsultaPlaca(null)}
           aoUsar={(veiculo, cliente) => { setCli({ cliente, veiculo }); setConsultaPlaca(null) }}

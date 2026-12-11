@@ -1,7 +1,8 @@
 # =====================================================================
 #  CI — roda sozinho a cada "git push" (e em pull request) no GitHub.
-#  1. front:  instala, roda os testes (npm test) e confere se o site compila (npm run build)
-#  2. banco:  sobe um PostgreSQL vazio, aplica TODAS as versões do banco e roda os testes
+#  1. front:  instala, confere o código (npm run lint), roda os testes (npm test) e
+#             confere se o site compila (npm run build)
+#  2. banco:  sobe um PostgreSQL vazio, aplica TODAS as migrações (supabase/migrations) e roda os testes
 #             das regras de negócio (supabase/tests).
 #  Se algo falhar, aparece um X vermelho no commit e o GitHub manda e-mail.
 #  NÃO publica no Netlify (cada publicação gasta crédito): publicar continua manual.
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   front:
-    name: Testes do site + build
+    name: Lint, testes do site e build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -33,6 +34,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lint (ESLint)
+        run: npm run lint
       - run: npm test
       - name: Build (com endereço de exemplo, só para conferir se compila)
         run: npm run build

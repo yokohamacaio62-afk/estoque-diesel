@@ -34,7 +34,6 @@ export const MOTIVOS_PERDA = [
   'Preço alto', 'Não tinha a peça', 'Prazo de entrega', 'Comprou em outro lugar', 'Cliente desistiu', 'Sem retorno do cliente', 'Outro',
 ]
 
-const dataBR = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '')
 // Orçamento não tem mais data de validade (a coluna valido_ate continua no banco, sem uso).
 const nomeCliente = (c) => c.clientes?.nome || c.contato_nome || 'Sem nome'
 

@@ -72,7 +72,7 @@ export function gerarCSV(linhas, colunas) {
   }
   const cab = colunas.map((c) => esc(c.titulo)).join(';')
   const corpo = linhas.map((l) => colunas.map((c) => esc(c.valor(l))).join(';')).join('\r\n')
-  return '﻿' + cab + '\r\n' + corpo
+  return '\uFEFF' + cab + '\r\n' + corpo
 }
 
 export function baixarArquivo(conteudo, nome, tipo = 'text/csv;charset=utf-8') {
@@ -87,7 +87,7 @@ export function baixarArquivo(conteudo, nome, tipo = 'text/csv;charset=utf-8') {
 }
 
 export function lerCSV(texto) {
-  texto = texto.replace(/^﻿/, '')
+  texto = texto.replace(/^\uFEFF/, '')
   const primeira = texto.split(/\r?\n/)[0] || ''
   const sep = (primeira.match(/;/g) || []).length >= (primeira.match(/,/g) || []).length ? ';' : ','
   const linhas = []

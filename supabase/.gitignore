@@ -1,0 +1,5 @@
+# arquivos locais do Supabase CLI (não vão para o GitHub)
+.temp/
+.branches/
+functions/.env
+.env

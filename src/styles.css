@@ -535,3 +535,23 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .precisa-internet h2 { margin-bottom: 6px; }
 .precisa-internet .acoes-form { justify-content: center; }
 .pend-erro td { background: #fff5f3; }
+/* ambiente de teste (npm run dev:teste) e carregamento das telas */
+.faixa-teste { background: #2f5d8a; color: #fff; padding: 8px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 14px; }
+.carregando-tela { color: var(--texto-2); padding: 20px 0; }
+/* assistente com IA */
+.assistente { display: flex; flex-direction: column; gap: 10px; }
+.assistente-conversa { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.assistente-vazio p { margin: 0 0 8px; }
+.assistente-exemplos { display: flex; gap: 6px; flex-wrap: wrap; }
+.msg { max-width: 92%; padding: 10px 12px; border-radius: 8px; }
+.msg-usuario { align-self: flex-end; background: var(--grafite); color: #fff; }
+.msg-ia { align-self: flex-start; background: #fff; border: 1px solid var(--linha); }
+.msg-erro { border-color: var(--vermelho); background: var(--vermelho-claro); }
+.msg-texto { white-space: pre-line; line-height: 1.45; }
+.assistente-pecas { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.assistente-pecas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding-top: 6px; border-top: 1px solid var(--linha); font-size: 14px; }
+.assistente-desc small { color: var(--texto-2); }
+.assistente-pergunta { display: flex; gap: 8px; }
+.assistente-pergunta input { flex: 1; padding: 10px 12px; border: 1px solid var(--linha); border-radius: var(--raio); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 720px) { .assistente-pecas li { grid-template-columns: auto minmax(0, 1fr); } }

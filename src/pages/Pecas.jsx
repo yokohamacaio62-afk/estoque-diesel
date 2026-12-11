@@ -12,6 +12,7 @@ import Historico from '../components/Historico.jsx'
 import Importar from '../components/Importar.jsx'
 import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
+import Assistente from '../components/Assistente.jsx'
 import { urlFoto } from '../components/FotoPeca.jsx'
 import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo, formatarNCM } from '../util.js'
 
@@ -29,6 +30,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
   const [importando, setImportando] = useState(false)
   const [etiquetas, setEtiquetas] = useState(null)
   const [consultaPlaca, setConsultaPlaca] = useState(false)
+  const [assistente, setAssistente] = useState(false)
 
   const categorias = useMemo(
     () => [...new Set(produtos.map((p) => p.categoria).filter(Boolean))].sort(),
@@ -95,6 +97,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
         </div>
         <div className="botoes-topo">
           <button className="btn" onClick={() => setConsultaPlaca(true)}>Consultar placa</button>
+          <button className="btn" onClick={() => setAssistente(true)}>Perguntar à IA</button>
           <button className="btn" onClick={() => setEtiquetas(termo.trim() || categoria || soBaixo ? filtrados.slice(0, 30) : [])}>Etiquetas</button>
           <button className="btn" onClick={exportar}>Exportar CSV</button>
           {admin && <button className="btn" onClick={() => setImportando(true)}>Importar</button>}
@@ -213,6 +216,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
         />
       )}
       {historico && <Historico produto={produtos.find((p) => p.id === historico.id) || historico} produtos={produtos} toasts={toasts} aoFechar={() => setHistorico(null)} />}
+      {assistente && <Assistente produtos={produtos} aoFechar={() => setAssistente(false)} />}
       {consultaPlaca && (
         <ConsultaPlaca toasts={toasts} aoFechar={() => setConsultaPlaca(false)}
           aoBuscarPecas={(t) => { setBusca(t); setLimite(POR_PAGINA); setConsultaPlaca(false) }} />

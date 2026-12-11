@@ -36,6 +36,8 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 - **Consulta de veículo pela placa**, por meio de uma API externa chamada de uma Edge Function.
 - **Equipe:** dois perfis (funcionário e administrador), com cadastro de usuários pelo próprio sistema.
 - **Backup automático diário**, agendado no banco com `pg_cron`.
+- **Histórico de alterações (auditoria):** quem mudou preço, custo, limite de crédito, bancos e papéis da equipe, com antes e depois, gravado por gatilhos no banco.
+- **Assistente com IA:** o vendedor pergunta em português e o Claude (API da Anthropic) busca no estoque via *tool use* antes de responder — sem inventar peça, preço ou estoque.
 
 ## 🔐 Segurança
 
@@ -54,10 +56,12 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 | Autenticação | Supabase Auth |
 | Arquivos | Supabase Storage (fotos das peças) |
 | Funções de servidor | Supabase Edge Functions (TypeScript/Deno) |
+| IA | Claude Haiku 5.5 (API da Anthropic) com tool use sobre uma busca SQL sem acentos |
+| Banco: versões | Supabase CLI (migrations) + ambiente de teste separado (staging) |
 | Agendamento | pg_cron (backup diário) |
 | Offline | Service Worker + IndexedDB (fila com idempotência) |
 | Testes | Vitest + Testing Library (front) e testes SQL das regras de negócio (banco) |
-| CI | GitHub Actions: testes + build a cada push; verificação de disponibilidade de hora em hora |
+| CI | GitHub Actions: ESLint, testes e build a cada push; verificação de disponibilidade de hora em hora; Dependabot |
 | Monitoramento | Sentry (erros do front, opcional) |
 | Deploy | Netlify |
 
@@ -73,10 +77,9 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 │   ├── config.js     # Dados da loja (lidos do .env)
 │   └── supabase.js   # Conexão com o banco
 └── supabase/
-    ├── schema.sql    # Tabelas, regras e RLS (base)
-    ├── v2...v14.sql  # Evoluções: vendas, placa, orçamentos, financeiro, backup, contas a receber, bancos, offline
+    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v17
     ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)
-    └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa
+    └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa, assistente (IA)
 ```
 
 ## ▶️ Como rodar
@@ -101,7 +104,8 @@ npm test               # testes automáticos
 - [x] Modo offline
 - [x] Testes automatizados e CI (GitHub Actions)
 - [ ] Testes na loja e ajustes a partir do uso real
-- [ ] **Assistente virtual com IA (RAG)** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")
+- [x] **Assistente virtual com IA** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")
+- [x] Histórico de alterações, ESLint, Dependabot, migrações com Supabase CLI e ambiente de teste
 
 ## 👤 Autor
 

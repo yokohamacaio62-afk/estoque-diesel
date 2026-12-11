@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../supabase.js'
-import { moeda, plural, hojeISO } from '../util.js'
+import { moeda, hojeISO } from '../util.js'
 import { baixarRelatorio } from './RelatorioPDF.jsx'
 import { semanaDe } from '../lib/contas.js'
 

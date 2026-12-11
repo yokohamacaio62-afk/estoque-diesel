@@ -28,7 +28,7 @@ const FUNDO = [242, 241, 237]
 
 // As fontes padrão do PDF só têm os caracteres latinos (acentos ok). Troca o resto.
 const WIN = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'
-const tx = (s) => String(s ?? '').replace(/[−]/g, '-').replace(/[  ]/g, ' ')
+const tx = (s) => String(s ?? '').replace(/[\u2212]/g, '-').replace(/[\u00a0\u202f]/g, ' ')
   .replace(/[^\n\x20-\xff]/g, (c) => (WIN.includes(c) ? c : '?'))
 const m = (v) => tx(moeda(v))
 const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))

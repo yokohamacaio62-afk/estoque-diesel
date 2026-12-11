@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, abra **SQL Editor** › **New query**.
-3. Abra o arquivo `supabase/schema.sql` desta pasta, copie **tudo**, cole no editor e clique em **Run**. A mensagem esperada é *"Success. No rows returned"*.
+3. Abra o arquivo `supabase/migrations/20261101000000_v1_schema.sql` desta pasta, copie **tudo**, cole no editor e clique em **Run**. (Ou, com o Supabase CLI, aplique tudo de uma vez: veja a seção V16.) A mensagem esperada é *"Success. No rows returned"*.
 
 ## Passo 2: bloquear cadastro público (importante)
 
@@ -278,7 +278,7 @@ Arquivos: `src/lib/offline.js` (cópia, fila, conexão), `src/lib/sincronizar.js
 
 ### 1. Testes automáticos
 - **`npm test`** roda os testes do site (pasta `src/testes`): dinheiro, busca de peças, datas, CEP/NCM/placa, CSV, valor de pedido, semana do relatório, modo offline (cópia, fila, envio, erro de estoque, internet caindo no meio) e as telas de conexão e de erro. Tem que terminar com tudo verde.
-- **Testes do banco** (pasta `supabase/tests`): sobem um PostgreSQL vazio, aplicam todas as versões (`schema.sql` até `v14`) e conferem as regras: estoque não fica negativo, cancelamento devolve estoque, prazo/limite de crédito, recebimento parcial e estorno, Pix no banco, pagamento de pedido e saldo, venda offline sem duplicar, e o que o funcionário **não** pode fazer. Rodam no GitHub (passo 2). `supabase/tests/00-supabase-falso.sql` é só para teste: **nunca** rode no Supabase.
+- **Testes do banco** (pasta `supabase/tests`): sobem um PostgreSQL vazio, aplicam todas as migrações (`supabase/migrations`) e conferem as regras: estoque não fica negativo, cancelamento devolve estoque, prazo/limite de crédito, recebimento parcial e estorno, Pix no banco, pagamento de pedido e saldo, venda offline sem duplicar, e o que o funcionário **não** pode fazer. Rodam no GitHub (passo 2). `supabase/tests/00-supabase-falso.sql` é só para teste: **nunca** rode no Supabase.
 - **Regra de ouro:** mudou uma regra? Atualize o teste junto.
 
 ### 2. CI no GitHub (GitHub Actions)
@@ -293,10 +293,58 @@ Arquivos: `src/lib/offline.js` (cópia, fila, conexão), `src/lib/sincronizar.js
 - **Sentry** (erros nos computadores da loja, opcional): crie conta grátis em sentry.io, um projeto **React**, copie o **DSN** e coloque no `.env`: `VITE_SENTRY_DSN=...`. Faça o build e publique. Quando uma tela der erro, chega e-mail do Sentry com o detalhe. Sem DSN, nada muda.
 - **Tela de erro:** se uma tela quebrar, aparece "Algo deu errado nesta tela" com **Recarregar**, em vez de ficar branca.
 
+## Atualização V16: migrações (Supabase CLI), ambiente de teste, histórico de alterações, assistente com IA
+
+> **Os arquivos SQL mudaram de lugar.** `supabase/schema.sql` e `supabase/vX-....sql` agora estão em
+> **`supabase/migrations/`**, com data na frente do nome e na mesma ordem (ex.: `20261112000000_v12_saldo_bancos.sql`).
+> Onde as seções antigas deste LEIA-ME dizem "rode supabase/v12-...", é o arquivo `..._v12_...` dessa pasta.
+
+### 1. Supabase CLI e migrações
+O jeito oficial de mexer no banco: cada mudança é um arquivo em `supabase/migrations`, e o CLI sabe quais já foram aplicadas em cada projeto.
+- Instalar (uma vez): `npm install`, depois `npm approve-scripts supabase` e `npm rebuild supabase`. Confira com `npx supabase --version`.
+- Entrar (uma vez): `npx supabase login` (abre o navegador).
+- Ver o que falta aplicar: `npx supabase migration list --remote=REF` (REF = o código do projeto, o que vem antes de `.supabase.co`).
+- Aplicar o que falta: `npx supabase db push --remote=REF` (pede a senha do banco: Supabase › Project Settings › Database).
+- Mudança nova: `npx supabase migration new nome_da_mudanca`, escreva o SQL no arquivo criado, aplique **primeiro no projeto de teste**, teste, e só depois na loja. Escreva também o teste em `supabase/tests`.
+- **Produção (só uma vez, na primeira vez):** o banco da loja já tem as versões até a v14 (foram coladas à mão no SQL Editor). Diga isso ao CLI:
+  ```
+  npx supabase migration repair --status applied 20261101000000 20261102000000 20261102000100 20261103000000 20261104000000 20261105000000 20261106000000 20261107000000 20261108000000 20261111000000 20261112000000 20261114000000 --remote=REF_DA_LOJA
+  ```
+  Depois `migration list` tem que mostrar como pendentes só a **v16** e a **v17**; aí `db push` aplica as duas.
+- **Nunca** rode `npx supabase config push` (ele trocaria as configurações de login da loja pelas do arquivo).
+
+### 2. Ambiente de teste (staging)
+Um **segundo projeto Supabase grátis**, só para testar mudanças antes de mexer nos dados da loja.
+1. supabase.com › **New project** › nome `estoque-diesel-teste`, região **South America (São Paulo)**. Guarde a senha do banco.
+2. Aplique todas as migrações nele: `npx supabase db push --remote=REF_DO_TESTE`.
+3. Crie o **`.env.teste`** copiando o `.env` (no PowerShell: `copy .env .env.teste`), abra com `notepad .env.teste` e troque:
+   - `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY` pelos **do projeto de teste** (Project Settings › API Keys);
+   - `VITE_LOJA_NOME` para `"Yokohama Peças (TESTE)"`.
+4. Rode `npm run dev:teste` e abra o endereço que aparecer. Aparece a faixa azul **AMBIENTE DE TESTE**.
+5. Crie o primeiro usuário em Authentication › Users › Add user (o primeiro vira administrador sozinho).
+O `.env.teste` não vai para o GitHub (está no `.gitignore`).
+
+### 3. Histórico de alterações (menu **Alterações**, só administrador)
+Mostra **quem mudou, quando, e o antes → depois** de: preço, custo, código, descrição, estoque mínimo e ativo das **peças**; liberação a prazo, prazo, limite de crédito, vendedor e ativo dos **clientes**; nome, saldo inicial, padrão e ativo dos **bancos**; papel e ativo da **equipe** — e exclusões. Quem grava é o banco (migração v16), ninguém apaga nem edita. Tem filtro e Exportar CSV.
+
+### 4. Assistente com IA (botão **Perguntar à IA** no Balcão e em Peças)
+O vendedor pergunta em português ("filtro de óleo Sprinter 311", "pastilha dianteira Ducato 2.3") e a IA **procura no estoque** (migração v17, função `buscar_pecas`) antes de responder: mostra código, estoque, preço e prateleira, e no Balcão tem **+ Venda**. Ela só fala de peças que a busca achou. Usa o modelo **Claude Haiku 5.5** da Anthropic (API paga, por uso; cada pergunta custa uma fração de centavo).
+1. Crie conta em **console.anthropic.com**, coloque crédito (Billing) e crie uma **API key**.
+2. Guarde a chave no Supabase (nunca no `.env` do site!):
+   `npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --remote=REF_DA_LOJA`
+3. Publique a função: `npx supabase functions deploy assistente --no-verify-jwt --use-api --remote=REF_DA_LOJA`
+4. No console da Anthropic, em **Limits**, defina um **limite de gasto mensal** (ex.: US$ 5) para nunca ter surpresa.
+Para trocar o modelo, mude `MODELO` em `supabase/functions/assistente/index.ts`.
+
+### 5. Qualidade do código
+- **`npm run lint`** (ESLint) confere o código; o CI também roda. Tem que terminar sem erros.
+- **Dependabot** (`.github/dependabot.yml`): toda segunda o GitHub abre pedidos de atualização das bibliotecas (pequenas e de segurança). Se o CI ficar ✅ no pedido, é só clicar em **Merge**.
+- **Site mais leve:** as telas de gestão (Financeiro, Relatórios, Pedidos…) só são baixadas quando abertas (ou em segundo plano depois do login), e React e Supabase ficam em arquivos separados que o navegador reaproveita entre versões.
+
 ## Estrutura dos arquivos
 
 ```
-supabase/schema.sql      → banco de dados: tabelas, regras de acesso, cálculo do estoque
+supabase/migrations/     → banco de dados, uma versão por arquivo (v1 = tabelas, regras de acesso, cálculo do estoque)
 src/App.jsx              → menu e login
 src/pages/Painel.jsx     → resumo, estoque baixo, últimas movimentações
 src/pages/Pecas.jsx      → lista e busca de peças

@@ -19,23 +19,40 @@
  * IMPORTANTE: esconder um menu é só aparência. Quem realmente bloqueia o acesso são as
  * regras do banco (RLS) nos arquivos supabase/*.sql.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { supabase, configurado, buscarTudo, mensagemErro } from './supabase.js'
 import Login from './pages/Login.jsx'
 import Painel from './pages/Painel.jsx'
 import Pecas from './pages/Pecas.jsx'
-import Movimentacoes from './pages/Movimentacoes.jsx'
-import Usuarios from './pages/Usuarios.jsx'
 import Balcao from './pages/Balcao.jsx'
 import Clientes from './pages/Clientes.jsx'
-import Fornecedores from './pages/Fornecedores.jsx'
-import Pedidos from './pages/Pedidos.jsx'
-import Relatorios from './pages/Relatorios.jsx'
-import Backup from './pages/Backup.jsx'
 import Cotacoes from './pages/Cotacoes.jsx'
-import Financeiro from './pages/Financeiro.jsx'
-import ContasReceber from './pages/ContasReceber.jsx'
-import Bancos from './pages/Bancos.jsx'
+
+// SITE MAIS LEVE: as telas abaixo só são baixadas quando alguém abre (ou, depois do login,
+// em segundo plano — assim ficam guardadas para quando a internet estiver lenta).
+// Painel, Balcão, Orçamentos, Peças e Clientes vêm junto com o site porque funcionam sem internet.
+const CARREGAR = {
+  movimentacoes: () => import('./pages/Movimentacoes.jsx'),
+  usuarios: () => import('./pages/Usuarios.jsx'),
+  fornecedores: () => import('./pages/Fornecedores.jsx'),
+  pedidos: () => import('./pages/Pedidos.jsx'),
+  relatorios: () => import('./pages/Relatorios.jsx'),
+  backup: () => import('./pages/Backup.jsx'),
+  financeiro: () => import('./pages/Financeiro.jsx'),
+  receber: () => import('./pages/ContasReceber.jsx'),
+  bancos: () => import('./pages/Bancos.jsx'),
+  alteracoes: () => import('./pages/Alteracoes.jsx'),
+}
+const Movimentacoes = lazy(CARREGAR.movimentacoes)
+const Usuarios = lazy(CARREGAR.usuarios)
+const Fornecedores = lazy(CARREGAR.fornecedores)
+const Pedidos = lazy(CARREGAR.pedidos)
+const Relatorios = lazy(CARREGAR.relatorios)
+const Backup = lazy(CARREGAR.backup)
+const Financeiro = lazy(CARREGAR.financeiro)
+const ContasReceber = lazy(CARREGAR.receber)
+const Bancos = lazy(CARREGAR.bancos)
+const Alteracoes = lazy(CARREGAR.alteracoes)
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/Toasts.jsx'
 import { estoqueBaixo } from './util.js'
@@ -61,6 +78,7 @@ const PAGINAS = [
   { id: 'fornecedores', titulo: 'Fornecedores', icone: '⌂', soAdmin: true },
   { id: 'relatorios', titulo: 'Relatórios', icone: '▤', soAdmin: true },
   { id: 'usuarios', titulo: 'Equipe', icone: '☺', soAdmin: true },
+  { id: 'alteracoes', titulo: 'Alterações', icone: '⟲', soAdmin: true },
   { id: 'backup', titulo: 'Backup', icone: '⛁', soAdmin: true },
 ]
 
@@ -140,6 +158,13 @@ export default function App() {
 
   const conexao = useConexao()
 
+  // depois do login, baixa as outras telas em segundo plano (ficam guardadas pelo modo offline)
+  useEffect(() => {
+    if (!perfil?.ativo || !estaOnline()) return
+    const t = setTimeout(() => Object.values(CARREGAR).forEach((f) => f().catch(() => {})), 4000)
+    return () => clearTimeout(t)
+  }, [perfil?.ativo])
+
   async function sair() {
     const fila = await listarFila()
     if (fila.length && !confirm(`Há ${fila.length} item(ns) feitos sem internet que ainda não subiram.\n` +
@@ -216,8 +241,12 @@ export default function App() {
       </aside>
 
       <main className="conteudo">
+        {import.meta.env.MODE === 'teste' && (
+          <div className="faixa-teste" role="note"><b>AMBIENTE DE TESTE</b> — banco separado, pode testar à vontade. Nada aqui mexe nos dados da loja.</div>
+        )}
         <FaixaOffline />
         {!conexao.online && !TELAS_OFFLINE.includes(pagina) ? <PrecisaInternet irPara={setPagina} /> : <>
+        <Suspense fallback={<p className="carregando-tela">Carregando…</p>}>
         {pagina === 'painel' && <Painel {...props} />}
         {pagina === 'pecas' && <Pecas {...props} />}
         {pagina === 'movimentacoes' && <Movimentacoes {...props} />}
@@ -232,6 +261,8 @@ export default function App() {
         {pagina === 'financeiro' && admin && <Financeiro {...props} />}
         {pagina === 'usuarios' && admin && <Usuarios {...props} />}
         {pagina === 'backup' && admin && <Backup {...props} />}
+        {pagina === 'alteracoes' && admin && <Alteracoes {...props} />}
+        </Suspense>
         </>}
       </main>
 
