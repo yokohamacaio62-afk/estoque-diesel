@@ -25,7 +25,8 @@ export function SeloConexao() {
   const texto = !c.online ? 'Sem internet' : c.enviando ? 'Enviando…' : c.erros ? 'Pendências com erro' : c.pendentes ? 'Aguardando envio' : 'Online'
   return (
     <>
-      <button className={'selo-conexao ' + classe} onClick={() => setAberto(true)} title="Ver pendências do modo offline">
+      <button className={'selo-conexao ' + classe} onClick={() => setAberto(true)} title="Ver pendências do modo offline"
+        aria-label={`${texto}${c.pendentes + c.erros ? ` — ${c.pendentes + c.erros} pendente(s)` : ''}. Ver pendências do modo offline`}>
         <span className="bolinha" />
         <span>{texto}</span>
         {(c.pendentes > 0 || c.erros > 0) && <b>{c.pendentes + c.erros}</b>}

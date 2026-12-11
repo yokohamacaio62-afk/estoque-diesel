@@ -41,6 +41,7 @@ import { Toasts, useToasts } from './components/Toasts.jsx'
 import { estoqueBaixo } from './util.js'
 import { comCache, guardarCache, limparCache, iniciarOffline, depoisDeSincronizar, estaOnline, useConexao, listarFila } from './lib/offline.js'
 import './lib/sincronizar.js'
+import { identificarUsuario } from './lib/monitoramento.js'
 import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
 import { LOJA } from './config.js'
 
@@ -113,6 +114,7 @@ export default function App() {
       } catch (e) { toasts.erro(mensagemErro(e)) }
       if (!ativo) return
       setPerfil(data || { ativo: false })
+      identificarUsuario(data)
       if (data?.ativo) await carregarProdutos()
       setCarregando(false)
     })()

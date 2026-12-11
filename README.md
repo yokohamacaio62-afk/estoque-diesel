@@ -6,6 +6,7 @@
 
 Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a receber e financeiro**, com controle de acesso por perfil. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
 
+[![CI](https://github.com/yokohamacaio62-afk/estoque-diesel/actions/workflows/ci.yml/badge.svg)](https://github.com/yokohamacaio62-afk/estoque-diesel/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
@@ -27,7 +28,9 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 - **Dados fiscais da peça:** NCM, medidas e peso.
 - **Pedidos de compra:** pedido ao fornecedor e entrada no estoque quando a mercadoria chega.
 - **Movimentações:** histórico de toda entrada, saída e ajuste, com quem fez, quando e o documento (NF/OS).
-- **Financeiro:** despesas fixas e variáveis, lucro líquido, margem e ponto de equilíbrio do mês.
+- **Financeiro:** despesas fixas e variáveis, lucro líquido, margem, ponto de equilíbrio, contas a pagar × a receber e **relatório em PDF** (semana, mês ou período).
+- **Bancos:** saldo por conta, extrato, Pix entrando no banco escolhido e pagamento de pedido de compra debitando do banco.
+- **Modo offline (PWA):** sem internet, o balcão continua vendendo; vendas, orçamentos e clientes novos ficam numa fila local (IndexedDB) e sobem sozinhos quando a conexão volta, sem duplicar (chave de idempotência) e com a data/hora original.
 - **Relatórios e gráficos**, exportação para Excel e importação de peças por planilha CSV.
 - **Etiquetas com código de barras** (Code 128), geradas no próprio sistema.
 - **Consulta de veículo pela placa**, por meio de uma API externa chamada de uma Edge Function.
@@ -52,19 +55,27 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 | Arquivos | Supabase Storage (fotos das peças) |
 | Funções de servidor | Supabase Edge Functions (TypeScript/Deno) |
 | Agendamento | pg_cron (backup diário) |
+| Offline | Service Worker + IndexedDB (fila com idempotência) |
+| Testes | Vitest + Testing Library (front) e testes SQL das regras de negócio (banco) |
+| CI | GitHub Actions: testes + build a cada push; verificação de disponibilidade de hora em hora |
+| Monitoramento | Sentry (erros do front, opcional) |
 | Deploy | Netlify |
 
 ## 🧱 Estrutura
 
 ```
+├── .github/workflows/  # CI (testes + build) e Vigia (site e banco no ar)
 ├── src/
-│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Contas a receber, Financeiro...
-│   ├── components/   # Busca de peça, formulários, gráficos, etiquetas...
+│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Contas a receber, Financeiro, Bancos...
+│   ├── components/   # Busca de peça, formulários, gráficos, etiquetas, status de conexão...
+│   ├── lib/          # Modo offline, sincronização, relatório PDF, monitoramento
+│   ├── testes/       # Testes automáticos do front (npm test)
 │   ├── config.js     # Dados da loja (lidos do .env)
 │   └── supabase.js   # Conexão com o banco
 └── supabase/
     ├── schema.sql    # Tabelas, regras e RLS (base)
-    ├── v2...v8.sql   # Evoluções: vendas, placa, orçamentos, financeiro, backup, endereço, NCM, contas a receber
+    ├── v2...v14.sql  # Evoluções: vendas, placa, orçamentos, financeiro, backup, contas a receber, bancos, offline
+    ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)
     └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa
 ```
 
@@ -78,6 +89,7 @@ cd estoque-diesel
 cp .env.example .env    # preencha com a URL e a chave publishable do seu Supabase
 npm install
 npm run dev
+npm test               # testes automáticos
 ```
 
 ## 🗺️ Roadmap
@@ -86,9 +98,10 @@ npm run dev
 - [x] Balcão, orçamentos, pedidos de compra e financeiro
 - [x] Venda a prazo com contas a receber
 - [x] Deploy no Netlify
+- [x] Modo offline
+- [x] Testes automatizados e CI (GitHub Actions)
 - [ ] Testes na loja e ajustes a partir do uso real
 - [ ] **Assistente virtual com IA (RAG)** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")
-- [ ] Testes automatizados
 
 ## 👤 Autor
 

@@ -1,0 +1,65 @@
+# =====================================================================
+#  CI — roda sozinho a cada "git push" (e em pull request) no GitHub.
+#  1. front:  instala, roda os testes (npm test) e confere se o site compila (npm run build)
+#  2. banco:  sobe um PostgreSQL vazio, aplica TODAS as versões do banco e roda os testes
+#             das regras de negócio (supabase/tests).
+#  Se algo falhar, aparece um X vermelho no commit e o GitHub manda e-mail.
+#  NÃO publica no Netlify (cada publicação gasta crédito): publicar continua manual.
+# =====================================================================
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  front:
+    name: Testes do site + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build (com endereço de exemplo, só para conferir se compila)
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://exemplo.supabase.co
+          VITE_SUPABASE_KEY: chave-de-exemplo
+
+  banco:
+    name: Testes do banco (regras de negócio)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar o psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - run: bash supabase/tests/rodar-testes.sh

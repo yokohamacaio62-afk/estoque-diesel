@@ -22,6 +22,7 @@
  * ter sido feito antes, com internet. Telas de gestão (financeiro, bancos, relatórios…) precisam de internet.
  */
 import { useSyncExternalStore } from 'react'
+import { registrarErro } from './monitoramento.js'
 
 // ---------------------------------------------------------------------------- IndexedDB
 const NOME_BANCO = 'estoque-diesel-offline'
@@ -141,11 +142,11 @@ export const ehErroDeRede = (e) => {
 export async function comCache(chave, buscar) {
   if (estado.online) {
     const busca = buscar().then((v) => { guardarCache(chave, v); return v })
+    busca.catch(() => {})        // o erro é tratado abaixo; isto só evita o aviso de "erro sem tratamento"
     try {
       const copia = await lerCache(chave)
       if (copia === undefined) return await busca
       const lenta = new Promise((ok) => setTimeout(() => ok(copia), 8000))
-      busca.catch(() => {})
       return await Promise.race([busca, lenta])
     } catch (e) {
       if (!ehErroDeRede(e)) throw e
@@ -189,7 +190,7 @@ export async function tentarDeNovo(id) {
 async function resolver(id) {
   if (!ehProvisorio(id)) return id ?? null
   const real = await ler('ids', id)
-  if (real == null) throw new Error('Depende de um cadastro feito sem internet que ainda não foi enviado.')
+  if (real == null) throw Object.assign(new Error('Depende de um cliente/orçamento feito offline que ainda não subiu (veja o item com erro acima).'), { code: 'DEPENDE' })
   return real
 }
 
@@ -223,6 +224,8 @@ export function sincronizar() {
           if (ehErroDeRede(e)) break               // a internet caiu de novo: para e tenta depois
           item.status = 'erro'
           item.erro = e?.message || String(e)
+          // sem código = não é recusa do banco (estoque, permissão…), é defeito: registra
+          if (!e?.code) registrarErro(e, { onde: 'envio do modo offline', tipo: item.tipo })
           await guardar('fila', undefined, item)
         }
         await atualizarContagem()

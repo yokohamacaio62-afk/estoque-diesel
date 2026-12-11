@@ -1,0 +1,91 @@
+// Testes das funções pequenas de src/util.js (dinheiro, busca, datas, CEP, NCM, placas, CSV)
+import { describe, it, expect } from 'vitest'
+import {
+  moeda, lerNumero, combinaBusca, estoqueBaixo, nomePagamento, lerCSV, gerarCSV, somarDias, dataCurta, diasEntre,
+  formatarCEP, limparCEP, enderecoCliente, limparChassi, formatarNCM, placaValida, formatarPlaca, plural,
+} from '../util.js'
+
+const sp = (s) => s.replace(/\s/g, ' ')   // o Intl usa espaço especial entre "R$" e o número
+
+describe('dinheiro e números', () => {
+  it('formata em reais', () => {
+    expect(sp(moeda(1234.5))).toBe('R$ 1.234,50')
+    expect(sp(moeda(null))).toBe('R$ 0,00')
+  })
+  it('lê números escritos do jeito brasileiro ou americano', () => {
+    expect(lerNumero('1.234,56')).toBe(1234.56)
+    expect(lerNumero('1234,5')).toBe(1234.5)
+    expect(lerNumero('1234.56')).toBe(1234.56)
+    expect(lerNumero('R$ 90,00')).toBe(90)
+    expect(lerNumero('')).toBe(0)
+    expect(lerNumero('abc')).toBeNaN()
+  })
+  it('plural', () => {
+    expect(plural(1, 'venda', 'vendas')).toBe('1 venda')
+    expect(plural(3, 'venda', 'vendas')).toBe('3 vendas')
+  })
+})
+
+describe('busca de peças', () => {
+  const filtro = { codigo: 'FO-4567', codigo_original: 'A 651 180 01 09', descricao: 'Filtro de Óleo MANN W 950', aplicacao: 'Scania 124\nVolvo NL10', ncm: '84212300' }
+  it('ignora acentos e maiúsculas', () => expect(combinaBusca(filtro, 'oleo mann')).toBe(true))
+  it('acha pela aplicação', () => expect(combinaBusca(filtro, 'scania')).toBe(true))
+  it('acha código sem pontos, traços ou espaços', () => {
+    expect(combinaBusca(filtro, 'fo4567')).toBe(true)
+    expect(combinaBusca(filtro, 'A6511800109')).toBe(true)
+  })
+  it('acha pelo NCM', () => expect(combinaBusca(filtro, '8421')).toBe(true))
+  it('não acha o que não tem', () => expect(combinaBusca(filtro, 'embreagem')).toBe(false))
+})
+
+describe('regras simples', () => {
+  it('estoque baixo = estoque <= mínimo, e só se tiver mínimo', () => {
+    expect(estoqueBaixo({ estoque: 2, estoque_minimo: 2 })).toBe(true)
+    expect(estoqueBaixo({ estoque: 3, estoque_minimo: 2 })).toBe(false)
+    expect(estoqueBaixo({ estoque: 0, estoque_minimo: 0 })).toBe(false)
+  })
+  it('nome do pagamento com o banco do Pix', () => {
+    expect(nomePagamento({ forma_pagamento: 'pix', banco: { nome: 'Bradesco' } })).toBe('Pix · Bradesco')
+    expect(nomePagamento({ forma_pagamento: 'prazo' })).toBe('A prazo')
+  })
+})
+
+describe('datas', () => {
+  it('soma dias atravessando mês e ano', () => {
+    expect(somarDias('2026-12-30', 5)).toBe('2027-01-04')
+    expect(somarDias('2026-03-01', -1)).toBe('2026-02-28')
+  })
+  it('mostra no formato brasileiro', () => expect(dataCurta('2026-12-08')).toBe('08/12/2026'))
+  it('conta dias entre datas', () => expect(diasEntre('2026-12-01', '2026-12-31')).toBe(30))
+})
+
+describe('cadastro (CEP, endereço, chassi, NCM, placa)', () => {
+  it('CEP', () => {
+    expect(limparCEP('08140-000')).toBe('08140000')
+    expect(formatarCEP('08140000')).toBe('08140-000')
+  })
+  it('endereço em uma linha', () => {
+    expect(enderecoCliente({ logradouro: 'Rua X', numero: '12', bairro: 'Centro', cidade: 'Suzano', uf: 'SP', cep: '08674000' }))
+      .toBe('Rua X, 12 — Centro, Suzano - SP, CEP 08674-000')
+  })
+  it('chassi em maiúsculas, sem espaços, até 17 letras', () => expect(limparChassi('9bsr 4x200 03 520 1234')).toBe('9BSR4X20003520123'))
+  it('NCM como 0000.00.00', () => expect(formatarNCM('84212300')).toBe('8421.23.00'))
+  it('placa antiga e Mercosul', () => {
+    expect(placaValida('abc-1234')).toBe(true)
+    expect(placaValida('BRA2E19')).toBe(true)
+    expect(placaValida('AB1234')).toBe(false)
+    expect(formatarPlaca('abc1234')).toBe('ABC-1234')
+  })
+})
+
+describe('planilhas (CSV)', () => {
+  it('lê CSV do Excel brasileiro (;) com aspas e acentos', () => {
+    const linhas = lerCSV('﻿codigo;descricao;preco\r\nFO-1;"Filtro ""top""; óleo";90,00\r\n')
+    expect(linhas).toEqual([['codigo', 'descricao', 'preco'], ['FO-1', 'Filtro "top"; óleo', '90,00']])
+  })
+  it('gera e lê de volta o mesmo conteúdo', () => {
+    const csv = gerarCSV([{ a: 'x;y', b: 2 }], [{ titulo: 'A', valor: (l) => l.a }, { titulo: 'B', valor: (l) => l.b }])
+    const linhas = lerCSV(csv)
+    expect(linhas[1][0]).toBe('x;y')
+  })
+})

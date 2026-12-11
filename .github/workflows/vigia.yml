@@ -1,0 +1,39 @@
+# =====================================================================
+#  VIGIA — a cada hora confere se o site e o Supabase estão no ar.
+#  Se algum estiver fora, este "workflow" falha e o GitHub manda e-mail
+#  (para a conta que é dona do repositório).
+#  Precisa de 2 "secrets" no GitHub (Settings › Secrets and variables › Actions):
+#    SUPABASE_URL  = https://SEU-PROJETO.supabase.co
+#    SUPABASE_KEY  = a chave publishable/anon (a mesma do .env; NUNCA a service_role)
+#  Para testar na hora: aba Actions › Vigia › Run workflow.
+# =====================================================================
+name: Vigia
+
+on:
+  schedule:
+    - cron: '17 * * * *'        # minuto 17 de cada hora (horário UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site (Netlify)
+        run: |
+          curl -fsS --retry 2 --retry-delay 20 -o /dev/null -w "site: HTTP %{http_code} em %{time_total}s\n" \
+            "${{ vars.SITE_URL || 'https://yokohama-pecas.netlify.app' }}"
+      - name: Banco e login (Supabase)
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::error::Faltam os secrets SUPABASE_URL e SUPABASE_KEY"; exit 1; fi
+          curl -fsS --retry 2 --retry-delay 20 -o /dev/null -w "login (auth): HTTP %{http_code}\n" -H "apikey: $KEY" "$URL/auth/v1/health"
+          # o banco responde (qualquer resposta abaixo de 500 = no ar; projeto pausado ou fora = 5xx ou sem resposta)
+          codigo=$(curl -sS --retry 2 --retry-delay 20 -o /dev/null -w "%{http_code}" -H "apikey: $KEY" "$URL/rest/v1/" || echo 000)
+          echo "banco (rest): HTTP $codigo"
+          if [ "$codigo" -ge 500 ] || [ "$codigo" = "000" ]; then echo "::error::O banco (Supabase) não respondeu. O projeto pode estar pausado."; exit 1; fi

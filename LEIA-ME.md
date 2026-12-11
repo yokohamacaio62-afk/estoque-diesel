@@ -272,6 +272,27 @@ Rode `supabase/v12-saldo-bancos.sql` no SQL Editor.
 
 Arquivos: `src/lib/offline.js` (cópia, fila, conexão), `src/lib/sincronizar.js` (envio), `src/components/StatusConexao.jsx` (selo, faixa, Pendências), `public/sw.js` (guarda o site para abrir sem internet).
 
+## Atualização V15: testes automáticos, CI e monitoramento
+
+**Não tem SQL nesta versão.** Entraram bibliotecas novas: rode **`npm install`** uma vez antes do `npm run build`.
+
+### 1. Testes automáticos
+- **`npm test`** roda os testes do site (pasta `src/testes`): dinheiro, busca de peças, datas, CEP/NCM/placa, CSV, valor de pedido, semana do relatório, modo offline (cópia, fila, envio, erro de estoque, internet caindo no meio) e as telas de conexão e de erro. Tem que terminar com tudo verde.
+- **Testes do banco** (pasta `supabase/tests`): sobem um PostgreSQL vazio, aplicam todas as versões (`schema.sql` até `v14`) e conferem as regras: estoque não fica negativo, cancelamento devolve estoque, prazo/limite de crédito, recebimento parcial e estorno, Pix no banco, pagamento de pedido e saldo, venda offline sem duplicar, e o que o funcionário **não** pode fazer. Rodam no GitHub (passo 2). `supabase/tests/00-supabase-falso.sql` é só para teste: **nunca** rode no Supabase.
+- **Regra de ouro:** mudou uma regra? Atualize o teste junto.
+
+### 2. CI no GitHub (GitHub Actions)
+- A cada `git push`, o GitHub roda sozinho: testes do site, build e testes do banco. Veja na aba **Actions** do repositório: ✅ verde = tudo certo; ❌ vermelho = algo quebrou (o GitHub manda e-mail). O selo "CI" no README mostra o resultado.
+- **Não publica no Netlify** de propósito (cada publicação gasta crédito). Publique só quando o CI estiver verde.
+
+### 3. Monitoramento e alertas
+- **Vigia** (`.github/workflows/vigia.yml`): de hora em hora o GitHub confere se o **site** e o **Supabase** (login e banco) respondem. Se não, o "Vigia" fica vermelho e chega **e-mail**. Uma vez, cadastre no GitHub: **Settings › Secrets and variables › Actions › New repository secret**:
+  - `SUPABASE_URL` = a mesma URL do `.env`
+  - `SUPABASE_KEY` = a mesma chave publishable/anon do `.env` (**nunca** a service_role)
+  Depois teste: **Actions › Vigia › Run workflow**.
+- **Sentry** (erros nos computadores da loja, opcional): crie conta grátis em sentry.io, um projeto **React**, copie o **DSN** e coloque no `.env`: `VITE_SENTRY_DSN=...`. Faça o build e publique. Quando uma tela der erro, chega e-mail do Sentry com o detalhe. Sem DSN, nada muda.
+- **Tela de erro:** se uma tela quebrar, aparece "Algo deu errado nesta tela" com **Recarregar**, em vez de ficar branca.
+
 ## Estrutura dos arquivos
 
 ```
