@@ -4,7 +4,7 @@
 >
 > 🌐 **Versão publicada:** https://yokohama-pecas.netlify.app (acesso restrito com login, pois usa dados reais da loja)
 
-Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a receber e financeiro**, com controle de acesso por perfil. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
+Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a receber e financeiro**, com controle de acesso por perfil e funcionamento **sem internet**. O back-end é todo feito em **Supabase**: PostgreSQL, autenticação, RLS, Storage e Edge Functions.
 
 [![CI](https://github.com/yokohamacaio62-afk/estoque-diesel/actions/workflows/ci.yml/badge.svg)](https://github.com/yokohamacaio62-afk/estoque-diesel/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -13,7 +13,13 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 ![TypeScript](https://img.shields.io/badge/Edge%20Functions-TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Netlify](https://img.shields.io/badge/Deploy-Netlify-00C7B7?logo=netlify&logoColor=white)
 
-![Painel](docs/painel.png)
+## 🖥️ Telas
+
+> Imagens tiradas do **ambiente de teste**, com dados de exemplo (nenhum dado real da loja).
+
+| Painel | Balcão | Financeiro |
+|---|---|---|
+| ![Painel](docs/painel.png) | ![Balcão](docs/balcao.png) | ![Financeiro](docs/financeiro.png) |
 
 ---
 
@@ -31,27 +37,30 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 - **Financeiro:** despesas fixas e variáveis, lucro líquido, margem, ponto de equilíbrio, contas a pagar × a receber e **relatório em PDF** (semana, mês ou período).
 - **Bancos:** saldo por conta, extrato, Pix entrando no banco escolhido e pagamento de pedido de compra debitando do banco.
 - **Modo offline (PWA):** sem internet, o balcão continua vendendo; vendas, orçamentos e clientes novos ficam numa fila local (IndexedDB) e sobem sozinhos quando a conexão volta, sem duplicar (chave de idempotência) e com a data/hora original.
+- **Histórico de alterações (auditoria):** quem mudou preço, custo, limite de crédito, bancos e papéis da equipe, com o valor de antes e o de depois, gravado por gatilhos no banco.
 - **Relatórios e gráficos**, exportação para Excel e importação de peças por planilha CSV.
 - **Etiquetas com código de barras** (Code 128), geradas no próprio sistema.
 - **Consulta de veículo pela placa**, por meio de uma API externa chamada de uma Edge Function.
 - **Equipe:** dois perfis (funcionário e administrador), com cadastro de usuários pelo próprio sistema.
 - **Backup automático diário**, agendado no banco com `pg_cron`.
-- **Histórico de alterações (auditoria):** quem mudou preço, custo, limite de crédito, bancos e papéis da equipe, com antes e depois, gravado por gatilhos no banco.
-- **Assistente com IA:** o vendedor pergunta em português e o Claude (API da Anthropic) busca no estoque via *tool use* antes de responder — sem inventar peça, preço ou estoque.
+- **Assistente com IA** *(pronto no código, ativação na loja pendente)*: o vendedor pergunta em português e o Claude (API da Anthropic) busca no estoque via *tool use* antes de responder, sem inventar peça, preço ou estoque. A lógica tem testes automáticos com respostas simuladas; falta configurar a chave da API em produção.
 
 ## 🔐 Segurança
 
-- **Row Level Security (RLS) ativado em todas as tabelas.** Funcionário e administrador têm permissões diferentes, e o funcionário não vê custo nem lucro.
-- **As regras de negócio ficam no banco de dados**, não só na tela: o estoque nunca fica negativo, e as movimentações não podem ser apagadas nem editadas.
+- **Row Level Security (RLS) ativado em todas as tabelas.** Funcionário e administrador têm permissões diferentes, e o funcionário não vê custo nem lucro. Algumas tabelas também limitam quais colunas cada um pode editar.
+- **As regras de negócio ficam no banco de dados**, não só na tela: o estoque nunca fica negativo, o limite de crédito é conferido na venda, e as movimentações não podem ser apagadas nem editadas.
+- **Trilha de auditoria:** mudanças de preço, custo, crédito, bancos e papéis da equipe ficam registradas com usuário e horário. Pelo sistema, ninguém consegue editar nem apagar esse histórico, nem o administrador.
 - **Cadastro público desligado.** Só o administrador cria os logins.
-- **Chaves secretas ficam apenas nas Edge Functions** (variáveis do servidor). O front-end usa só a chave *publishable*.
+- **Chaves secretas ficam apenas nas Edge Functions** (segredos do servidor, incluindo a chave da IA). O front-end usa só a chave *publishable*.
+- **Ambiente de teste separado:** outro projeto Supabase, com outro banco, para testar mudanças antes de aplicar na loja.
 - **Dados da loja e chaves ficam no `.env`**, fora do repositório.
+- **Dependências vigiadas:** o Dependabot abre pedidos de atualização, e cada um só entra depois de passar no CI.
 
 ## 🛠️ Tecnologias
 
 | Camada | Tecnologia |
 |---|---|
-| Front-end | React 19 + Vite |
+| Front-end | React 19 + Vite (telas carregadas sob demanda) |
 | Banco de dados | PostgreSQL (Supabase), com funções, gatilhos e RLS |
 | Autenticação | Supabase Auth |
 | Arquivos | Supabase Storage (fotos das peças) |
@@ -61,17 +70,21 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 | Agendamento | pg_cron (backup diário) |
 | Offline | Service Worker + IndexedDB (fila com idempotência) |
 | Testes | Vitest + Testing Library (front) e testes SQL das regras de negócio (banco) |
-| CI | GitHub Actions: ESLint, testes e build a cada push; verificação de disponibilidade de hora em hora; Dependabot |
+| Qualidade | ESLint + Dependabot |
+| CI | GitHub Actions: lint, testes e build a cada push; verificação de disponibilidade de hora em hora |
 | Monitoramento | Sentry (erros do front, opcional) |
 | Deploy | Netlify |
 
 ## 🧱 Estrutura
 
 ```
-├── .github/workflows/  # CI (testes + build) e Vigia (site e banco no ar)
+├── .github/
+│   ├── workflows/    # CI (lint + testes + build) e Vigia (site e banco no ar)
+│   └── dependabot.yml
+├── docs/             # Imagens do README
 ├── src/
-│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Contas a receber, Financeiro, Bancos...
-│   ├── components/   # Busca de peça, formulários, gráficos, etiquetas, status de conexão...
+│   ├── pages/        # Painel, Balcão, Orçamentos, Peças, Financeiro, Bancos, Alterações...
+│   ├── components/   # Busca de peça, formulários, gráficos, assistente, status de conexão...
 │   ├── lib/          # Modo offline, sincronização, relatório PDF, monitoramento
 │   ├── testes/       # Testes automáticos do front (npm test)
 │   ├── config.js     # Dados da loja (lidos do .env)
@@ -84,28 +97,54 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 
 ## ▶️ Como rodar
 
-O passo a passo completo, incluindo a criação do banco no Supabase, está em [`LEIA-ME.md`](LEIA-ME.md). Para entender o código, veja o [`GUIA-DO-CODIGO.md`](GUIA-DO-CODIGO.md).
+O passo a passo completo está em [`LEIA-ME.md`](LEIA-ME.md). Para entender o código, veja o [`GUIA-DO-CODIGO.md`](GUIA-DO-CODIGO.md).
 
+**1. Instalar**
 ```bash
 git clone https://github.com/yokohamacaio62-afk/estoque-diesel.git
 cd estoque-diesel
-cp .env.example .env    # preencha com a URL e a chave publishable do seu Supabase
 npm install
-npm run dev
-npm test               # testes automáticos
 ```
+
+**2. Criar o banco** (crie um projeto em [supabase.com](https://supabase.com) e copie o *Project ID*)
+```bash
+npx supabase login
+npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v17)
+```
+
+**3. Configurar e abrir**
+```bash
+cp .env.example .env    # preencha com a URL e a chave publishable do seu projeto
+npm run dev
+```
+Crie o primeiro usuário em *Authentication › Users › Add user* no Supabase: ele vira administrador automaticamente.
+
+**Comandos úteis**
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Abre o sistema ligado ao banco do `.env` |
+| `npm run dev:teste` | Abre o sistema ligado ao banco de teste (`.env.teste`), com a faixa "AMBIENTE DE TESTE" |
+| `npm run lint` | Confere o código com o ESLint |
+| `npm test` | Roda os testes automáticos do front e da lógica da IA |
+| `npm run build` | Gera a versão de produção na pasta `dist` |
+| `npx supabase migration list --remote=ID` | Mostra quais versões do banco já foram aplicadas |
+
+Os testes do banco (`supabase/tests`) rodam no CI, num PostgreSQL 16 criado a cada push.
 
 ## 🗺️ Roadmap
 
 - [x] Estoque, movimentações e controle de acesso por perfil
 - [x] Balcão, orçamentos, pedidos de compra e financeiro
 - [x] Venda a prazo com contas a receber
+- [x] Bancos, relatório financeiro em PDF e contas a pagar × a receber
 - [x] Deploy no Netlify
 - [x] Modo offline
 - [x] Testes automatizados e CI (GitHub Actions)
-- [ ] Testes na loja e ajustes a partir do uso real
-- [x] **Assistente virtual com IA** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?")
 - [x] Histórico de alterações, ESLint, Dependabot, migrações com Supabase CLI e ambiente de teste
+- [ ] **Assistente com IA** para buscar peças em linguagem natural ("qual filtro serve na Sprinter 311?"): pronto no código, falta ativar na loja
+- [ ] Testes na loja e ajustes a partir do uso real
+- [ ] Integração com o sistema de faturamento da loja (nota fiscal e marketplaces)
 
 ## 👤 Autor
 
