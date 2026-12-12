@@ -9,7 +9,7 @@
  *   e uma linha em <main> lá embaixo. Telas usadas sem internet (Balcão, Orçamentos, Peças,
  *   Clientes) e o Painel são importadas direto, para já estarem no computador.
  *   "soAdmin: true" esconde o item de quem não é administrador.
- *   "grupo" mostra um subtítulo no menu (ex.: GESTÃO) antes daquele item.
+ *   "grupo" junta os itens por área (DIA A DIA, ESTOQUE, DINHEIRO, SISTEMA); o título aparece uma vez.
  * - Estado global: sessão de login, perfil do usuário, lista de PEÇAS (carregada uma vez
  *   e compartilhada com todas as telas) e a cotação que está sendo transformada em venda.
  * - props: tudo que é passado para as telas (perfil, admin, produtos, toasts, irPara…).
@@ -65,25 +65,31 @@ import { identificarUsuario } from './lib/monitoramento.js'
 import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
 import { LOJA } from './lib/config.js'
 import { usePaginaNaUrl, PAGINA_INICIAL } from './lib/rota.js'
+import {
+  LayoutDashboard, ShoppingCart, FileText, Users, HandCoins, Package, ArrowLeftRight, ClipboardList,
+  Truck, ChartLine, Landmark, ChartColumn, UserCog, History, DatabaseBackup,
+} from 'lucide-react'
 
 // Itens do menu lateral, na ordem em que aparecem.
 // id = nome interno da tela · titulo = texto do menu · icone = símbolo à esquerda
+// Menu: a ORDEM daqui é a ordem na tela. "grupo" junta os itens por área (o título aparece uma vez,
+// antes do primeiro item visível do grupo). Ícones: biblioteca Lucide (lucide.dev/icons), mesmo traço em todos.
 const PAGINAS = [
-  { id: 'painel', titulo: 'Painel', icone: '◧' },
-  { id: 'balcao', titulo: 'Balcão', icone: '$' },
-  { id: 'cotacoes', titulo: 'Orçamentos', icone: '✎' },
-  { id: 'pecas', titulo: 'Peças', icone: '⚙' },
-  { id: 'clientes', titulo: 'Clientes', icone: '⛟' },
-  { id: 'receber', titulo: 'Contas a receber', icone: '⇲' },
-  { id: 'movimentacoes', titulo: 'Movimentações', icone: '⇅' },
-  { id: 'financeiro', titulo: 'Financeiro', icone: '¤', soAdmin: true, grupo: 'Gestão' },
-  { id: 'bancos', titulo: 'Bancos', icone: '▣', soAdmin: true },
-  { id: 'pedidos', titulo: 'Pedidos de compra', icone: '⎘', soAdmin: true },
-  { id: 'fornecedores', titulo: 'Fornecedores', icone: '⌂', soAdmin: true },
-  { id: 'relatorios', titulo: 'Relatórios', icone: '▤', soAdmin: true },
-  { id: 'usuarios', titulo: 'Equipe', icone: '☺', soAdmin: true },
-  { id: 'alteracoes', titulo: 'Alterações', icone: '⟲', soAdmin: true },
-  { id: 'backup', titulo: 'Backup', icone: '⛁', soAdmin: true },
+  { id: 'painel', titulo: 'Painel', icone: LayoutDashboard },
+  { id: 'balcao', titulo: 'Balcão', icone: ShoppingCart, grupo: 'Dia a dia' },
+  { id: 'cotacoes', titulo: 'Orçamentos', icone: FileText, grupo: 'Dia a dia' },
+  { id: 'clientes', titulo: 'Clientes', icone: Users, grupo: 'Dia a dia' },
+  { id: 'receber', titulo: 'Contas a receber', icone: HandCoins, grupo: 'Dia a dia' },
+  { id: 'pecas', titulo: 'Peças', icone: Package, grupo: 'Estoque' },
+  { id: 'movimentacoes', titulo: 'Movimentações', icone: ArrowLeftRight, grupo: 'Estoque' },
+  { id: 'pedidos', titulo: 'Pedidos de compra', icone: ClipboardList, soAdmin: true, grupo: 'Estoque' },
+  { id: 'fornecedores', titulo: 'Fornecedores', icone: Truck, soAdmin: true, grupo: 'Estoque' },
+  { id: 'financeiro', titulo: 'Financeiro', icone: ChartLine, soAdmin: true, grupo: 'Dinheiro' },
+  { id: 'bancos', titulo: 'Bancos', icone: Landmark, soAdmin: true, grupo: 'Dinheiro' },
+  { id: 'relatorios', titulo: 'Relatórios', icone: ChartColumn, soAdmin: true, grupo: 'Dinheiro' },
+  { id: 'usuarios', titulo: 'Equipe', icone: UserCog, soAdmin: true, grupo: 'Sistema' },
+  { id: 'alteracoes', titulo: 'Alterações', icone: History, soAdmin: true, grupo: 'Sistema' },
+  { id: 'backup', titulo: 'Backup', icone: DatabaseBackup, soAdmin: true, grupo: 'Sistema' },
 ]
 const IDS_PAGINAS = PAGINAS.map((p) => p.id)
 
@@ -230,14 +236,14 @@ export default function App() {
           </div>
         </div>
         <nav>
-          {PAGINAS.filter((p) => !p.soAdmin || admin).map((p) => [
-            p.grupo && <span key={'g' + p.id} className="nav-grupo">{p.grupo}</span>,
+          {PAGINAS.filter((p) => !p.soAdmin || admin).map((p, i, visiveis) => [
+            p.grupo && p.grupo !== visiveis[i - 1]?.grupo && <span key={'g' + p.id} className="nav-grupo">{p.grupo}</span>,
             <button
               key={p.id}
               className={'nav-item' + (pagina === p.id ? ' ativo' : '')}
               onClick={() => setPagina(p.id)}
             >
-              <span className="nav-icone">{p.icone}</span>
+              <span className="nav-icone"><p.icone size={18} strokeWidth={1.9} aria-hidden="true" /></span>
               <span>{p.titulo}</span>
               {p.id === 'pecas' && qtdBaixo > 0 && <span className="selo">{qtdBaixo}</span>}
             </button>,

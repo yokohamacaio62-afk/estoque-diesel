@@ -59,11 +59,13 @@ code { font-family: var(--mono); font-size: .9em; background: #eee8dc; padding: 
 .marca small, .login-marca small { color: var(--ambar); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 .marca-icone { display: grid; place-items: center; width: 38px; height: 38px; background: var(--ambar); color: var(--grafite); border-radius: var(--raio); font-size: 20px; }
 .marca-icone.grande { width: 52px; height: 52px; font-size: 28px; }
-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.nav-item { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 11px 12px; border-radius: var(--raio); cursor: pointer; text-align: left; color: #c9c6bf; font-weight: 500; border-left: 3px solid transparent; }
+nav { display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0; overflow-y: auto; } /* tela baixa: o menu rola e o rodapé (usuário, Online) fica sempre visível */
+.nav-item { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 9px 12px; border-radius: var(--raio); cursor: pointer; text-align: left; color: #c9c6bf; font-weight: 500; border-left: 3px solid transparent; }
 .nav-item:hover { background: var(--grafite-2); color: var(--branco); }
 .nav-item.ativo { background: var(--grafite-2); color: var(--branco); border-left-color: var(--ambar); }
-.nav-icone { width: 18px; text-align: center; opacity: .8; }
+.nav-icone { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex: none; opacity: .75; }
+.nav-item:hover .nav-icone, .nav-item.ativo .nav-icone { opacity: 1; }
+.nav-item.ativo .nav-icone { color: var(--ambar); }
 .selo { margin-left: auto; background: var(--vermelho); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; }
 .usuario { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 8px 0; border-top: 1px solid var(--grafite-3); }
 .usuario strong { display: block; color: var(--branco); font-size: 14px; }
@@ -223,7 +225,7 @@ input.inline { padding: 5px 8px; width: 100%; min-width: 140px; }
   .lateral { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 6px; }
   .marca { border: 0; padding: 0; margin: 0; }
   .marca div, .usuario div { display: none; }
-  nav { flex-direction: row; overflow-x: auto; gap: 2px; min-width: 0; }
+  nav { flex-direction: row; overflow-x: auto; overflow-y: visible; gap: 2px; min-width: 0; }
   .nav-item { padding: 8px 10px; border-left: 0; border-bottom: 3px solid transparent; font-size: 14px; }
   .nav-item.ativo { border-bottom-color: var(--ambar); }
   .nav-icone { display: none; }
@@ -252,7 +254,7 @@ input.inline { padding: 5px 8px; width: 100%; min-width: 140px; }
 /* =====================================================================
    V2 — balcão, clientes, fornecedores, pedidos, relatórios, backup
    ===================================================================== */
-.nav-grupo { display: block; margin: 14px 12px 4px; font-family: var(--titulo); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #6f6c66; }
+.nav-grupo { display: block; margin: 12px 12px 3px; font-family: var(--titulo); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #6f6c66; }
 .txt-erro { color: var(--vermelho); }
 .txt-sub { color: var(--texto-2); }
 .pequeno { font-size: 13px; margin: 4px 0; }
