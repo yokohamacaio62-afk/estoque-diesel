@@ -391,6 +391,18 @@ git push --follow-tags
 - **Migrações do banco não são aplicadas por aqui.** Se a versão tem migração nova, rode `npx supabase db push --remote=…` **antes** de publicar (primeiro no teste, depois na loja).
 - Também dá para publicar o que está no `main` sem criar versão: **Actions › Publicar › Run workflow**.
 
+## Dados de teste (para alguém testar o sistema da loja)
+
+Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
+
+- **`criar.sql`** cria 5 peças (`TESTE-01` a `TESTE-05`), 5 fornecedores e 5 clientes (nomes começando com `[TESTE]`), 4 veículos (placas `TST…`), 2 bancos (`[TESTE] Bradesco` e `[TESTE] Mercado Pago`, com saldo e uma tarifa no extrato), 4 vendas (Pix no banco de teste, dinheiro com desconto, crédito e uma **a prazo**, que gera conta a receber), 2 orçamentos em aberto, 1 pedido de compra enviado (para testar o recebimento) e 4 despesas do mês. As vendas passam pela mesma função do Balcão, então baixam o estoque de verdade. Uma das peças fica abaixo do mínimo, para aparecer em "Repor estoque". Rodar duas vezes é bloqueado.
+- **`criar-bancos.sql`** só serve para quem rodou uma versão antiga do `criar.sql` (sem bancos): acrescenta os 2 bancos de teste ao teste já criado.
+- **`apagar.sql`** apaga **só** o que é de teste (incluindo vendas, orçamentos e pedidos feitos durante o teste com essas peças, clientes e fornecedores) e mostra quanto apagou. Não mexe em nada da loja. Se encontrar uma venda que misture peça de teste com peça de verdade, ele **para sem apagar nada** e diz o número da venda: cancele pelo Balcão › Vendas realizadas e rode de novo.
+
+**Dica para quem for testar:** se cadastrar algo novo para testar, comece o nome com **`[TESTE]`** (ou o código da peça com **`TESTE-`**), que o `apagar.sql` também leva embora.
+
+Os dois arquivos foram testados num banco igual ao da loja, com dados de verdade junto: depois de criar, testar e apagar, o estoque, as vendas, os clientes e o histórico de Alterações da loja ficaram exatamente como antes.
+
 ## Organização do código (dez/2026)
 
 Faxina sem mudar nada no funcionamento:
