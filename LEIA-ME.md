@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
-3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v19):
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v20):
    ```
    npm install
    npx supabase login
@@ -405,6 +405,19 @@ npx supabase db push --remote=ID_DA_LOJA
 ```
 Cada um lista a **v18** (`…_v18_pedido_marcador_imposto.sql`) e a **v19** (`…_v19_pdf_pedidos.sql`, a pasta privada dos PDFs) e pergunta se pode aplicar. (Se você já aplicou a v18, ele lista só a v19.)
 
+## Atualização V20: pedido de compra em Excel
+
+- No pedido de compra, dois botões novos: **Baixar Excel** e **WhatsApp (Excel)**.
+- A planilha (`pedido-12-fornecedor.xlsx`) tem o cabeçalho da loja, nº e data do pedido, fornecedor e o aviso **URGENTE** (se marcado), e a tabela **Código · Descrição · Qtd · Un**, com a quantidade em número (o fornecedor pode somar, filtrar ou importar no sistema dele). Vai sem preço, como o PDF.
+- O **WhatsApp (Excel)** funciona igual ao do PDF: guarda a planilha na mesma pasta privada e abre a conversa do fornecedor com o link (vale 30 dias).
+
+**Banco (migração v20):** só libera a planilha na pasta privada dos pedidos. Primeiro no teste, depois na loja:
+```
+npx supabase db push --remote=ID_DO_TESTE
+npx supabase db push --remote=ID_DA_LOJA
+```
+Sem a v20, o **Baixar Excel** funciona, mas o **WhatsApp (Excel)** avisa que falta aplicar a atualização.
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -433,7 +446,7 @@ Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
 
 ```
-supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v19)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v20)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
 src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos

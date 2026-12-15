@@ -1,13 +1,13 @@
 /*
  * DetalhePedido.jsx
  * =================
- * DETALHE DO PEDIDO: PDF no WhatsApp, texto no WhatsApp, baixar PDF, imprimir, copiar, cancelar e:
+ * DETALHE DO PEDIDO: WhatsApp (texto, PDF ou Excel), baixar PDF/Excel, imprimir, copiar, cancelar e:
  * - Marcador: Urgente / Aguardando complemento / Produtos em falta, com data (aparece na lista).
  * - ReceberPedido: função do banco receber_pedido() dá entrada no estoque; o custo que entra já soma
  *   o IMPOSTO (%) de cada peça, e o NCM informado vai para o cadastro da peça.
  * - PagarPedido: função pagar_pedido() debita do banco escolhido (aparece no extrato).
- * WhatsApp (PDF): guarda o PDF na pasta privada "pedidos-pdf" (Supabase Storage) e abre a conversa
- * do FORNECEDOR com a mensagem e o LINK do PDF, que vence em DIAS_LINK_PDF dias. É só apertar enviar.
+ * WhatsApp (PDF / Excel): guarda o arquivo na pasta privada "pedidos-pdf" (Supabase Storage) e abre a
+ * conversa do FORNECEDOR com a mensagem e o LINK do arquivo, que vence em DIAS_LINK_PDF dias. É só enviar.
  * (O WhatsApp não deixa um site anexar arquivo e escolher o contato ao mesmo tempo; por isso, link.)
  */
 import { useEffect, useState } from 'react'
@@ -20,6 +20,12 @@ import { STATUS, MARCADORES, textoMarcador, custoComImposto, textoPedido } from 
 import { valorPedido } from '../../lib/contas.js'
 
 const carregarPDF = () => import('../../lib/gerarPedidoPDF.js')
+const carregarExcel = () => import('../../lib/gerarPedidoExcel.js')
+// gera o arquivo do pedido: 'pdf' ou 'excel'
+const gerarArquivo = async (tipo, p) => (tipo === 'excel'
+  ? (await carregarExcel()).gerarPedidoExcel(p)
+  : (await carregarPDF()).gerarPedidoPDF(p))
+const NOME_TIPO = { pdf: 'PDF', excel: 'Excel' }
 const DIAS_LINK_PDF = 30 // por quantos dias o link do PDF mandado ao fornecedor funciona
 
 function baixarFile(arquivo) {
@@ -36,49 +42,49 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
   const valor = valorPedido({ ...p, status: 'enviado' })
   // depois de recebido, o valor a pagar é o que chegou de verdade, já com o imposto
   const valorRecebido = valorPedido({ ...p, status: 'recebido' })
-  useEffect(() => { carregarPDF().catch(() => {}) }, []) // deixa o gerador de PDF pronto (o clique responde rápido)
+  useEffect(() => { carregarPDF().catch(() => {}); carregarExcel().catch(() => {}) }, []) // geradores prontos: o clique responde rápido
 
-  // Baixa o PDF do pedido
-  async function baixarPDF() {
+  // Baixa o arquivo do pedido ('pdf' ou 'excel')
+  async function baixar(tipo) {
     setGerandoPDF(true)
     try {
-      const { gerarPedidoPDF } = await carregarPDF()
-      const arquivo = gerarPedidoPDF(p)
+      const arquivo = await gerarArquivo(tipo, p)
       baixarFile(arquivo)
-      toasts.ok(`PDF baixado: ${arquivo.name}`)
+      toasts.ok(`${NOME_TIPO[tipo]} baixado: ${arquivo.name}`)
     } catch (e) {
-      toasts.erro('Não consegui gerar o PDF: ' + (e?.message || e))
+      toasts.erro(`Não consegui gerar o ${NOME_TIPO[tipo]}: ` + (e?.message || e))
     } finally { setGerandoPDF(false) }
   }
 
-  // WhatsApp (PDF): guarda o PDF, cria o link e abre a conversa do fornecedor com a mensagem pronta
-  async function whatsappPDF() {
+  // WhatsApp (PDF / Excel): guarda o arquivo, cria o link e abre a conversa do fornecedor com a mensagem pronta
+  async function whatsappArquivo(tipo) {
     const numero = p.fornecedores?.whatsapp
     if (!linkWhatsApp(numero)) return toasts.erro('Este fornecedor não tem WhatsApp cadastrado (Fornecedores › Editar).')
     const janela = window.open('', '_blank') // abre já no clique (senão o navegador bloqueia a janela)
     setGerandoPDF(true)
     try {
-      const { gerarPedidoPDF } = await carregarPDF()
-      const arquivo = gerarPedidoPDF(p)
-      const caminho = arquivo.name // pedido-12-fornecedor.pdf (enviar de novo troca o arquivo pela versão nova)
+      const arquivo = await gerarArquivo(tipo, p)
+      const caminho = arquivo.name // pedido-12-fornecedor.pdf / .xlsx (enviar de novo troca pela versão nova)
       const pasta = supabase.storage.from('pedidos-pdf')
-      const up = await pasta.upload(caminho, arquivo, { upsert: true, contentType: 'application/pdf' })
+      const up = await pasta.upload(caminho, arquivo, { upsert: true, contentType: arquivo.type })
       if (up.error) throw up.error
       const { data, error } = await pasta.createSignedUrl(caminho, DIAS_LINK_PDF * 86400)
       if (error) throw error
-      const texto = `Olá${p.fornecedores?.contato ? ' ' + p.fornecedores.contato : ''}! Segue o pedido de compra #${p.id} — ${LOJA.nome}` +
+      const texto = `Olá${p.fornecedores?.contato ? ' ' + p.fornecedores.contato : ''}! Segue o pedido de compra #${p.id}${tipo === 'excel' ? ' (planilha Excel)' : ''} — ${LOJA.nome}` +
         (p.marcador === 'urgente' ? ` (URGENTE${p.marcador_data ? `, precisamos até ${diaMes(p.marcador_data)}` : ''})` : '') +
         `:\n${data.signedUrl}\n\nPor favor, confirme preço e prazo. Obrigado!`
       const link = linkWhatsApp(numero, texto)
       if (janela) janela.location.href = link
       else window.location.href = link
-      toasts.ok(`Conversa do fornecedor aberta com o link do PDF (vale ${DIAS_LINK_PDF} dias). É só enviar.`)
+      toasts.ok(`Conversa do fornecedor aberta com o link do ${NOME_TIPO[tipo]} (vale ${DIAS_LINK_PDF} dias). É só enviar.`)
     } catch (e) {
       if (janela) janela.close()
       const msg = String(e?.message || e)
       toasts.erro(/bucket|not found/i.test(msg)
-        ? 'A pasta dos PDFs ainda não existe no banco: falta aplicar a atualização v19 (npx supabase db push).'
-        : 'Não consegui enviar o PDF: ' + mensagemErro(e))
+        ? 'A pasta dos arquivos de pedido ainda não existe no banco: falta aplicar a atualização (npx supabase db push).'
+        : /mime|type/i.test(msg)
+          ? 'O banco ainda não aceita Excel na pasta dos pedidos: falta aplicar a atualização v20 (npx supabase db push).'
+          : `Não consegui enviar o ${NOME_TIPO[tipo]}: ` + mensagemErro(e))
     } finally { setGerandoPDF(false) }
   }
 
@@ -153,9 +159,11 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
         {p.pago_em && <button className="btn perigo" onClick={desfazerPagamento}>Desfazer pagamento</button>}
         <span className="espaco" />
         <button className="btn" onClick={imprimir}>Imprimir</button>
-        <button className="btn" disabled={gerandoPDF} onClick={baixarPDF}>Baixar PDF</button>
+        <button className="btn" disabled={gerandoPDF} onClick={() => baixar('pdf')}>Baixar PDF</button>
+        <button className="btn" disabled={gerandoPDF} onClick={() => baixar('excel')}>Baixar Excel</button>
         {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer">WhatsApp (texto)</a>}
-        <button className="btn" disabled={gerandoPDF} onClick={whatsappPDF} title="Abre a conversa do fornecedor com o link do PDF">{gerandoPDF ? 'Gerando PDF…' : 'WhatsApp (PDF)'}</button>
+        <button className="btn" disabled={gerandoPDF} onClick={() => whatsappArquivo('pdf')} title="Abre a conversa do fornecedor com o link do PDF">WhatsApp (PDF)</button>
+        <button className="btn" disabled={gerandoPDF} onClick={() => whatsappArquivo('excel')} title="Abre a conversa do fornecedor com o link da planilha">WhatsApp (Excel)</button>
         <button className="btn" onClick={() => { navigator.clipboard?.writeText(textoPedido(p)); toasts.ok('Texto do pedido copiado.') }}>Copiar texto</button>
         {p.status === 'aberto' && <button className="btn" onClick={aoEditar}>Editar</button>}
         {p.status === 'aberto' && <button className="btn" onClick={() => mudarStatus('enviado')}>Marcar enviado</button>}

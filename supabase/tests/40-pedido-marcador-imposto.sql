@@ -67,3 +67,5 @@ reset role;
 select teste.erro($q$set role anon; insert into storage.objects (bucket_id, name) values ('pedidos-pdf', 'y.pdf')$q$, '', 'sem login não envia nada');
 reset role;
 \echo 'PDF DO PEDIDO OK'
+select teste.ok((select 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' = any (allowed_mime_types) and 'application/pdf' = any (allowed_mime_types)
+  from storage.buckets where id = 'pedidos-pdf'), 'a pasta aceita PDF e Excel (v20)');

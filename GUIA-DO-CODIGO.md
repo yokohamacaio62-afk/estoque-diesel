@@ -60,6 +60,7 @@ estoque-diesel/
 │   │   ├── contas.js         ← contas a pagar × a receber
 │   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
 │   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor)
+│   │   ├── gerarPedidoExcel.js ← o mesmo pedido em planilha Excel (.xlsx)
 │   │   ├── pdfBase.js        ← cores e acentos dos PDFs
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
@@ -75,7 +76,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v19). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v20). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha
