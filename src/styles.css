@@ -588,3 +588,7 @@ tr.linha-atual td { background: #fdf8ea; font-weight: 600; }
 .calendario-tabela .dia-total td { border-bottom: 2px solid var(--linha); font-size: 13px; }
 .calendario-tabela tr.prevista td { font-style: italic; color: var(--texto-2); }
 @media (max-width: 720px) { .calendario-tabela .dia-cab td, .calendario-tabela .dia-total td { display: block; } }
+/* despesa: pagamento (v22) */
+.pagamento-feito { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pagamento-feito > span { min-width: 96px; }
+.col-pagamento { min-width: 270px; }

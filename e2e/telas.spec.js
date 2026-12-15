@@ -226,3 +226,24 @@ test('financeiro: calendário de contas da semana que vem, a pagar e a receber, 
   expect(download2.suggestedFilename()).toMatch(/^calendario-contas-/)
 })
 
+test('financeiro: despesa "Paguei hoje" sai do banco padrão e "Pagar…" com data e juros', async ({ page, request }) => {
+  await page.goto('/#/financeiro')
+  const hoje = await page.evaluate(() => { const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) })
+  await page.locator('tr', { hasText: 'Conta de água' }).getByRole('button', { name: 'Paguei hoje' }).click()
+  await expect(page.getByText('Conta de água: paga hoje · saiu do Bradesco.')).toBeVisible()
+  let log = await ultimoLog(request)
+  expect(log.find((l) => l.rpc === 'pagar_despesa').args).toEqual({ p_despesa_id: expect.any(Number), p_conta_bancaria_id: 1, p_data: hoje, p_juros: 0 })
+  await expect(page.locator('tr', { hasText: 'Conta de água' })).toContainText('Bradesco')
+
+  await page.locator('tr', { hasText: 'Internet da loja' }).getByRole('button', { name: 'Pagar…' }).click()
+  const janela = page.getByRole('dialog').filter({ hasText: 'Pagar despesa' })
+  await janela.getByLabel('Data do pagamento').fill('2027-01-10')
+  await expect(janela).toContainText('dias de atraso')
+  await janela.getByLabel('Juros / multa (R$)').fill('5,50')
+  await expect(janela).toContainText('R$ 135,40')
+  await janela.getByRole('button', { name: 'Confirmar pagamento' }).click()
+  log = await ultimoLog(request)
+  expect(log.filter((l) => l.rpc === 'pagar_despesa').pop().args).toMatchObject({ p_conta_bancaria_id: 1, p_data: '2027-01-10', p_juros: 5.5 })
+  await expect(page.locator('tr', { hasText: 'Internet da loja' })).toContainText('juros R$ 5,50')
+})
+

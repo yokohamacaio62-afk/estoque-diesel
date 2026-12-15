@@ -7,10 +7,11 @@
  * - "A pagar" abre a lista do que falta pagar (despesas + pedidos de compra), com o botão "Paguei".
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import Modal from './Modal.jsx'
 import { carregarPosicao } from '../lib/contas.js'
-import { moeda, plural, dataCurta, hojeISO } from '../lib/util.js'
+import { pagarDespesaHoje } from '../lib/despesas.js'
+import { moeda, plural, dataCurta } from '../lib/util.js'
 
 export default function PosicaoContas({ toasts, irPara, versao }) {
   const [p, setP] = useState(null)
@@ -51,11 +52,13 @@ export default function PosicaoContas({ toasts, irPara, versao }) {
 }
 
 function ContasPagar({ p, toasts, irPara, aoFechar, aoMudar }) {
+  // "Paguei": hoje, saindo do banco padrão (para escolher banco, data ou juros: Financeiro › Pagar…)
   async function pagar(d) {
-    const { error } = await supabase.from('despesas').update({ pago: true, pago_em: hojeISO() }).eq('id', d.id)
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(`${d.descricao} marcada como paga.`)
-    aoMudar()
+    try {
+      const banco = await pagarDespesaHoje(d)
+      toasts.ok(`${d.descricao}: paga hoje${banco ? ` · saiu do ${banco}` : ''}.`)
+      aoMudar()
+    } catch (e) { toasts.erro(mensagemErro(e)) }
   }
 
   return (

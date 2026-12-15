@@ -34,7 +34,7 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 - **Dados fiscais da peça:** NCM, medidas e peso.
 - **Pedidos de compra:** pedido ao fornecedor (texto, **PDF ou Excel pelo WhatsApp**, com o código de cada peça), marcadores com data (urgente, aguardando complemento, produtos em falta), entrada no estoque com **imposto % e NCM** por peça e **boletos da nota** com vencimento, pagos um a um.
 - **Movimentações:** histórico de toda entrada, saída e ajuste, com quem fez, quando e o documento (NF/OS).
-- **Financeiro:** despesas fixas e variáveis, lucro líquido, margem, ponto de equilíbrio, contas a pagar × a receber, **calendário de contas por dia** (a pagar e a receber, com PDF) e **relatório em PDF** (semana, mês ou período).
+- **Financeiro:** despesas fixas e variáveis (pagas pelo banco escolhido, com data e juros), lucro líquido, margem, ponto de equilíbrio, contas a pagar × a receber, **calendário de contas por dia** (a pagar e a receber, com PDF) e **relatório em PDF** (semana, mês ou período).
 - **Bancos:** saldo por conta, extrato, Pix entrando no banco escolhido e pagamento de pedido de compra debitando do banco.
 - **Modo offline (PWA):** sem internet, o balcão continua vendendo; vendas, orçamentos e clientes novos ficam numa fila local (IndexedDB) e sobem sozinhos quando a conexão volta, sem duplicar (chave de idempotência) e com a data/hora original.
 - **Histórico de alterações (auditoria):** quem mudou preço, custo, limite de crédito, bancos e papéis da equipe, com o valor de antes e o de depois, gravado por gatilhos no banco.
@@ -90,7 +90,7 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 │   ├── lib/          # Lógica: conexão, dados da loja, util, modo offline, sincronização, PDF, Excel, bancos
 │   └── testes/       # Testes automáticos do front (npm test)
 └── supabase/
-    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v21
+    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v22
     ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)
     └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa, assistente (IA)
 ```
@@ -109,7 +109,7 @@ npm install
 **2. Criar o banco** (crie um projeto em [supabase.com](https://supabase.com) e copie o *Project ID*)
 ```bash
 npx supabase login
-npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v21)
+npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v22)
 ```
 
 **Só para ver funcionando (sem banco):** `npm run demo` abre o sistema com dados de exemplo; entre com qualquer e-mail e senha.

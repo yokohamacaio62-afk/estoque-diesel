@@ -25,7 +25,7 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
     descricao: despesa?.descricao || '', categoria: despesa?.categoria || '',
     valor: despesa ? Number(despesa.valor).toFixed(2).replace('.', ',') : '',
     data: despesa?.data || (hoje.slice(0, 7) === mes ? hoje : mes + '-01'),
-    pago: despesa?.pago ?? false, observacao: despesa?.observacao || '',
+    observacao: despesa?.observacao || '',
   }))
   const [salvando, setSalvando] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -36,8 +36,8 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
     if (!(valor >= 0)) return toasts.erro('Valor inválido.')
     setSalvando(true)
     const dados = {
-      descricao: f.descricao.trim(), categoria: f.categoria, valor, data: f.data, pago: f.pago,
-      pago_em: f.pago ? (despesa?.pago_em || hoje) : null, observacao: f.observacao.trim() || null,
+      descricao: f.descricao.trim(), categoria: f.categoria, valor, data: f.data, observacao: f.observacao.trim() || null,
+      // o pagamento (banco, data e juros) é feito pelos botões "Paguei hoje" / "Pagar…" da lista
     }
     const { error } = despesa
       ? await supabase.from('despesas').update(dados).eq('id', despesa.id)
@@ -62,10 +62,8 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
           <label>Categoria *<SeletorCategoria valor={f.categoria} aoMudar={(v) => setF({ ...f, categoria: v })} categorias={categorias} /></label>
           <label>Valor (R$) *<input inputMode="decimal" value={f.valor} onChange={set('valor')} required placeholder="0,00" /></label>
         </div>
-        <div className="linha-form">
-          <label>Data / vencimento *<input type="date" value={f.data} onChange={set('data')} required /></label>
-          <label className="check alinhado"><input type="checkbox" checked={f.pago} onChange={set('pago')} /> Já está pago</label>
-        </div>
+        <label>Data / vencimento *<input type="date" value={f.data} onChange={set('data')} required /></label>
+        {!despesa && <p className="dica">Já pagou? Depois de salvar, use <b>Paguei hoje</b> ou <b>Pagar…</b> na lista para escolher o banco.</p>}
         <label>Observação<input value={f.observacao} onChange={set('observacao')} /></label>
         <div className="acoes-form">
           {despesa && <button type="button" className="btn perigo" onClick={excluir}>Excluir</button>}

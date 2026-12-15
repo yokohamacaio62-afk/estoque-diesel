@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { fixasPrevistas, agruparPorDia, montarAgenda, semanaQueVem, valorAPagar } from '../lib/contas.js'
 import { dividirBoletos, nomeBoleto } from '../pages/pedidos/comum.js'
+import { totalDespesa } from '../lib/despesas.js'
 
 const it_ = (data, valor, descricao = 'x', extra = {}) => ({ chave: data + descricao, data, valor, descricao, origem: 'Despesa', categoria: 'C', numero: '', ...extra })
 
@@ -22,6 +23,13 @@ describe('boletos do pedido', () => {
       pedido_parcelas: [{ valor: 200, pago_em: '2027-01-04' }, { valor: 210.5, pago_em: null }] }
     expect(valorAPagar(p)).toBe(210.5)
     expect(valorAPagar({ ...p, pedido_parcelas: [] })).toBe(400)
+  })
+})
+
+describe('despesa paga com juros (v22)', () => {
+  it('total = valor + juros (é o que sai do banco e conta no lucro)', () => {
+    expect(totalDespesa({ valor: '630.36', juros: '12.60' })).toBeCloseTo(642.96)
+    expect(totalDespesa({ valor: 100 })).toBe(100)
   })
 })
 

@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
-3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v21):
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v22):
    ```
    npm install
    npx supabase login
@@ -441,6 +441,28 @@ npx supabase db push --remote=ID_DA_LOJA
 ```
 Sem a v21, o calendário funciona (sem boletos), mas **Lançar boletos** avisa que falta aplicar a atualização.
 
+## Atualização V22: despesa paga pelo banco, "Paguei hoje" e juros
+
+**Financeiro › Despesas** (fixas e variáveis): a coluna **Pago** trocou a caixinha por botões.
+- **Paguei hoje:** um clique. Marca paga com a data de hoje e o valor sai do **banco padrão** (aparece no extrato do banco).
+- **Pagar…:** abre a janela para escolher o **banco** (ou "Dinheiro do caixa", que não mexe em banco), a **data** do pagamento e os **juros / multa**. Se a data é depois do vencimento, avisa quantos dias de atraso.
+- Despesa paga mostra a data e o banco, com **Alterar** (corrige data, banco ou juros) e **Desfazer** (volta a "a pagar" e o valor volta ao banco).
+- **Juros:** aparecem embaixo do valor ("+ juros R$ 5,50"), no cartão "Despesas da loja", no extrato do banco e no relatório em PDF. Entram no total das despesas e no lucro.
+- O "Paguei" do Painel e da lista de contas a pagar também tira do banco padrão.
+- Na janela "Nova despesa" saiu a caixinha "Já está pago": salve e use **Paguei hoje** ou **Pagar…**.
+- Despesas pagas antes desta versão continuam pagas, "sem banco" (não mexem no saldo).
+
+**Boleto vencido com juros:** ao pagar um boleto do pedido, o campo agora é **Juros / multa**: o total pago = boleto + juros. O juros aparece na lista de boletos, no extrato ("Boleto 46190/1 · Fornecedor (juros R$ 3,50)") e no relatório.
+
+**Alterações:** mudança de valor, data, pagamento e exclusão de despesas entram no histórico.
+
+**Banco (migração v22):** primeiro no teste, depois na loja:
+```
+npx supabase db push --remote=ID_DO_TESTE
+npx supabase db push --remote=ID_DA_LOJA
+```
+Sem a v22, **Paguei hoje** e **Pagar…** avisam que falta aplicar a atualização.
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -469,7 +491,7 @@ Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
 
 ```
-supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v21)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v22)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
 src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos

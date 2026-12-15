@@ -12,6 +12,7 @@ import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import { moeda, hojeISO, diaMes } from '../lib/util.js'
 import { baixarRelatorio } from './RelatorioPDF.jsx'
 import { semanaDe } from '../lib/contas.js'
+import { totalDespesa, pagarDespesaHoje } from '../lib/despesas.js'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
@@ -30,7 +31,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
       const [vendas, despMes, contasDesp, cot, receber, boletos] = await Promise.all([
         buscarTudo(() => supabase.from('vendas').select('total, venda_itens(quantidade, custo_unitario)')
           .eq('status', 'concluida').gte('criado_em', ini.toISOString())),
-        buscarTudo(() => supabase.from('despesas').select('valor').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
+        buscarTudo(() => supabase.from('despesas').select('*').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
         supabase.from('despesas').select('id, descricao, valor, data').eq('pago', false).lte('data', somaDias(hoje, 7)).order('data'),
         supabase.from('cotacoes').select('total').eq('status', 'aberta'),
         // contas a receber vencidas ou vencendo nos próximos 7 dias (v8); se não existir, fica vazio
@@ -52,7 +53,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
       }
       const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
       const cmv = vendas.reduce((s, v) => s + v.venda_itens.reduce((x, i) => x + Number(i.quantidade) * Number(i.custo_unitario), 0), 0)
-      const despesas = despMes.reduce((s, d) => s + Number(d.valor), 0)
+      const despesas = despMes.reduce((s, d) => s + totalDespesa(d), 0)
       const margem = fat > 0 ? (fat - cmv) / fat : null
       const abertas = cot.data || []
       setR({
@@ -72,11 +73,13 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
   }, [toasts])
   useEffect(() => { carregar() }, [carregar, versaoMov])
 
+  // "Paguei": hoje, saindo do banco padrão (para escolher banco, data ou juros: Financeiro › Pagar…)
   async function pagar(c) {
-    const { error } = await supabase.from('despesas').update({ pago: true, pago_em: hojeISO() }).eq('id', c.id)
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(`${c.descricao} marcada como paga.`)
-    carregar()
+    try {
+      const banco = await pagarDespesaHoje(c)
+      toasts.ok(`${c.descricao}: paga hoje${banco ? ` · saiu do ${banco}` : ''}.`)
+      carregar()
+    } catch (e) { toasts.erro(mensagemErro(e)) }
   }
 
   if (r === null || r === false) return null

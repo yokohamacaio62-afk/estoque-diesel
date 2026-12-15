@@ -4,11 +4,12 @@
  * Janela de pagamento ao fornecedor: escolhe o banco, o valor e a data; o valor sai do saldo do banco.
  * - Sem "boleto": paga o pedido inteiro (função do banco pagar_pedido).
  * - Com "boleto" (v21): paga só aquele boleto (função pagar_parcela). Quando é o último, o pedido fica pago.
+ *   Boleto vencido: campo JUROS / MULTA (v22) — valor pago = boleto + juros; o juros aparece no boleto e no extrato.
  */
 import { useEffect, useState } from 'react'
 import { supabase, mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/Modal.jsx'
-import { moeda, lerNumero, hojeISO, dataCurta } from '../../lib/util.js'
+import { moeda, lerNumero, hojeISO, dataCurta, diasEntre } from '../../lib/util.js'
 import { useBancos, carregarSaldos } from '../../lib/bancos.js'
 import { nomeBoleto } from './comum.js'
 
@@ -17,12 +18,15 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
   const [bancoId, setBancoId] = useState('')
   const [valor, setValor] = useState(valorSugerido > 0 ? valorSugerido.toFixed(2).replace('.', ',') : '')
   const [data, setData] = useState(hojeISO())
+  const [juros, setJuros] = useState('')
   const [saldos, setSaldos] = useState({})
   const [salvando, setSalvando] = useState(false)
   useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId])
   useEffect(() => { carregarSaldos().then(setSaldos).catch(() => {}) }, [])
 
-  const v = Math.round(lerNumero(valor) * 100) / 100
+  const valorJuros = Math.round(lerNumero(juros || '0') * 100) / 100
+  const v = boleto ? Math.round((Number(boleto.valor) + Math.max(0, valorJuros)) * 100) / 100 : Math.round(lerNumero(valor) * 100) / 100
+  const atraso = boleto && data > boleto.vencimento ? diasEntre(boleto.vencimento, data) : 0
   const saldo = saldos[bancoId] ?? null
   const fica = saldo !== null && v > 0 ? saldo - v : null
 
@@ -30,6 +34,7 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
     e.preventDefault()
     if (!bancoId) return toasts.erro(bancos.length ? 'Escolha o banco.' : 'Cadastre um banco primeiro (menu Bancos).')
     if (!(v > 0)) return toasts.erro('Informe o valor pago.')
+    if (boleto && !(valorJuros >= 0)) return toasts.erro('Juros inválido.')
     if (fica !== null && fica < 0 && !confirm(`O saldo do banco vai ficar negativo (${moeda(fica)}). Continuar?`)) return
     setSalvando(true)
     const { error } = boleto
@@ -37,7 +42,7 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
       : await supabase.rpc('pagar_pedido', { p_pedido_id: pedido.id, p_conta_bancaria_id: Number(bancoId), p_valor: v, p_data: data })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(`${boleto ? `Boleto ${nomeBoleto(pedido.numero_nota, boleto.numero)}` : `Pedido #${pedido.id}`} pago: ${moeda(v)} saiu do banco.`)
+    toasts.ok(`${boleto ? `Boleto ${nomeBoleto(pedido.numero_nota, boleto.numero)}` : `Pedido #${pedido.id}`} pago: ${moeda(v)} saiu do banco${boleto && valorJuros > 0 ? ` (com ${moeda(valorJuros)} de juros)` : ''}.`)
     aoSalvar()
   }
 
@@ -51,13 +56,19 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
               {bancos.map((b) => <option key={b.id} value={b.id}>{b.nome}{b.padrao ? ' (padrão)' : ''}</option>)}
             </select>
           </label>
-          <label>Valor pago (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus /></label>
+          {boleto
+            ? <label>Juros / multa (R$)<input inputMode="decimal" value={juros} onChange={(e) => setJuros(e.target.value)} placeholder="0,00" autoFocus /></label>
+            : <label>Valor pago (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus /></label>}
           <label>Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
         </div>
+        {boleto && (
+          <p className="dica">Boleto: <b>{moeda(boleto.valor)}</b>{valorJuros > 0 && <> + <b className="txt-erro">{moeda(valorJuros)} de juros</b></>} = total pago <b>{moeda(v)}</b></p>
+        )}
+        {atraso > 0 && <p className="txt-erro pequeno">Boleto vencido em {dataCurta(boleto.vencimento)} ({atraso} {atraso === 1 ? 'dia' : 'dias'} de atraso). Coloque os juros/multa cobrados.</p>}
         {saldo !== null && (
           <p className="dica">Saldo do banco: <b>{moeda(saldo)}</b>{fica !== null && <> · depois do pagamento: <b className={fica < 0 ? 'txt-erro' : ''}>{moeda(fica)}</b></>}</p>
         )}
-        <p className="dica">{boleto ? `Vencimento ${dataCurta(boleto.vencimento)}. Valor sugerido = valor do boleto (ajuste se pagou com juros ou desconto).`
+        <p className="dica">{boleto ? `Vencimento ${dataCurta(boleto.vencimento)}.`
           : pedido.status === 'recebido' ? 'Valor sugerido = o que chegou × custo. Ajuste se a nota vier diferente.' : 'Valor sugerido = valor estimado do pedido. Ajuste se a nota vier diferente.'}</p>
         <div className="acoes-form">
           <span className="espaco" />

@@ -113,6 +113,9 @@ function criarDados() {
     despesas.push({ id: despesas.length + 1, descricao: 'Frete de mercadoria', categoria: 'Frete e combustível', valor: Math.round((180 + r.prox() * 240) * 100) / 100,
       data: diaISO(new Date(hoje.getFullYear(), hoje.getMonth() - k, Math.min(8, hoje.getDate()), 12)), pago: true, pago_em: null })
   }
+  // duas contas em aberto com vencimento hoje (para "Paguei hoje" e "Pagar…" com juros)
+  despesas.push({ id: despesas.length + 1, descricao: 'Conta de água', categoria: 'Água', valor: 89.9, data: diaISO(hoje), pago: false, pago_em: null, juros: 0, pago_conta_bancaria_id: null })
+  despesas.push({ id: despesas.length + 1, descricao: 'Internet da loja', categoria: 'Internet e telefone', valor: 129.9, data: diaISO(hoje), pago: false, pago_em: null, juros: 0, pago_conta_bancaria_id: null })
   const despesa_categorias = ['Salários e funcionários', 'Encargos (INSS, FGTS)', 'Pró-labore', 'Aluguel', 'Energia elétrica', 'Água', 'Internet e telefone',
     'Impostos', 'Contador', 'Sistemas e assinaturas', 'Frete e combustível', 'Manutenção', 'Taxas de cartão', 'Outros'].map((nome, i) => ({ id: i + 1, nome, ordem: i + 1, ativo: true }))
   const despesas_fixas = FIXAS.map(([descricao, categoria, valor, dia], i) => ({ id: i + 1, descricao, categoria, valor, dia, ativo: true }))
@@ -292,6 +295,14 @@ const servidor = http.createServer((req, res) => {
         const ped = DB.pedidos_compra.find((x) => x.id === corpo.p_pedido_id)
         ped.numero_nota = corpo.p_numero_nota || null
         ped.pedido_parcelas = corpo.p_parcelas.map((b, k) => ({ id: proxId(), pedido_id: ped.id, numero: k + 1, vencimento: b.vencimento, valor: b.valor, pago_em: null, valor_pago: null, banco: null }))
+        return responder(res, 200, null)
+      }
+      if (nome === 'pagar_despesa') {
+        Object.assign(DB.despesas.find((d) => d.id === corpo.p_despesa_id), { pago: true, pago_em: corpo.p_data, pago_conta_bancaria_id: corpo.p_conta_bancaria_id, juros: corpo.p_juros })
+        return responder(res, 200, null)
+      }
+      if (nome === 'desfazer_pagamento_despesa') {
+        Object.assign(DB.despesas.find((d) => d.id === corpo.p_despesa_id), { pago: false, pago_em: null, pago_conta_bancaria_id: null, juros: 0 })
         return responder(res, 200, null)
       }
       if (nome === 'pagar_parcela') {

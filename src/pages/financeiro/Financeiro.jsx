@@ -6,6 +6,8 @@
  * - Ponto de equilíbrio = despesas ÷ margem bruta.
  * - Cartões CONTAS A RECEBER / A PAGAR / DIFERENÇA (components/PosicaoContas.jsx).
  * - Botão RELATÓRIO PDF: semana, mês ou período livre (components/RelatorioPDF.jsx).
+ * - Despesa: "Paguei hoje" (1 clique: hoje, banco padrão) ou "Pagar…" (escolhe banco, data e juros);
+ *   paga: "Alterar" (muda data/banco/juros) e "Desfazer". O valor + juros sai do banco (v22, lib/despesas.js).
  * - Botão CALENDÁRIO DE CONTAS: a pagar e a receber por dia (padrão: semana que vem), com PDF
  *   (components/CalendarioContas.jsx).
  * - DespesaForm.jsx (lançar/editar despesa), DespesasFixas.jsx (lançadas todo mês pelo botão
@@ -16,8 +18,11 @@ import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
 import PosicaoContas from '../../components/PosicaoContas.jsx'
 import RelatorioPDF from '../../components/RelatorioPDF.jsx'
 import CalendarioContas from '../../components/CalendarioContas.jsx'
+import PagarDespesa from '../../components/PagarDespesa.jsx'
+import { totalDespesa, pagarDespesaHoje, desfazerPagamentoDespesa } from '../../lib/despesas.js'
+import { useBancos } from '../../lib/bancos.js'
 import { BarrasAgrupadas, BarrasComSinal, BarrasHorizontais, COR } from '../../components/Graficos.jsx'
-import { moeda, plural, gerarCSV, baixarArquivo, dataCurta, pct } from '../../lib/util.js'
+import { moeda, plural, gerarCSV, baixarArquivo, dataCurta, pct, hojeISO } from '../../lib/util.js'
 import { DespesaForm } from './DespesaForm.jsx'
 import { DespesasFixas } from './DespesasFixas.jsx'
 import { Categorias } from './Categorias.jsx'
@@ -48,6 +53,9 @@ export default function Financeiro({ toasts, irPara }) {
   const [gerenciar, setGerenciar] = useState(null)  // 'fixas' | 'categorias'
   const [relatorio, setRelatorio] = useState(false)
   const [calendario, setCalendario] = useState(false)
+  const [pagando, setPagando] = useState(null)      // despesa na janela de pagamento
+  const bancos = useBancos()
+  const nomeBanco = (id) => bancos.find((b) => b.id === id)?.nome || 'banco'
 
   const inicio12 = somaMes(mes, -11)
   const fimExcl = somaMes(mes, 1)
@@ -81,7 +89,7 @@ export default function Financeiro({ toasts, irPara }) {
       m[k].vendas += Number(v.total); m[k].nVendas++
       v.venda_itens.forEach((i) => { m[k].cmv += Number(i.quantidade) * Number(i.custo_unitario) })
     })
-    ;(despesas || []).forEach((d) => { const k = d.data.slice(0, 7); if (m[k]) m[k].despesas += Number(d.valor) })
+    ;(despesas || []).forEach((d) => { const k = d.data.slice(0, 7); if (m[k]) m[k].despesas += totalDespesa(d) })
     return Object.values(m).map((x) => ({
       ...x, lucroBruto: x.vendas - x.cmv, gastos: x.cmv + x.despesas, lucroLiquido: x.vendas - x.cmv - x.despesas,
     }))
@@ -91,11 +99,12 @@ export default function Financeiro({ toasts, irPara }) {
   const anterior = meses[meses.length - 2]
   const despesasMes = (despesas || []).filter((d) => d.data.slice(0, 7) === mes)
   const aPagar = despesasMes.filter((d) => !d.pago).reduce((s, d) => s + Number(d.valor), 0)
+  const jurosMes = despesasMes.reduce((s, d) => s + Number(d.juros || 0), 0)
   const margemBruta = atual && atual.vendas ? atual.lucroBruto / atual.vendas : NaN
   const pontoEquilibrio = atual && margemBruta > 0 ? atual.despesas / margemBruta : NaN
   const porCategoria = useMemo(() => {
     const m = {}
-    despesasMes.forEach((d) => { m[d.categoria] = (m[d.categoria] || 0) + Number(d.valor) })
+    despesasMes.forEach((d) => { m[d.categoria] = (m[d.categoria] || 0) + totalDespesa(d) })
     return Object.entries(m).map(([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor)
   }, [despesasMes])
   const fixasFaltando = fixas.filter((f) => f.ativo && !despesasMes.some((d) => d.fixa_id === f.id))
@@ -106,12 +115,16 @@ export default function Financeiro({ toasts, irPara }) {
     toasts.ok(data ? `${plural(data, 'despesa fixa lançada', 'despesas fixas lançadas')} em ${nomeMes(mes)}.` : 'As despesas fixas deste mês já estavam lançadas.')
     carregar()
   }
-  async function marcarPago(d) {
-    const pago = !d.pago
-    const hoje = new Date(); hoje.setMinutes(hoje.getMinutes() - hoje.getTimezoneOffset())
-    const { error } = await supabase.from('despesas').update({ pago, pago_em: pago ? hoje.toISOString().slice(0, 10) : null }).eq('id', d.id)
-    if (error) return toasts.erro(mensagemErro(error))
-    carregar()
+  async function pagarHoje(d) {
+    try {
+      const banco = await pagarDespesaHoje(d)
+      toasts.ok(`${d.descricao}: paga hoje${banco ? ` · saiu do ${banco}` : ' · em dinheiro (nenhum banco cadastrado)'}.`)
+      carregar()
+    } catch (e) { toasts.erro(mensagemErro(e)) }
+  }
+  async function desfazerPagamento(d) {
+    if (!confirm(`Desfazer o pagamento de “${d.descricao}”? Volta para "a pagar"${d.pago_conta_bancaria_id ? ' e o valor volta para o saldo do banco' : ''}.`)) return
+    try { await desfazerPagamentoDespesa(d); toasts.ok('Pagamento desfeito.'); carregar() } catch (e) { toasts.erro(mensagemErro(e)) }
   }
   function exportar() {
     baixarArquivo(gerarCSV(meses, [
@@ -156,7 +169,7 @@ export default function Financeiro({ toasts, irPara }) {
             <div className="card"><small>Lucro bruto</small><strong>{moeda(atual.lucroBruto)}</strong>
               <span>vendas − custo das peças ({moeda(atual.cmv)}) · margem {pct(margemBruta)}</span></div>
             <div className="card"><small>Despesas da loja</small><strong>{moeda(atual.despesas)}</strong>
-              <span>{aPagar > 0 ? `${moeda(aPagar)} ainda a pagar` : 'tudo pago'}</span><Var a={atual.despesas} b={anterior.despesas} inverso /></div>
+              <span>{aPagar > 0 ? `${moeda(aPagar)} ainda a pagar` : 'tudo pago'}{jurosMes > 0 && <> · <b className="txt-erro">{moeda(jurosMes)} de juros</b></>}</span><Var a={atual.despesas} b={anterior.despesas} inverso /></div>
             <div className={'card ' + (atual.lucroLiquido >= 0 ? 'alerta-ok' : 'alerta-ruim')}><small>Lucro líquido</small>
               <strong>{atual.lucroLiquido < 0 ? '− ' : ''}{moeda(Math.abs(atual.lucroLiquido))}</strong>
               <span>{atual.lucroLiquido >= 0 ? 'sobrou' : 'prejuízo'} · margem {pct(atual.vendas ? atual.lucroLiquido / atual.vendas : NaN)}</span>
@@ -242,9 +255,23 @@ export default function Financeiro({ toasts, irPara }) {
                         <td data-r="Data">{dataCurta(d.data)}</td>
                         <td data-r="Descrição" className="col-desc">{d.descricao}{d.fixa_id && <span className="cat">fixa</span>}{d.observacao && <small className="sub">{d.observacao}</small>}</td>
                         <td data-r="Categoria">{d.categoria}</td>
-                        <td data-r="Valor" className="num"><b>{moeda(d.valor)}</b></td>
-                        <td data-r="Pago">
-                          <label className="check"><input type="checkbox" checked={d.pago} onChange={() => marcarPago(d)} /> {d.pago ? `pago${d.pago_em ? ' ' + dataCurta(d.pago_em) : ''}` : 'a pagar'}</label>
+                        <td data-r="Valor" className="num"><b>{moeda(d.valor)}</b>
+                          {Number(d.juros) > 0 && <small className="sub txt-erro">+ juros {moeda(d.juros)}</small>}</td>
+                        <td data-r="Pago" className="col-pagamento">
+                          {d.pago ? (
+                            <div className="pagamento-feito">
+                              <span className="txt-ok-escuro">pago{d.pago_em ? ' ' + dataCurta(d.pago_em) : ''}
+                                <small className="sub">{d.pago_conta_bancaria_id ? nomeBanco(d.pago_conta_bancaria_id) : 'sem banco'}</small></span>
+                              <button className="btn mini" onClick={() => setPagando(d)}>Alterar</button>
+                              <button className="btn mini perigo" onClick={() => desfazerPagamento(d)} title="Desfazer pagamento">Desfazer</button>
+                            </div>
+                          ) : (
+                            <div className="pagamento-feito">
+                              <span className={d.data < hojeISO() ? 'txt-erro' : 'txt-sub'}>{d.data < hojeISO() ? 'vencida' : 'a pagar'}</span>
+                              <button className="btn mini primario" onClick={() => pagarHoje(d)} title={`Paga com a data de hoje, saindo do ${bancos[0]?.nome || 'banco padrão'}`}>Paguei hoje</button>
+                              <button className="btn mini" onClick={() => setPagando(d)} title="Escolher banco, data e juros">Pagar…</button>
+                            </div>
+                          )}
                         </td>
                         <td className="acoes"><button className="btn mini" onClick={() => setEditando(d)}>Editar</button></td>
                       </tr>
@@ -264,6 +291,7 @@ export default function Financeiro({ toasts, irPara }) {
       {gerenciar === 'fixas' && <DespesasFixas fixas={fixas} categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
       {relatorio && <RelatorioPDF toasts={toasts} mes={mes} aoFechar={() => setRelatorio(false)} />}
       {calendario && <CalendarioContas toasts={toasts} aoFechar={() => setCalendario(false)} />}
+      {pagando && <PagarDespesa despesa={pagando} toasts={toasts} aoFechar={() => setPagando(null)} aoSalvar={() => { setPagando(null); carregar() }} />}
       {gerenciar === 'categorias' && <Categorias categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
     </section>
   )

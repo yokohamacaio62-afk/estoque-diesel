@@ -83,6 +83,15 @@ begin
     raise exception 'Os recebimentos % (de contas de verdade) entraram num banco de teste. Estorne-os em Contas a receber e rode de novo. Nada foi apagado.', v_mistas;
   end if;
 
+  -- despesa DE VERDADE paga com banco de teste (v22): avisa e para
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'despesas' and column_name = 'pago_conta_bancaria_id') then
+    select string_agg(d.descricao || ' (' || to_char(d.data, 'DD/MM') || ')', ', ') into v_mistas from public.despesas d
+     where d.pago_conta_bancaria_id = any (b) and d.descricao not like '[TESTE]%';
+    if v_mistas is not null then
+      raise exception 'As despesas % (de verdade) foram pagas com um banco de teste. Desfaça o pagamento delas no Financeiro e rode de novo. Nada foi apagado.', v_mistas;
+    end if;
+  end if;
+
   -- ordem: o que depende primeiro
   delete from public.cotacoes where id = any (ct);                         -- itens vão junto
   get diagnostics n = row_count; insert into teste_resumo values ('Orçamentos', n);

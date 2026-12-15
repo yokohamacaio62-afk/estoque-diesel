@@ -20,6 +20,7 @@ import { LOJA } from './config.js'
 import { tx, ESCURO, CINZA, VERDE, VERMELHO, FUNDO } from './pdfBase.js'
 import { moeda, qtd, quando, dataCurta, periodoISO, nomePagamento, FORMAS_PAGAMENTO, plural, pct } from './util.js'
 import { carregarPosicao } from './contas.js'
+import { totalDespesa } from './despesas.js'
 
 const m = (v) => tx(moeda(v))
 const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))
@@ -27,7 +28,7 @@ const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))
 export async function gerarRelatorioPDF({ de, ate }) {
   // ---------- dados
   const [ini, fim] = periodoISO(de, ate)
-  const [vendas, despesas, pedidosInteiros, boletos, recebimentos, posicao] = await Promise.all([
+  const [vendas, despesas, pedidosInteiros, boletos, recebimentos, posicao, bancos] = await Promise.all([
     buscarTudo(() => supabase.from('vendas')
       .select('id, criado_em, subtotal, desconto, total, forma_pagamento, vencimento, clientes(nome), ' +
         'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +
@@ -39,25 +40,28 @@ export async function gerarRelatorioPDF({ de, ate }) {
       .select('id, pago_em, valor_pago, fornecedores(nome), banco_pago:contas_bancarias(nome)')
       .not('pago_em', 'is', null).not('pago_conta_bancaria_id', 'is', null).gte('pago_em', de).lte('pago_em', ate).order('pago_em')),
     buscarTudo(() => supabase.from('pedido_parcelas')
-      .select('numero, pago_em, valor_pago, banco:contas_bancarias(nome), pedidos_compra(id, numero_nota, fornecedores(nome))')
+      .select('numero, valor, pago_em, valor_pago, banco:contas_bancarias(nome), pedidos_compra(id, numero_nota, fornecedores(nome))')
       .not('pago_em', 'is', null).gte('pago_em', de).lte('pago_em', ate).order('pago_em')).catch(() => []), // sem a v21: sem boletos
     buscarTudo(() => supabase.from('recebimentos')
       .select('valor, forma, recebido_em, banco:contas_bancarias(nome), contas_receber(venda_id, clientes(nome))')
       .gte('recebido_em', de).lte('recebido_em', ate).order('recebido_em')),
     carregarPosicao(),
+    buscarTudo(() => supabase.from('contas_bancarias').select('id, nome')),
   ])
+  const nomeBanco = Object.fromEntries(bancos.map((b) => [b.id, b.nome]))
 
   // ---------- contas
   const pedidos = [
     ...pedidosInteiros.map((p) => ({ pago_em: p.pago_em, ref: `#${p.id}`, fornecedor: p.fornecedores?.nome, banco: p.banco_pago?.nome, valor_pago: p.valor_pago })),
     ...boletos.map((b) => ({ pago_em: b.pago_em, fornecedor: b.pedidos_compra?.fornecedores?.nome, banco: b.banco?.nome, valor_pago: b.valor_pago,
-      ref: `#${b.pedidos_compra?.id} bol. ${b.pedidos_compra?.numero_nota ? `${b.pedidos_compra.numero_nota}/${b.numero}` : b.numero}` })),
+      ref: `#${b.pedidos_compra?.id} bol. ${b.pedidos_compra?.numero_nota ? `${b.pedidos_compra.numero_nota}/${b.numero}` : b.numero}`
+        + (Number(b.valor_pago) > Number(b.valor) ? ` (juros ${moeda(Number(b.valor_pago) - Number(b.valor))})` : '') })),
   ].sort((a, b) => (a.pago_em < b.pago_em ? -1 : a.pago_em > b.pago_em ? 1 : 0))
   const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
   const cmv = vendas.reduce((s, v) => s + v.venda_itens.reduce((x, i) => x + Number(i.quantidade) * Number(i.custo_unitario || 0), 0), 0)
   const bruto = fat - cmv
-  const totDesp = despesas.reduce((s, d) => s + Number(d.valor), 0)
-  const despPagas = despesas.filter((d) => d.pago).reduce((s, d) => s + Number(d.valor), 0)
+  const totDesp = despesas.reduce((s, d) => s + totalDespesa(d), 0)       // valor + juros (v22)
+  const despPagas = despesas.filter((d) => d.pago).reduce((s, d) => s + totalDespesa(d), 0)
   const liquido = bruto - totDesp
   const totRec = recebimentos.reduce((s, r) => s + Number(r.valor), 0)
   const totForn = pedidos.reduce((s, p) => s + Number(p.valor_pago), 0)
@@ -71,7 +75,7 @@ export async function gerarRelatorioPDF({ de, ate }) {
   const porCategoria = {}
   despesas.forEach((d) => {
     porCategoria[d.categoria] = porCategoria[d.categoria] || { n: 0, total: 0 }
-    porCategoria[d.categoria].n++; porCategoria[d.categoria].total += Number(d.valor)
+    porCategoria[d.categoria].n++; porCategoria[d.categoria].total += totalDespesa(d)
   })
 
   // ---------- documento
@@ -198,10 +202,12 @@ export async function gerarRelatorioPDF({ de, ate }) {
     autoTable(doc, {
       ...base, startY: y,
       head: [['Data', 'Descrição', 'Categoria', 'Valor', 'Situação']],
-      columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 38 }, 3: { halign: 'right', cellWidth: 26 }, 4: { cellWidth: 32 } },
+      columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 34 }, 3: { halign: 'right', cellWidth: 26 }, 4: { cellWidth: 40 } },
       body: despesas.map((d) => [
-        dataCurta(d.data), tx(d.descricao + (d.observacao ? ` (${d.observacao})` : '')), tx(d.categoria), m(d.valor),
-        { content: d.pago ? `pago ${dataCurta(d.pago_em)}` : 'a pagar', styles: { textColor: d.pago ? VERDE : VERMELHO } },
+        dataCurta(d.data), tx(d.descricao + (d.observacao ? ` (${d.observacao})` : '')), tx(d.categoria),
+        Number(d.juros) > 0 ? tx(`${moeda(totalDespesa(d))}\n(juros ${moeda(d.juros)})`) : m(d.valor),
+        { content: tx(d.pago ? `pago ${dataCurta(d.pago_em)}${d.pago_conta_bancaria_id ? ' · ' + (nomeBanco[d.pago_conta_bancaria_id] || 'banco') : ''}` : 'a pagar'),
+          styles: { textColor: d.pago ? VERDE : VERMELHO } },
       ]).concat([[{ content: 'Total', colSpan: 3, styles: { fontStyle: 'bold', halign: 'right' } }, { content: m(totDesp), styles: { fontStyle: 'bold' } }, '']]),
     })
     y = proxY(10)

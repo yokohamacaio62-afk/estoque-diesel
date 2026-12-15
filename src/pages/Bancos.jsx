@@ -166,7 +166,7 @@ function BancoForm({ banco, toasts, aoFechar, aoSalvar }) {
 }
 
 // Extrato do banco: movimentos desde o saldo inicial, com saldo linha a linha, e lançamentos avulsos.
-const ORIGENS = { venda: 'Venda (Pix)', recebimento: 'Conta a receber (Pix)', pedido: 'Pedido de compra', boleto: 'Boleto de fornecedor', lancamento: 'Lançamento' }
+const ORIGENS = { venda: 'Venda (Pix)', recebimento: 'Conta a receber (Pix)', pedido: 'Pedido de compra', boleto: 'Boleto de fornecedor', despesa: 'Despesa', lancamento: 'Lançamento' }
 
 function Extrato({ banco, toasts, aoFechar, aoMudar }) {
   const [movs, setMovs] = useState(null)

@@ -58,6 +58,7 @@ estoque-diesel/
 │   │   ├── bancos.js         ← lista de bancos e saldos (usado em várias telas)
 │   │   ├── rota.js           ← endereço por tela (#/balcao): F5 e "voltar" funcionam
 │   │   ├── contas.js         ← contas a pagar × a receber e o calendário de contas (por dia)
+│   │   ├── despesas.js       ← pagar despesa (banco, data, juros) e "Paguei hoje"
 │   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
 │   │   ├── gerarCalendarioPDF.js ← calendário de contas a pagar / a receber em PDF
 │   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor)
@@ -77,7 +78,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v21). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v22). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha
@@ -98,7 +99,7 @@ estoque-diesel/
 | Clientes | `pages/Clientes.jsx` (+ `ClienteForm`, `SeletorCliente`) | todos |
 | Contas a receber | `pages/ContasReceber.jsx` | todos |
 | Movimentações | `pages/Movimentacoes.jsx` | todos |
-| Financeiro | `pages/financeiro/` (+ `Graficos.jsx`, `RelatorioPDF.jsx`, `CalendarioContas.jsx`) | admin |
+| Financeiro | `pages/financeiro/` (+ `Graficos.jsx`, `RelatorioPDF.jsx`, `CalendarioContas.jsx`, `PagarDespesa.jsx`) | admin |
 | Bancos | `pages/Bancos.jsx` (+ `lib/bancos.js`) | admin |
 | Pedidos de compra | `pages/pedidos/` | admin |
 | Fornecedores | `pages/Fornecedores.jsx` | admin |

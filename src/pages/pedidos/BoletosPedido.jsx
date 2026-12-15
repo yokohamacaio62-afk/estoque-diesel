@@ -64,7 +64,9 @@ export default function BoletosPedido({ pedido: p, valorSugerido, toasts, aoMuda
                     <td data-r="Vencimento" className={atrasado ? 'txt-erro' : ''}>{dataCurta(b.vencimento)}{atrasado && <small className="sub">atrasado</small>}</td>
                     <td data-r="Valor" className="num"><b>{moeda(b.valor)}</b></td>
                     <td data-r="Situação">{b.pago_em
-                      ? <span className="txt-ok-escuro">pago {dataCurta(b.pago_em)} · {moeda(b.valor_pago)}{b.banco?.nome ? ` · ${b.banco.nome}` : ''}</span>
+                      ? <span className="txt-ok-escuro">pago {dataCurta(b.pago_em)} · {moeda(b.valor_pago)}{b.banco?.nome ? ` · ${b.banco.nome}` : ''}
+                        {Number(b.valor_pago) > Number(b.valor) && <small className="sub txt-erro">juros {moeda(Number(b.valor_pago) - Number(b.valor))}</small>}
+                        {Number(b.valor_pago) < Number(b.valor) && <small className="sub">desconto {moeda(Number(b.valor) - Number(b.valor_pago))}</small>}</span>
                       : <span className="txt-erro">a pagar</span>}</td>
                     <td className="acoes">{b.pago_em
                       ? <button className="btn mini perigo" onClick={() => desfazer(b)}>Desfazer</button>
