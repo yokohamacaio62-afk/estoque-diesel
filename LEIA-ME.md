@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
-3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v20):
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v21):
    ```
    npm install
    npx supabase login
@@ -418,6 +418,29 @@ npx supabase db push --remote=ID_DA_LOJA
 ```
 Sem a v20, o **Baixar Excel** funciona, mas o **WhatsApp (Excel)** avisa que falta aplicar a atualização.
 
+## Atualização V21: boletos do pedido, calendário de contas e "voltar para rascunho"
+
+**Pedido de compra**
+- **Voltar para rascunho:** no pedido **Enviado** aparece o botão **Voltar para rascunho** (desfaz o "Marcar enviado" feito sem querer; dá para editar e enviar de novo). Só aparece se o pedido ainda não tem boleto nem pagamento.
+- **Nota e boletos:** no pedido enviado ou recebido, **Lançar boletos**: nº da nota, total, quantos boletos, 1º vencimento e de quantos em quantos dias. O sistema divide o valor (os centavos que sobram vão no último) e cada boleto pode ser ajustado (data e valor). Ficam como `46190/1`, `46190/2`...
+- Cada boleto tem **Pagar** (escolhe o banco; sai do saldo e aparece no extrato como "Boleto de fornecedor") e **Desfazer**. Quando o último é pago, o pedido fica pago. Pedido com boletos não tem mais o "Pagar pedido" inteiro; pedido sem boletos continua igual.
+- Na lista de pedidos aparece "2 boletos a pagar · próximo 04/01". No Painel, os boletos que vencem em 7 dias entram em "Contas a pagar". Pagamentos de boleto vão para **Alterações**.
+
+**Financeiro › Calendário de contas** (botão novo, ao lado de "Relatório PDF")
+- Mostra o que vence em cada dia, igual ao relatório do sistema antigo: **Contas a pagar** e **Contas a receber** em abas separadas, com o **total do dia** e o **acumulado**.
+- Período: **Semana que vem** (segunda a domingo, já vem escolhida), Esta semana, Próximos 30 dias ou as datas que quiser.
+- A pagar = despesas em aberto + boletos de fornecedor + **despesas fixas do mês que ainda não foram lançadas** (aparecem em itálico, "prevista"). A receber = contas a receber em aberto (o que falta de cada uma).
+- Contas **vencidas antes do período** aparecem num aviso; marque a caixa para incluí-las.
+- **PDF para imprimir:** "PDF contas a pagar", "PDF contas a receber" ou "PDF os dois" (cada parte numa página, com o resumo e a diferença no fim).
+- O relatório financeiro em PDF passou a listar também os boletos pagos em "Pagamentos a fornecedores".
+
+**Banco (migração v21):** primeiro no teste, depois na loja:
+```
+npx supabase db push --remote=ID_DO_TESTE
+npx supabase db push --remote=ID_DA_LOJA
+```
+Sem a v21, o calendário funciona (sem boletos), mas **Lançar boletos** avisa que falta aplicar a atualização.
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -446,7 +469,7 @@ Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
 
 ```
-supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v20)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v21)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
 src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos

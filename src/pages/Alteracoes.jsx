@@ -11,15 +11,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import { quando, moeda, normalizar, gerarCSV, baixarArquivo, plural, diasAtrasISO, hojeISO, periodoISO, dataCurta } from '../lib/util.js'
 
-export const TABELAS = { produtos: 'Peça', clientes: 'Cliente', contas_bancarias: 'Banco', perfis: 'Equipe' }
+export const TABELAS = { produtos: 'Peça', clientes: 'Cliente', contas_bancarias: 'Banco', perfis: 'Equipe', pedido_parcelas: 'Boleto' }
 export const CAMPOS = {
   codigo: 'Código', descricao: 'Descrição', custo: 'Custo', preco_venda: 'Preço de venda',
   estoque_minimo: 'Estoque mínimo', ativo: 'Ativo', prazo_liberado: 'Venda a prazo liberada',
   prazo_dias: 'Prazo (dias)', limite_credito: 'Limite de crédito', vendedor_id: 'Vendedor',
   nome: 'Nome', saldo_inicial: 'Saldo inicial', saldo_inicial_em: 'Data do saldo inicial',
   padrao: 'Banco padrão', papel: 'Papel', '(excluído)': 'Excluído',
+  vencimento: 'Vencimento', valor: 'Valor', pago_em: 'Pago em', valor_pago: 'Valor pago', conta_bancaria_id: 'Banco do pagamento',
 }
-const DINHEIRO = ['custo', 'preco_venda', 'limite_credito', 'saldo_inicial']
+const DINHEIRO = ['custo', 'preco_venda', 'limite_credito', 'saldo_inicial', 'valor', 'valor_pago']
 const PAPEIS = { admin: 'Administrador', funcionario: 'Funcionário' }
 
 // Mostra o valor guardado (texto) do jeito que a pessoa entende
@@ -30,7 +31,8 @@ export function mostrarValor(campo, v, nomes = {}) {
   if (v === 'false') return 'Não'
   if (campo === 'vendedor_id') return nomes[v] || 'outro usuário'
   if (campo === 'papel') return PAPEIS[v] || v
-  if (campo === 'saldo_inicial_em') return dataCurta(v)
+  if (['saldo_inicial_em', 'vencimento', 'pago_em'].includes(campo)) return dataCurta(v)
+  if (campo === 'conta_bancaria_id') return `banco nº ${v}`
   return v
 }
 
@@ -102,6 +104,7 @@ export default function Alteracoes({ toasts }) {
           <option value="clientes">Clientes</option>
           <option value="contas_bancarias">Bancos</option>
           <option value="perfis">Equipe</option>
+          <option value="pedido_parcelas">Boletos</option>
         </select>
         <input className="busca" type="search" placeholder="Filtrar por peça, cliente, campo ou funcionário…"
           value={busca} onChange={(e) => setBusca(e.target.value)} />

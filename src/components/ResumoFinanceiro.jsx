@@ -27,7 +27,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
     const hoje = hojeISO()
     const mesISO = hoje.slice(0, 7)
     try {
-      const [vendas, despMes, contas, cot, receber] = await Promise.all([
+      const [vendas, despMes, contasDesp, cot, receber, boletos] = await Promise.all([
         buscarTudo(() => supabase.from('vendas').select('total, venda_itens(quantidade, custo_unitario)')
           .eq('status', 'concluida').gte('criado_em', ini.toISOString())),
         buscarTudo(() => supabase.from('despesas').select('valor').gte('data', mesISO + '-01').lt('data', somaMesISO(mesISO) + '-01')),
@@ -36,8 +36,20 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
         // contas a receber vencidas ou vencendo nos próximos 7 dias (v8); se não existir, fica vazio
         supabase.from('contas_receber').select('id, venda_id, valor, valor_pago, vencimento, clientes(nome)')
           .eq('status', 'aberta').lte('vencimento', somaDias(hoje, 7)).order('vencimento'),
+        // boletos de fornecedor vencidos ou vencendo nos próximos 7 dias (v21); se não existir, fica vazio
+        supabase.from('pedido_parcelas').select('id, numero, vencimento, valor, pedidos_compra(id, status, numero_nota, fornecedores(nome))')
+          .is('pago_em', null).lte('vencimento', somaDias(hoje, 7)).order('vencimento'),
       ])
-      if (contas.error) throw contas.error
+      if (contasDesp.error) throw contasDesp.error
+      const contas = {
+        data: [
+          ...(contasDesp.data || []),
+          ...(boletos.data || []).filter((b) => b.pedidos_compra && b.pedidos_compra.status !== 'cancelado').map((b) => ({
+            id: 'b' + b.id, boleto: true, data: b.vencimento, valor: b.valor,
+            descricao: `Boleto ${b.pedidos_compra.numero_nota ? `${b.pedidos_compra.numero_nota}/${b.numero}` : `#${b.pedidos_compra.id} parcela ${b.numero}`} · ${b.pedidos_compra.fornecedores?.nome || 'fornecedor'}`,
+          })),
+        ].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)),
+      }
       const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
       const cmv = vendas.reduce((s, v) => s + v.venda_itens.reduce((x, i) => x + Number(i.quantidade) * Number(i.custo_unitario), 0), 0)
       const despesas = despMes.reduce((s, d) => s + Number(d.valor), 0)
@@ -119,7 +131,9 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
                 <li key={c.id}>
                   <div>{c.descricao}<Vence data={c.data} hoje={r.hoje} /></div>
                   <b>{moeda(c.valor)}</b>
-                  <button className="btn mini" onClick={() => pagar(c)}>Paguei</button>
+                  {c.boleto
+                    ? <button className="btn mini" onClick={() => irPara('pedidos')} title="Pague o boleto no pedido de compra">Pedido</button>
+                    : <button className="btn mini" onClick={() => pagar(c)}>Paguei</button>}
                 </li>
               ))}
             </ul>

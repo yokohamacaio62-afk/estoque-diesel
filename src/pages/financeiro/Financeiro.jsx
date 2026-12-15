@@ -6,6 +6,8 @@
  * - Ponto de equilíbrio = despesas ÷ margem bruta.
  * - Cartões CONTAS A RECEBER / A PAGAR / DIFERENÇA (components/PosicaoContas.jsx).
  * - Botão RELATÓRIO PDF: semana, mês ou período livre (components/RelatorioPDF.jsx).
+ * - Botão CALENDÁRIO DE CONTAS: a pagar e a receber por dia (padrão: semana que vem), com PDF
+ *   (components/CalendarioContas.jsx).
  * - DespesaForm.jsx (lançar/editar despesa), DespesasFixas.jsx (lançadas todo mês pelo botão
  *   "Lançar fixas do mês" → função lancar_despesas_fixas() do banco) e Categorias.jsx.
  */
@@ -13,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
 import PosicaoContas from '../../components/PosicaoContas.jsx'
 import RelatorioPDF from '../../components/RelatorioPDF.jsx'
+import CalendarioContas from '../../components/CalendarioContas.jsx'
 import { BarrasAgrupadas, BarrasComSinal, BarrasHorizontais, COR } from '../../components/Graficos.jsx'
 import { moeda, plural, gerarCSV, baixarArquivo, dataCurta, pct } from '../../lib/util.js'
 import { DespesaForm } from './DespesaForm.jsx'
@@ -44,6 +47,7 @@ export default function Financeiro({ toasts, irPara }) {
   const [editando, setEditando] = useState(null)    // despesa | 'nova'
   const [gerenciar, setGerenciar] = useState(null)  // 'fixas' | 'categorias'
   const [relatorio, setRelatorio] = useState(false)
+  const [calendario, setCalendario] = useState(false)
 
   const inicio12 = somaMes(mes, -11)
   const fimExcl = somaMes(mes, 1)
@@ -134,6 +138,7 @@ export default function Financeiro({ toasts, irPara }) {
       <header className="topo-pagina">
         <div><h1>Financeiro</h1><p className="sub-titulo">Vendas, custos, despesas da loja e lucro de verdade</p></div>
         <div className="botoes-topo seletor-mes">
+          <button className="btn" onClick={() => setCalendario(true)}>Calendário de contas</button>
           <button className="btn primario" onClick={() => setRelatorio(true)}>Relatório PDF</button>
           <button className="btn" onClick={() => setMes(somaMes(mes, -1))} aria-label="Mês anterior">‹</button>
           <strong>{nomeMes(mes)}</strong>
@@ -258,6 +263,7 @@ export default function Financeiro({ toasts, irPara }) {
       )}
       {gerenciar === 'fixas' && <DespesasFixas fixas={fixas} categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
       {relatorio && <RelatorioPDF toasts={toasts} mes={mes} aoFechar={() => setRelatorio(false)} />}
+      {calendario && <CalendarioContas toasts={toasts} aoFechar={() => setCalendario(false)} />}
       {gerenciar === 'categorias' && <Categorias categorias={categorias} toasts={toasts} aoFechar={() => setGerenciar(null)} recarregar={carregar} />}
     </section>
   )

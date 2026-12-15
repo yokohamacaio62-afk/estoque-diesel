@@ -60,6 +60,11 @@ begin
    where x.observacao like 'DADOS DE TESTE%' or x.fornecedor_id = any (f) or x.pago_conta_bancaria_id = any (b)
       or (exists (select 1 from public.pedido_itens i where i.pedido_id = x.id and i.produto_id = any (p))
           and not exists (select 1 from public.pedido_itens i where i.pedido_id = x.id and not (i.produto_id = any (p))));
+  -- boleto (v21) pago com banco de teste: o pedido vai junto
+  if to_regclass('public.pedido_parcelas') is not null then
+    select coalesce(array_agg(distinct x), '{}') into pd
+      from (select unnest(pd) union select pp.pedido_id from public.pedido_parcelas pp where pp.conta_bancaria_id = any (b)) t(x);
+  end if;
 
   -- pedido de fornecedor de teste que JÁ RECEBEU peça de verdade (mexeu no estoque real): avisa e para
   select string_agg('#' || x.id, ', ' order by x.id) into v_mistas from public.pedidos_compra x

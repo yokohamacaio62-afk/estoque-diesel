@@ -5,7 +5,9 @@
  * - Marcador: Urgente / Aguardando complemento / Produtos em falta, com data (aparece na lista).
  * - ReceberPedido: função do banco receber_pedido() dá entrada no estoque; o custo que entra já soma
  *   o IMPOSTO (%) de cada peça, e o NCM informado vai para o cadastro da peça.
- * - PagarPedido: função pagar_pedido() debita do banco escolhido (aparece no extrato).
+ * - PagarPedido.jsx: função pagar_pedido() debita do banco escolhido (aparece no extrato).
+ * - BoletosPedido.jsx (v21): nº da nota e boletos com vencimento; paga boleto por boleto.
+ * - Pedido "Enviado" pode voltar para Rascunho (desfaz o "Marcar enviado"), se não tiver boleto nem pagamento.
  * WhatsApp (PDF / Excel): guarda o arquivo na pasta privada "pedidos-pdf" (Supabase Storage) e abre a
  * conversa do FORNECEDOR com a mensagem e o LINK do arquivo, que vence em DIAS_LINK_PDF dias. É só enviar.
  * (O WhatsApp não deixa um site anexar arquivo e escolher o contato ao mesmo tempo; por isso, link.)
@@ -15,9 +17,10 @@ import { supabase, mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/Modal.jsx'
 import { LOJA } from '../../lib/config.js'
 import { moeda, qtd, quando, lerNumero, escHTML, imprimirHTML, hojeISO, dataCurta, linkWhatsApp, formatarNCM, limparNCM, diaMes } from '../../lib/util.js'
-import { useBancos, carregarSaldos } from '../../lib/bancos.js'
 import { STATUS, MARCADORES, textoMarcador, custoComImposto, textoPedido } from './comum.js'
 import { valorPedido } from '../../lib/contas.js'
+import PagarPedido from './PagarPedido.jsx'
+import BoletosPedido from './BoletosPedido.jsx'
 
 const carregarPDF = () => import('../../lib/gerarPedidoPDF.js')
 const carregarExcel = () => import('../../lib/gerarPedidoExcel.js')
@@ -42,6 +45,7 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
   const valor = valorPedido({ ...p, status: 'enviado' })
   // depois de recebido, o valor a pagar é o que chegou de verdade, já com o imposto
   const valorRecebido = valorPedido({ ...p, status: 'recebido' })
+  const temBoletos = (p.pedido_parcelas || []).length > 0
   useEffect(() => { carregarPDF().catch(() => {}); carregarExcel().catch(() => {}) }, []) // geradores prontos: o clique responde rápido
 
   // Baixa o arquivo do pedido ('pdf' ou 'excel')
@@ -97,7 +101,7 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
   }
 
   async function mudarStatus(status) {
-    const extra = status === 'enviado' ? { enviado_em: new Date().toISOString() } : {}
+    const extra = status === 'enviado' ? { enviado_em: new Date().toISOString() } : status === 'aberto' ? { enviado_em: null } : {}
     const { error } = await supabase.from('pedidos_compra').update({ status, ...extra }).eq('id', p.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(`Pedido #${p.id}: ${STATUS[status].toLowerCase()}.`)
@@ -126,7 +130,7 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
         {p.recebido_em && <div><small>Recebido</small><b>{quando(p.recebido_em)}</b></div>}
         <div><small>Valor estimado</small><b>{moeda(valor)}</b></div>
         <div><small>Pagamento</small><b>{p.pago_em
-          ? <>{moeda(p.valor_pago)} · {p.banco_pago?.nome} · {dataCurta(p.pago_em)}</>
+          ? <>{moeda(p.valor_pago)} · {temBoletos ? 'em boletos' : p.banco_pago?.nome} · {dataCurta(p.pago_em)}</>
           : p.status === 'cancelado' ? '—' : <span className="txt-erro">a pagar</span>}</b></div>
       </div>
       <div className="tabela-rolagem">
@@ -151,12 +155,16 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
         </table>
       </div>
       {p.observacao && <p className="dica">Obs.: {p.observacao}</p>}
+      <BoletosPedido pedido={p} valorSugerido={p.status === 'recebido' ? valorRecebido : valor} toasts={toasts} aoMudar={aoMudar} />
       {p.status !== 'cancelado' && <MarcadorPedido pedido={p} toasts={toasts} aoMudar={aoMudar} />}
       <div className="acoes-form quebra">
         {(p.status === 'aberto' || p.status === 'enviado') && (
           <button className="btn perigo" onClick={() => confirm('Cancelar este pedido?') && mudarStatus('cancelado')}>Cancelar pedido</button>
         )}
-        {p.pago_em && <button className="btn perigo" onClick={desfazerPagamento}>Desfazer pagamento</button>}
+        {p.status === 'enviado' && !temBoletos && !p.pago_em && (
+          <button className="btn" onClick={() => confirm('Voltar este pedido para Rascunho? (Desfaz o "Marcar enviado"; depois dá para editar e enviar de novo.)') && mudarStatus('aberto')}>Voltar para rascunho</button>
+        )}
+        {p.pago_em && !temBoletos && <button className="btn perigo" onClick={desfazerPagamento}>Desfazer pagamento</button>}
         <span className="espaco" />
         <button className="btn" onClick={imprimir}>Imprimir</button>
         <button className="btn" disabled={gerandoPDF} onClick={() => baixar('pdf')}>Baixar PDF</button>
@@ -168,7 +176,7 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
         {p.status === 'aberto' && <button className="btn" onClick={aoEditar}>Editar</button>}
         {p.status === 'aberto' && <button className="btn" onClick={() => mudarStatus('enviado')}>Marcar enviado</button>}
         {(p.status === 'aberto' || p.status === 'enviado') && <button className="btn primario entrada" onClick={() => setRecebendo(true)}>Receber mercadoria</button>}
-        {!p.pago_em && p.status !== 'cancelado' && <button className="btn primario" onClick={() => setPagando(true)}>Pagar pedido</button>}
+        {!p.pago_em && !temBoletos && p.status !== 'cancelado' && <button className="btn primario" onClick={() => setPagando(true)}>Pagar pedido</button>}
       </div>
       {pagando && <PagarPedido pedido={p} valorSugerido={p.status === 'recebido' ? valorRecebido : valor} toasts={toasts}
         aoFechar={() => setPagando(false)} aoSalvar={() => { setPagando(false); aoMudar(true) }} />}
@@ -268,63 +276,6 @@ function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
           <button type="button" className="btn primario entrada" disabled={salvando} onClick={confirmar}>{salvando ? 'Lançando…' : 'Dar entrada no estoque'}</button>
         </div>
       </div>
-    </Modal>
-  )
-}
-
-// Paga o pedido: escolhe o banco e o valor sai do saldo dele.
-function PagarPedido({ pedido, valorSugerido, toasts, aoFechar, aoSalvar }) {
-  const bancos = useBancos()
-  const [bancoId, setBancoId] = useState('')
-  const [valor, setValor] = useState(valorSugerido > 0 ? valorSugerido.toFixed(2).replace('.', ',') : '')
-  const [data, setData] = useState(hojeISO())
-  const [saldos, setSaldos] = useState({})
-  const [salvando, setSalvando] = useState(false)
-  useEffect(() => { if (!bancoId && bancos.length) setBancoId(String(bancos[0].id)) }, [bancos, bancoId])
-  useEffect(() => { carregarSaldos().then(setSaldos).catch(() => {}) }, [])
-
-  const v = Math.round(lerNumero(valor) * 100) / 100
-  const saldo = saldos[bancoId] ?? null
-  const fica = saldo !== null && v > 0 ? saldo - v : null
-
-  async function salvar(e) {
-    e.preventDefault()
-    if (!bancoId) return toasts.erro(bancos.length ? 'Escolha o banco.' : 'Cadastre um banco primeiro (menu Bancos).')
-    if (!(v > 0)) return toasts.erro('Informe o valor pago.')
-    if (fica !== null && fica < 0 && !confirm(`O saldo do banco vai ficar negativo (${moeda(fica)}). Continuar?`)) return
-    setSalvando(true)
-    const { error } = await supabase.rpc('pagar_pedido', {
-      p_pedido_id: pedido.id, p_conta_bancaria_id: Number(bancoId), p_valor: v, p_data: data,
-    })
-    setSalvando(false)
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(`Pedido #${pedido.id} pago: ${moeda(v)} saiu do banco.`)
-    aoSalvar()
-  }
-
-  return (
-    <Modal titulo={`Pagar pedido #${pedido.id} · ${pedido.fornecedores?.nome || ''}`} aoFechar={aoFechar}>
-      <form className="form" onSubmit={salvar}>
-        {!bancos.length && <p className="txt-erro pequeno">Nenhum banco cadastrado. Cadastre no menu Bancos.</p>}
-        <div className="linha-form tres">
-          <label>Banco (de onde sai o dinheiro)
-            <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-              {bancos.map((b) => <option key={b.id} value={b.id}>{b.nome}{b.padrao ? ' (padrão)' : ''}</option>)}
-            </select>
-          </label>
-          <label>Valor pago (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus /></label>
-          <label>Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
-        </div>
-        {saldo !== null && (
-          <p className="dica">Saldo do banco: <b>{moeda(saldo)}</b>{fica !== null && <> · depois do pagamento: <b className={fica < 0 ? 'txt-erro' : ''}>{moeda(fica)}</b></>}</p>
-        )}
-        <p className="dica">{pedido.status === 'recebido' ? 'Valor sugerido = o que chegou × custo.' : 'Valor sugerido = valor estimado do pedido.'} Ajuste se a nota vier diferente.</p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>Cancelar</button>
-          <button className="btn primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Confirmar pagamento'}</button>
-        </div>
-      </form>
     </Modal>
   )
 }

@@ -9,9 +9,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
-import { moeda, quando, estoqueBaixo, plural } from '../../lib/util.js'
+import { moeda, quando, estoqueBaixo, plural, diaMes } from '../../lib/util.js'
 import { STATUS, MARCADORES, SELECT_PEDIDO, sugestaoQtd, textoMarcador } from './comum.js'
-import { valorPedido } from '../../lib/contas.js'
+import { valorPedido, boletosAbertos } from '../../lib/contas.js'
+
+// "a pagar" ou, com boletos, "2 boletos a pagar · próximo 04/01"
+function textoAPagar(p) {
+  const abertos = boletosAbertos(p).sort((a, b) => (a.vencimento < b.vencimento ? -1 : 1))
+  if (!(p.pedido_parcelas || []).length) return 'a pagar'
+  return `${abertos.length} ${abertos.length === 1 ? 'boleto' : 'boletos'} a pagar · próximo ${diaMes(abertos[0]?.vencimento)}`
+}
 import { PedidoForm } from './PedidoForm.jsx'
 import { DetalhePedido } from './DetalhePedido.jsx'
 
@@ -122,8 +129,8 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
                     <td data-r="Valor" className="num">{moeda(valor)}</td>
                     <td data-r="Situação"><span className={'tag pedido-' + p.status}>{STATUS[p.status]}</span>
                       {p.status !== 'cancelado' && (p.pago_em
-                        ? <small className="sub">pago · {p.banco_pago?.nome}</small>
-                        : <small className="sub txt-erro">a pagar</small>)}</td>
+                        ? <small className="sub">pago · {p.banco_pago?.nome || 'em boletos'}</small>
+                        : <small className="sub txt-erro">{textoAPagar(p)}</small>)}</td>
                     <td data-r="Criado">{quando(p.criado_em)}</td>
                     <td className="acoes"><button className="btn mini" onClick={() => setAberto(p)}>Abrir</button></td>
                   </tr>

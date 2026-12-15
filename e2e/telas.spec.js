@@ -142,7 +142,7 @@ test('pedido de compra: o texto do WhatsApp leva o código interno da peça', as
 test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornecedor com o link', async ({ page, context, request }) => {
   await context.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'whatsapp' }))
   await page.goto('/#/pedidos')
-  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).getByRole('button', { name: 'Abrir' }).click()
+  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).first().getByRole('button', { name: 'Abrir' }).click()
   const [conversa] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('dialog').getByRole('button', { name: 'WhatsApp (PDF)' }).click(),
@@ -161,7 +161,7 @@ test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornece
 test('pedido de compra: Baixar Excel e WhatsApp (Excel) com o link da planilha', async ({ page, context, request }) => {
   await context.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'whatsapp' }))
   await page.goto('/#/pedidos')
-  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).getByRole('button', { name: 'Abrir' }).click()
+  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).first().getByRole('button', { name: 'Abrir' }).click()
   const janela = page.getByRole('dialog')
   const [download] = await Promise.all([page.waitForEvent('download'), janela.getByRole('button', { name: 'Baixar Excel' }).click()])
   expect(download.suggestedFilename()).toBe('pedido-2-freios-cia-atacado.xlsx')
@@ -174,3 +174,55 @@ test('pedido de compra: Baixar Excel e WhatsApp (Excel) com o link da planilha',
   const log = await ultimoLog(request)
   expect(log.find((l) => l.upload)?.upload).toBe('pedidos-pdf/pedido-2-freios-cia-atacado.xlsx')
 })
+
+test('pedido enviado volta para rascunho', async ({ page, request }) => {
+  await page.goto('/#/pedidos')
+  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).first().getByRole('button', { name: 'Abrir' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar para rascunho' }).click() // a confirmação é aceita no beforeEach
+  await expect(page.getByText('Pedido #2: rascunho.')).toBeVisible()
+  const log = await ultimoLog(request)
+  expect(log.find((l) => l.update === 'pedidos_compra')?.dados).toEqual({ status: 'aberto', enviado_em: null })
+})
+
+test('pedido de compra: lançar boletos da nota e pagar um boleto', async ({ page, request }) => {
+  await page.goto('/#/pedidos')
+  await page.getByRole('button', { name: 'Recebidos' }).click()
+  await page.locator('tr', { hasText: 'Distribuidora Diesel Forte' }).getByRole('button', { name: 'Abrir' }).click()
+  const detalhe = page.getByRole('dialog')
+  await detalhe.getByRole('button', { name: 'Lançar boletos' }).click()
+  const form = page.getByRole('dialog').filter({ hasText: 'Boletos do pedido #1' })
+  await form.getByLabel('Nº da nota').fill('46190')
+  await form.getByLabel('Total da nota (R$)').fill('1093,00')
+  await form.getByLabel('Quantos boletos').selectOption('2')
+  await expect(form.getByLabel('Valor do boleto 2')).toHaveValue('546,50')
+  await form.getByRole('button', { name: 'Salvar boletos' }).click()
+  await expect(page.getByText('2 boletos lançados no pedido #1.')).toBeVisible()
+  let log = await ultimoLog(request)
+  const args = log.find((l) => l.rpc === 'salvar_parcelas').args
+  expect(args.p_numero_nota).toBe('46190')
+  expect(args.p_parcelas.map((b) => b.valor)).toEqual([546.5, 546.5])
+
+  await expect(page.getByRole('dialog').getByText('46190/1')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Pagar pedido' })).toHaveCount(0) // com boletos, paga boleto por boleto
+  await page.getByRole('dialog').locator('tr', { hasText: '46190/1' }).getByRole('button', { name: 'Pagar' }).click()
+  await page.getByRole('dialog').filter({ hasText: 'Pagar boleto 46190/1' }).getByRole('button', { name: 'Confirmar pagamento' }).click()
+  await expect(page.getByText('Boleto 46190/1 pago: R$ 546,50 saiu do banco.')).toBeVisible()
+  log = await ultimoLog(request)
+  expect(log.find((l) => l.rpc === 'pagar_parcela').args).toMatchObject({ p_valor: 546.5, p_conta_bancaria_id: 1 })
+})
+
+test('financeiro: calendário de contas da semana que vem, a pagar e a receber, com PDF', async ({ page }) => {
+  await page.goto('/#/financeiro')
+  await page.getByRole('button', { name: 'Calendário de contas' }).click()
+  const cal = page.getByRole('dialog').filter({ hasText: 'Calendário de contas' })
+  await expect(cal.getByRole('button', { name: 'Semana que vem' })).toHaveClass(/ativa/)
+  await expect(cal.locator('tr', { hasText: '46190/1' })).toContainText('Freios & Cia Atacado')
+  await expect(cal.locator('tr.dia-total').first()).toContainText('acumulado')
+  await cal.getByRole('button', { name: /Contas a receber/ }).click()
+  await expect(cal.locator('.calendario-tabela, .dica').first()).toBeVisible()
+  const [download] = await Promise.all([page.waitForEvent('download'), cal.getByRole('button', { name: 'PDF contas a pagar' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^calendario-a-pagar-\d{4}-\d{2}-\d{2}-a-\d{4}-\d{2}-\d{2}\.pdf$/)
+  const [download2] = await Promise.all([page.waitForEvent('download'), cal.getByRole('button', { name: 'PDF os dois' }).click()])
+  expect(download2.suggestedFilename()).toMatch(/^calendario-contas-/)
+})
+

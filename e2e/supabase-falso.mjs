@@ -130,12 +130,22 @@ function criarDados() {
   const forn = (f) => ({ nome: f.nome, whatsapp: f.whatsapp, email: f.email, contato: f.contato })
   const pit = (id, pid, produto_id, quantidade, custo_unitario, quantidade_recebida = null) => ({ id, pedido_id: pid, produto_id, quantidade, custo_unitario, quantidade_recebida, produtos: pp(produto_id) })
   const ped = (id, f, status, dias, itens, extra = {}) => ({ id, fornecedor_id: f.id, status, observacao: null, usuario_id: ADMIN, criado_em: iso(new Date(+agora - dias * 864e5)),
-    enviado_em: status === 'aberto' ? null : iso(new Date(+agora - dias * 864e5)), recebido_em: null, pago_em: null, banco_pago: null, fornecedores: forn(f), pedido_itens: itens, ...extra })
+    enviado_em: status === 'aberto' ? null : iso(new Date(+agora - dias * 864e5)), recebido_em: null, pago_em: null, banco_pago: null, numero_nota: null,
+    fornecedores: forn(f), pedido_itens: itens, pedido_parcelas: [], ...extra })
   const pedidos_compra = [
     ped(3, fornecedores[0], 'aberto', 0.1, [pit(31, 3, 7, 3, 198), pit(32, 3, 10, 2, 980)]),
     ped(2, fornecedores[1], 'enviado', 2, [pit(21, 2, 5, 4, 289)], { observacao: 'Entregar até sexta' }),
     ped(1, fornecedores[0], 'recebido', 3, [pit(11, 1, 1, 10, 38.5, 10), pit(12, 1, 4, 6, 118, 6)], { recebido_em: iso(new Date(+agora - 864e5)) }),
+    // pedido já com 2 boletos: o 1º vence na segunda que vem (aparece no calendário da "semana que vem")
+    ped(4, fornecedores[1], 'recebido', 6, [pit(41, 4, 5, 2, 289, 2)], { recebido_em: iso(new Date(+agora - 5 * 864e5)), numero_nota: '46190' }),
   ]
+  const segundaQueVem = emDias(((8 - hoje.getDay()) % 7) || 7)
+  pedidos_compra[3].pedido_parcelas = [
+    { id: 401, pedido_id: 4, numero: 1, vencimento: segundaQueVem, valor: 289, pago_em: null, valor_pago: null, banco: null },
+    { id: 402, pedido_id: 4, numero: 2, vencimento: emDias((((8 - hoje.getDay()) % 7) || 7) + 30), valor: 289, pago_em: null, valor_pago: null, banco: null },
+  ]
+  const pedido_parcelas = pedidos_compra.flatMap((p) => p.pedido_parcelas.map((b) => ({ ...b,
+    pedidos_compra: { id: p.id, status: p.status, numero_nota: p.numero_nota, fornecedores: { nome: p.fornecedores.nome } } })))
 
   const cot = (id, cid, veid, status, itens, dias, motivo_perda = null) => {
     const its = itens.map(([pid, q], k) => ({ id: id * 10 + k, cotacao_id: id, produto_id: pid, codigo: PROD[pid].codigo, descricao: PROD[pid].descricao, quantidade: q, preco_unitario: PROD[pid].preco_venda }))
@@ -155,7 +165,7 @@ function criarDados() {
   ]
   return {
     perfis: [{ id: ADMIN, nome: 'Caio', email: 'caio@exemplo.com', papel: 'admin', ativo: true }, { id: VEND, nome: 'Marcos', email: 'marcos@exemplo.com', papel: 'funcionario', ativo: true }],
-    produtos, clientes, veiculos, vendas, movimentacoes, despesas, despesa_categorias, despesas_fixas, contas_receber, fornecedores, pedidos_compra, cotacoes,
+    produtos, clientes, veiculos, vendas, movimentacoes, despesas, despesa_categorias, despesas_fixas, contas_receber, fornecedores, pedidos_compra, cotacoes, pedido_parcelas,
     cotacao_itens: cotacoes.flatMap((c) => c.cotacao_itens), extrato_bancario, auditoria, recebimentos: [], lancamentos_bancarios: [], produto_fornecedores: [],
     contas_bancarias: [{ id: 1, nome: 'Bradesco', tipo: 'banco', padrao: true, ativo: true, saldo_inicial: 5000, saldo_inicial_em: emDias(-60) }],
   }
@@ -276,6 +286,17 @@ const servidor = http.createServer((req, res) => {
         if (!ped) return responder(res, 400, { message: 'Pedido não encontrado.' })
         for (const it of corpo.p_itens) Object.assign(ped.pedido_itens.find((i) => i.id === it.item_id) || {}, { quantidade_recebida: it.quantidade_recebida, imposto_pct: it.imposto_pct })
         Object.assign(ped, { status: 'recebido', recebido_em: new Date().toISOString() })
+        return responder(res, 200, null)
+      }
+      if (nome === 'salvar_parcelas') {
+        const ped = DB.pedidos_compra.find((x) => x.id === corpo.p_pedido_id)
+        ped.numero_nota = corpo.p_numero_nota || null
+        ped.pedido_parcelas = corpo.p_parcelas.map((b, k) => ({ id: proxId(), pedido_id: ped.id, numero: k + 1, vencimento: b.vencimento, valor: b.valor, pago_em: null, valor_pago: null, banco: null }))
+        return responder(res, 200, null)
+      }
+      if (nome === 'pagar_parcela') {
+        const ped = DB.pedidos_compra.find((x) => x.pedido_parcelas.some((b) => b.id === corpo.p_parcela_id))
+        Object.assign(ped.pedido_parcelas.find((b) => b.id === corpo.p_parcela_id), { pago_em: corpo.p_data, valor_pago: corpo.p_valor, banco: { nome: 'Bradesco' } })
         return responder(res, 200, null)
       }
       return responder(res, 200, null)

@@ -91,14 +91,15 @@ function ContasPagar({ p, toasts, irPara, aoFechar, aoMudar }) {
                   <tr key={x.id}>
                     <td data-r="Pedido" className="mono">#{x.id}</td>
                     <td data-r="Fornecedor">{x.fornecedores?.nome || '—'}</td>
-                    <td data-r="Situação">{x.status === 'recebido' ? `recebido ${dataCurta(x.recebido_em)}` : 'enviado, ainda não chegou'}</td>
+                    <td data-r="Situação">{x.status === 'recebido' ? `recebido ${dataCurta(x.recebido_em)}` : 'enviado, ainda não chegou'}
+                      {x.proximoVencimento && <small className={'sub' + (x.atrasado > 0 ? ' txt-erro' : '')}>próximo boleto {dataCurta(x.proximoVencimento)}{x.atrasado > 0 ? ' · atrasado' : ''}</small>}</td>
                     <td data-r="Valor" className="num"><b>{moeda(x.valor)}</b></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="dica">Para pagar, abra o pedido em <b>Pedidos de compra › Pagar pedido</b> e escolha o banco.
+          <p className="dica">Para pagar, abra o pedido em <b>Pedidos de compra</b> e use <b>Pagar pedido</b> (ou <b>Pagar</b> no boleto, se lançou os boletos da nota).
             Pedido antigo que já foi pago antes do sistema? Pague com uma data <b>anterior ao saldo inicial</b> do banco — assim sai da lista sem mexer no saldo.</p>
           <button className="btn" onClick={() => { aoFechar(); irPara('pedidos') }}>Ir para Pedidos de compra →</button>
         </>

@@ -8,7 +8,7 @@
  *   2. Vendas por forma de pagamento e despesas por categoria.
  *   3. Cada venda com as peças (código, descrição, quantidade, preço).
  *   4. Cada despesa (data, descrição, categoria, valor, pago ou não).
- *   5. Pedidos de compra pagos (fornecedor, banco, valor) e recebimentos de contas a receber.
+ *   5. Pagamentos a fornecedores (pedidos pagos inteiros e boletos pagos, com o banco) e recebimentos.
  *   6. Situação das contas HOJE: a receber, a pagar e a diferença.
  * Usa as bibliotecas jspdf + jspdf-autotable. Este arquivo só é baixado pelo navegador quando
  * alguém clica em "Relatório PDF" (import dinâmico), para não deixar o sistema mais pesado.
@@ -27,16 +27,20 @@ const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))
 export async function gerarRelatorioPDF({ de, ate }) {
   // ---------- dados
   const [ini, fim] = periodoISO(de, ate)
-  const [vendas, despesas, pedidos, recebimentos, posicao] = await Promise.all([
+  const [vendas, despesas, pedidosInteiros, boletos, recebimentos, posicao] = await Promise.all([
     buscarTudo(() => supabase.from('vendas')
       .select('id, criado_em, subtotal, desconto, total, forma_pagamento, vencimento, clientes(nome), ' +
         'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +
         'venda_itens(quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao))')
       .eq('status', 'concluida').gte('criado_em', ini).lt('criado_em', fim).order('criado_em')),
     buscarTudo(() => supabase.from('despesas').select('*').gte('data', de).lte('data', ate).order('data')),
+    // pedido pago de uma vez (com banco). Pedido pago em boletos entra boleto por boleto, logo abaixo.
     buscarTudo(() => supabase.from('pedidos_compra')
       .select('id, pago_em, valor_pago, fornecedores(nome), banco_pago:contas_bancarias(nome)')
-      .not('pago_em', 'is', null).gte('pago_em', de).lte('pago_em', ate).order('pago_em')),
+      .not('pago_em', 'is', null).not('pago_conta_bancaria_id', 'is', null).gte('pago_em', de).lte('pago_em', ate).order('pago_em')),
+    buscarTudo(() => supabase.from('pedido_parcelas')
+      .select('numero, pago_em, valor_pago, banco:contas_bancarias(nome), pedidos_compra(id, numero_nota, fornecedores(nome))')
+      .not('pago_em', 'is', null).gte('pago_em', de).lte('pago_em', ate).order('pago_em')).catch(() => []), // sem a v21: sem boletos
     buscarTudo(() => supabase.from('recebimentos')
       .select('valor, forma, recebido_em, banco:contas_bancarias(nome), contas_receber(venda_id, clientes(nome))')
       .gte('recebido_em', de).lte('recebido_em', ate).order('recebido_em')),
@@ -44,6 +48,11 @@ export async function gerarRelatorioPDF({ de, ate }) {
   ])
 
   // ---------- contas
+  const pedidos = [
+    ...pedidosInteiros.map((p) => ({ pago_em: p.pago_em, ref: `#${p.id}`, fornecedor: p.fornecedores?.nome, banco: p.banco_pago?.nome, valor_pago: p.valor_pago })),
+    ...boletos.map((b) => ({ pago_em: b.pago_em, fornecedor: b.pedidos_compra?.fornecedores?.nome, banco: b.banco?.nome, valor_pago: b.valor_pago,
+      ref: `#${b.pedidos_compra?.id} bol. ${b.pedidos_compra?.numero_nota ? `${b.pedidos_compra.numero_nota}/${b.numero}` : b.numero}` })),
+  ].sort((a, b) => (a.pago_em < b.pago_em ? -1 : a.pago_em > b.pago_em ? 1 : 0))
   const fat = vendas.reduce((s, v) => s + Number(v.total), 0)
   const cmv = vendas.reduce((s, v) => s + v.venda_itens.reduce((x, i) => x + Number(i.quantidade) * Number(i.custo_unitario || 0), 0), 0)
   const bruto = fat - cmv
@@ -121,7 +130,7 @@ export async function gerarRelatorioPDF({ de, ate }) {
         { content: sinal(liquido), styles: { ...destaque(liquido >= 0 ? VERDE : VERMELHO), fillColor: FUNDO, fontSize: 12 } }],
       [{ content: 'Dinheiro que entrou e saiu no período', colSpan: 2, styles: { fontStyle: 'bold', fontSize: 9, textColor: CINZA, cellPadding: { top: 4, bottom: 1, left: 2.2 } } }],
       [tx(`Recebido de contas a receber (${recebimentos.length})`), m(totRec)],
-      [tx(`Pago a fornecedores — pedidos de compra (${pedidos.length})`), m(totForn)],
+      [tx(`Pago a fornecedores — pedidos e boletos (${pedidos.length})`), m(totForn)],
     ],
   })
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(...CINZA)
@@ -199,14 +208,14 @@ export async function gerarRelatorioPDF({ de, ate }) {
   }
 
   // ---------- 5. fornecedores pagos
-  secao('Pagamentos a fornecedores (pedidos de compra)', plural(pedidos.length, 'pagamento', 'pagamentos'))
+  secao('Pagamentos a fornecedores (pedidos e boletos)', plural(pedidos.length, 'pagamento', 'pagamentos'))
   if (!pedidos.length) vazio('Nenhum pedido de compra pago no período.')
   else {
     autoTable(doc, {
       ...base, startY: y,
       head: [['Data', 'Pedido', 'Fornecedor', 'Banco', 'Valor']],
-      columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 18 }, 4: { halign: 'right', cellWidth: 28 } },
-      body: pedidos.map((p) => [dataCurta(p.pago_em), `#${p.id}`, tx(p.fornecedores?.nome || '-'), tx(p.banco_pago?.nome || '-'), m(p.valor_pago)])
+      columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 34 }, 4: { halign: 'right', cellWidth: 28 } },
+      body: pedidos.map((p) => [dataCurta(p.pago_em), tx(p.ref), tx(p.fornecedor || '-'), tx(p.banco || '-'), m(p.valor_pago)])
         .concat([[{ content: 'Total', colSpan: 4, styles: { fontStyle: 'bold', halign: 'right' } }, { content: m(totForn), styles: { fontStyle: 'bold' } }]]),
     })
     y = proxY(10)
