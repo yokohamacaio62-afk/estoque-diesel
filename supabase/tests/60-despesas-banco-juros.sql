@@ -50,3 +50,9 @@ select public.pagar_parcela((select id from public.pedido_parcelas where pedido_
 select teste.ok((select descricao like 'Boleto 777/1 · % (juros R$ 3,50)' and valor = -103.5 from public.extrato_bancario where origem = 'boleto' and conta_bancaria_id = (select id from teste.ids where nome = 'b22')),
   'boleto vencido pago com juros mostra o juros no extrato');
 \echo 'DESPESAS E JUROS OK'
+\echo '== Fornecedor com endereço (v23)'
+select teste.como('11111111-1111-1111-1111-111111111111');
+insert into public.fornecedores (nome, razao_social, cnpj, cep, logradouro, numero, bairro, cidade, uf)
+  values ('Forn V23', 'FORN V23 LTDA', '11.222.333/0001-81', '01001000', 'Praça da Sé', '100', 'Sé', 'São Paulo', 'SP');
+select teste.ok((select razao_social = 'FORN V23 LTDA' and uf = 'SP' from public.fornecedores where nome = 'Forn V23'), 'fornecedor guarda razão social e endereço');
+\echo 'FORNECEDOR OK'

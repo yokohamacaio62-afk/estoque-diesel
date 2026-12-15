@@ -196,6 +196,66 @@ export async function buscarCEP(cep) {
   }
 }
 
+// ---- CNPJ: limpar, formatar (00.000.000/0000-00), conferir os dígitos e buscar o cadastro na Receita
+export const limparCNPJ = (c) => String(c || '').replace(/\D/g, '').slice(0, 14)
+export const formatarCNPJ = (c) => {
+  const x = limparCNPJ(c)
+  if (x.length <= 2) return x
+  if (x.length <= 5) return `${x.slice(0, 2)}.${x.slice(2)}`
+  if (x.length <= 8) return `${x.slice(0, 2)}.${x.slice(2, 5)}.${x.slice(5)}`
+  if (x.length <= 12) return `${x.slice(0, 2)}.${x.slice(2, 5)}.${x.slice(5, 8)}/${x.slice(8)}`
+  return `${x.slice(0, 2)}.${x.slice(2, 5)}.${x.slice(5, 8)}/${x.slice(8, 12)}-${x.slice(12)}`
+}
+export function cnpjValido(c) {
+  const x = limparCNPJ(c)
+  if (x.length !== 14 || /^(\d)\1+$/.test(x)) return false
+  const dv = (n) => {
+    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    const r = pesos.reduce((s, p, i) => s + Number(x[i]) * p, 0) % 11
+    return r < 2 ? 0 : 11 - r
+  }
+  return dv(12) === Number(x[12]) && dv(13) === Number(x[13])
+}
+// "0113000-0000" / "1130000000" → "(11) 3000-0000"
+const formatarFone = (t) => {
+  const x = String(t || '').replace(/\D/g, '')
+  if (x.length < 10) return x
+  return `(${x.slice(0, 2)}) ${x.slice(2, x.length - 4)}-${x.slice(-4)}`
+}
+// "SAO PAULO" → "Sao Paulo" (quando não dá para pegar o nome certo pelo CEP)
+const capitalizar = (s) => String(s || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  .replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase())
+
+// Busca o cadastro da empresa pelo CNPJ (BrasilAPI: dados públicos da Receita Federal, grátis e sem chave).
+// Rua, bairro e cidade vêm do CEP (ViaCEP), que tem acentos; se o CEP falhar, usa o da Receita.
+// Devolve null se o CNPJ não existir; lança erro se o serviço não responder.
+export async function buscarCNPJ(cnpj) {
+  const x = limparCNPJ(cnpj)
+  if (!cnpjValido(x)) return null
+  const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${x}`)
+  if (r.status === 404 || r.status === 400) return null
+  if (!r.ok) throw new Error('O serviço de consulta de CNPJ não respondeu. Tente de novo em instantes.')
+  const d = await r.json()
+  const cep = limparCEP(d.cep)
+  const viaCep = cep.length === 8 ? await buscarCEP(cep) : null
+  const tipoRua = d.descricao_tipo_de_logradouro && !String(d.logradouro || '').toUpperCase().startsWith(String(d.descricao_tipo_de_logradouro).toUpperCase())
+    ? d.descricao_tipo_de_logradouro + ' ' : ''
+  return {
+    razao_social: d.razao_social || '',
+    nome_fantasia: d.nome_fantasia || '',
+    telefone: formatarFone(d.ddd_telefone_1),
+    email: String(d.email || '').toLowerCase(),
+    cep: cep ? formatarCEP(cep) : '',
+    logradouro: viaCep?.logradouro || capitalizar(tipoRua + (d.logradouro || '')),
+    numero: d.numero || '',
+    complemento: capitalizar(d.complemento || ''),
+    bairro: viaCep?.bairro || capitalizar(d.bairro || ''),
+    cidade: viaCep?.cidade || capitalizar(d.municipio || ''),
+    uf: viaCep?.uf || d.uf || '',
+    situacao: d.descricao_situacao_cadastral || '',
+  }
+}
+
 // Endereço do cliente em uma linha: "Rua X, 123 — Sala 2 — Bairro, Cidade - UF, CEP 00000-000"
 export function enderecoCliente(c) {
   if (!c) return ''

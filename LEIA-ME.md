@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
-3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v22):
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v23):
    ```
    npm install
    npx supabase login
@@ -463,6 +463,22 @@ npx supabase db push --remote=ID_DA_LOJA
 ```
 Sem a v22, **Paguei hoje** e **Pagar…** avisam que falta aplicar a atualização.
 
+## Atualização V23: cadastro pelo CNPJ (fornecedor e cliente)
+
+- **Fornecedores › Novo/Editar:** o campo **CNPJ** tem o botão **Buscar CNPJ** (igual ao CEP). Ao digitar os 14 números ele já busca sozinho e preenche **razão social**, **nome** (nome fantasia), **telefone**, **e-mail** e o **endereço completo** (CEP, rua, número, complemento, bairro, cidade e estado).
+  - Nome, telefone e e-mail só são preenchidos se estiverem vazios (não apaga o que você digitou); razão social e endereço são trocados pelos da Receita.
+  - Se a empresa não está **ativa** na Receita (baixada, suspensa…), aparece um aviso em vermelho embaixo do CNPJ.
+  - O fornecedor ganhou os campos de **endereço** e **razão social**. A lista mostra cidade e estado.
+- **Clientes:** o campo **CNPJ / CPF** também busca quando é CNPJ (14 números). CPF não tem consulta.
+- A consulta usa a **BrasilAPI** (dados públicos da Receita Federal, grátis e sem cadastro). A rua, o bairro e a cidade vêm do CEP (ViaCEP), com acento. Se o serviço estiver fora do ar, é só preencher à mão.
+
+**Banco (migração v23):** só acrescenta as colunas de endereço do fornecedor. Primeiro no teste, depois na loja:
+```
+npx supabase db push --remote=ID_DO_TESTE
+npx supabase db push --remote=ID_DA_LOJA
+```
+Sem a v23, salvar o fornecedor avisa que falta aplicar a atualização.
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -491,7 +507,7 @@ Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
 
 ```
-supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v22)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v23)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
 src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos

@@ -1,0 +1,52 @@
+/*
+ * CampoCNPJ.jsx
+ * =============
+ * Campo de CNPJ com o botão "Buscar CNPJ" (igual ao CEP): ao digitar os 14 números (ou clicar no botão),
+ * busca o cadastro da empresa na Receita (BrasilAPI) e chama aoAchar(dados) para preencher o formulário:
+ * razão social, nome fantasia, telefone, e-mail e endereço completo (lib/util.js: buscarCNPJ).
+ * - aceitaCPF: no cliente o campo também serve para CPF (só busca quando tem 14 números).
+ * - Empresa que não está ATIVA na Receita (baixada, suspensa…) mostra um aviso.
+ */
+import { useState } from 'react'
+import { limparCNPJ, formatarCNPJ, cnpjValido, buscarCNPJ } from '../lib/util.js'
+
+export default function CampoCNPJ({ rotulo = 'CNPJ', valor, aoMudar, aoAchar, toasts, aceitaCPF = false, autoFocus = false }) {
+  const [buscando, setBuscando] = useState(false)
+  const [situacao, setSituacao] = useState('')
+
+  async function buscar(v) {
+    if (limparCNPJ(v).length !== 14) return toasts.erro('Digite o CNPJ completo (14 números).')
+    if (!cnpjValido(v)) return toasts.erro('CNPJ inválido: confira os números.')
+    setBuscando(true)
+    try {
+      const d = await buscarCNPJ(v)
+      if (!d) return toasts.erro('CNPJ não encontrado na Receita. Preencha à mão.')
+      setSituacao(d.situacao)
+      aoAchar(d)
+      toasts.ok(`${d.nome_fantasia || d.razao_social}: cadastro preenchido pela Receita.`)
+    } catch (e) {
+      toasts.erro(/fetch|network|Failed/i.test(e.message || '') ? 'Sem conexão com o serviço de CNPJ. Preencha à mão ou tente de novo.' : e.message)
+    } finally { setBuscando(false) }
+  }
+
+  function mudar(e) {
+    const digitos = limparCNPJ(e.target.value)
+    // CNPJ: formata enquanto digita; no cliente, CPF (11 números) fica como a pessoa digitou
+    const v = aceitaCPF && digitos.length <= 11 ? e.target.value : formatarCNPJ(e.target.value)
+    aoMudar(v)
+    setSituacao('')
+    if (digitos.length === 14 && digitos !== limparCNPJ(valor) && cnpjValido(digitos)) buscar(digitos)
+  }
+
+  return (
+    <label>{rotulo}
+      <span className="campo-com-botao">
+        <input value={valor} onChange={mudar} inputMode="numeric" autoFocus={autoFocus} placeholder={aceitaCPF ? '00.000.000/0000-00 ou CPF' : '00.000.000/0000-00'} />
+        <button type="button" className="btn mini" disabled={buscando} onClick={() => buscar(valor)}>
+          {buscando ? 'Buscando…' : 'Buscar CNPJ'}
+        </button>
+      </span>
+      {situacao && situacao.toUpperCase() !== 'ATIVA' && <small className="txt-erro">Atenção: CNPJ {situacao.toLowerCase()} na Receita.</small>}
+    </label>
+  )
+}

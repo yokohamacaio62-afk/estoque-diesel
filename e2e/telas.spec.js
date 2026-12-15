@@ -247,3 +247,26 @@ test('financeiro: despesa "Paguei hoje" sai do banco padrão e "Pagar…" com da
   await expect(page.locator('tr', { hasText: 'Internet da loja' })).toContainText('juros R$ 5,50')
 })
 
+test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({ page, request }) => {
+  await page.route(/brasilapi\.com\.br\/api\/cnpj/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+    cnpj: '11222333000181', razao_social: 'AUTO PECAS EXEMPLO LTDA', nome_fantasia: 'PECAS EXEMPLO', ddd_telefone_1: '1130001234', email: 'COMPRAS@EXEMPLO.COM',
+    descricao_tipo_de_logradouro: 'RUA', logradouro: 'DAS FLORES', numero: '45', complemento: '', bairro: 'CENTRO', municipio: 'CAMPINAS', uf: 'SP',
+    cep: '13010000', descricao_situacao_cadastral: 'ATIVA' }) }))
+  await page.route(/viacep\.com\.br/, (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ logradouro: 'Rua das Flores', bairro: 'Centro', localidade: 'Campinas', uf: 'SP' }) }))
+  await page.goto('/#/fornecedores')
+  await page.getByRole('button', { name: /Novo fornecedor/ }).click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('CNPJ').fill('11222333000181')
+  await expect(form.getByLabel('CNPJ')).toHaveValue('11.222.333/0001-81')
+  await expect(form.getByLabel('Razão social')).toHaveValue('AUTO PECAS EXEMPLO LTDA')
+  await expect(form.getByLabel('Nome (como você chama) *')).toHaveValue('PECAS EXEMPLO')
+  await expect(form.getByLabel('Telefone')).toHaveValue('(11) 3000-1234')
+  await expect(form.getByLabel('Rua')).toHaveValue('Rua das Flores')
+  await expect(form.getByLabel('Cidade')).toHaveValue('Campinas')
+  await form.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByText('Fornecedor cadastrado.')).toBeVisible()
+  const log = await ultimoLog(request)
+  expect(log.find((l) => l.insert === 'fornecedores').linhas[0]).toMatchObject({ razao_social: 'AUTO PECAS EXEMPLO LTDA', cep: '13010000', numero: '45', uf: 'SP', email: 'compras@exemplo.com' })
+})
+

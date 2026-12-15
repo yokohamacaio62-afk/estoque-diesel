@@ -73,12 +73,12 @@ estoque-diesel/
 │   │   ├── financeiro/       ← Financeiro.jsx · DespesaForm.jsx · DespesasFixas.jsx · Categorias.jsx
 │   │   └── Painel.jsx  Pecas.jsx  Clientes.jsx  ContasReceber.jsx  Movimentacoes.jsx  Bancos.jsx
 │   │       Fornecedores.jsx  Relatorios.jsx  Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
-│   ├── components/           ← peças reutilizáveis (janelas, formulários, busca, gráficos, assistente…)
+│   ├── components/           ← peças reutilizáveis (janelas, formulários, busca, gráficos, assistente, CampoCNPJ, CamposEndereco…)
 │   └── testes/               ← testes automáticos (npm test)
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v22). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v23). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha

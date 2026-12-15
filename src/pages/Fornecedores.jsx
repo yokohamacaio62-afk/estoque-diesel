@@ -3,11 +3,15 @@
  * ================
  * FORNECEDORES (só admin): cadastro e lista das peças de cada um.
  * - linkWhatsApp(): monta o link wa.me (acrescenta 55 se o número não tiver DDI).
+ * - CNPJ (v23): ao digitar os 14 números (ou "Buscar CNPJ"), preenche razão social, telefone, e-mail e o
+ *   endereço completo pela Receita (components/CampoCNPJ.jsx). O CEP também busca a rua (CamposEndereco.jsx).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
-import { moeda, normalizar, qtd, linkWhatsApp, textoOuNulo } from '../lib/util.js'
+import CampoCNPJ from '../components/CampoCNPJ.jsx'
+import CamposEndereco from '../components/CamposEndereco.jsx'
+import { moeda, normalizar, qtd, linkWhatsApp, textoOuNulo, limparCEP, formatarCEP } from '../lib/util.js'
 
 
 export default function Fornecedores({ toasts, produtos }) {
@@ -48,7 +52,7 @@ export default function Fornecedores({ toasts, produtos }) {
             <tbody>
               {filtrados.map((f) => (
                 <tr key={f.id} className={!f.ativo ? 'inativo' : ''}>
-                  <td data-r="Fornecedor" className="col-desc"><strong>{f.nome}</strong><small className="sub">{[f.cnpj, f.cidade].filter(Boolean).join(' · ')}</small></td>
+                  <td data-r="Fornecedor" className="col-desc"><strong>{f.nome}</strong><small className="sub">{[f.cnpj, [f.cidade, f.uf].filter(Boolean).join(' - ')].filter(Boolean).join(' · ')}</small></td>
                   <td data-r="Contato">
                     {f.contato}
                     <small className="sub">
@@ -77,7 +81,19 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
   const novo = !fornecedor
   const [f, setF] = useState(() => ({
     nome: '', cnpj: '', contato: '', telefone: '', whatsapp: '', email: '', cidade: '', prazo_entrega_dias: '', observacoes: '', ativo: true,
+    razao_social: '', logradouro: '', numero: '', complemento: '', bairro: '', uf: '',
     ...Object.fromEntries(Object.entries(fornecedor || {}).map(([k, v]) => [k, v ?? ''])),
+    cep: formatarCEP(fornecedor?.cep),
+  }))
+  // CNPJ achado na Receita: razão social e endereço sempre; nome, telefone e e-mail só se estiverem vazios
+  const preencher = (d) => setF((a) => ({
+    ...a,
+    nome: a.nome.trim() ? a.nome : (d.nome_fantasia || d.razao_social),
+    razao_social: d.razao_social || a.razao_social,
+    telefone: a.telefone.trim() ? a.telefone : d.telefone,
+    email: a.email.trim() ? a.email : d.email,
+    cep: d.cep || a.cep, logradouro: d.logradouro || a.logradouro, numero: d.numero || a.numero,
+    complemento: d.complemento || a.complemento, bairro: d.bairro || a.bairro, cidade: d.cidade || a.cidade, uf: d.uf || a.uf,
   }))
   const [salvando, setSalvando] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -91,12 +107,15 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
     const dados = {
       nome: f.nome.trim(), cnpj: textoOuNulo(f.cnpj), contato: textoOuNulo(f.contato), telefone: textoOuNulo(f.telefone), whatsapp: textoOuNulo(f.whatsapp),
       email: textoOuNulo(f.email), cidade: textoOuNulo(f.cidade), prazo_entrega_dias: prazo, observacoes: textoOuNulo(f.observacoes), ativo: f.ativo,
+      razao_social: textoOuNulo(f.razao_social), cep: limparCEP(f.cep) || null, logradouro: textoOuNulo(f.logradouro), numero: textoOuNulo(f.numero),
+      complemento: textoOuNulo(f.complemento), bairro: textoOuNulo(f.bairro), uf: textoOuNulo(f.uf),
     }
     const { error } = novo
       ? await supabase.from('fornecedores').insert(dados)
       : await supabase.from('fornecedores').update(dados).eq('id', fornecedor.id)
     setSalvando(false)
-    if (error) return toasts.erro(mensagemErro(error))
+    if (error) return toasts.erro(/razao_social|logradouro|schema cache/i.test(error.message || '')
+      ? 'O banco ainda não tem o endereço do fornecedor: falta aplicar a atualização v23 (npx supabase db push).' : mensagemErro(error))
     toasts.ok(novo ? 'Fornecedor cadastrado.' : 'Fornecedor atualizado.')
     aoSalvar()
   }
@@ -113,9 +132,10 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
     <Modal titulo={novo ? 'Novo fornecedor' : fornecedor.nome} aoFechar={aoFechar} largo>
       <form className="form" onSubmit={salvar}>
         <div className="linha-form">
-          <label>Nome *<input value={f.nome} onChange={set('nome')} required autoFocus={novo} /></label>
-          <label>CNPJ<input value={f.cnpj} onChange={set('cnpj')} /></label>
+          <CampoCNPJ valor={f.cnpj} toasts={toasts} autoFocus={novo} aoMudar={(v) => setF((a) => ({ ...a, cnpj: v }))} aoAchar={preencher} />
+          <label>Nome (como você chama) *<input value={f.nome} onChange={set('nome')} required /></label>
         </div>
+        <label>Razão social<input value={f.razao_social} onChange={set('razao_social')} placeholder="vem da Receita ao buscar o CNPJ" /></label>
         <div className="linha-form tres">
           <label>Vendedor / contato<input value={f.contato} onChange={set('contato')} /></label>
           <label>Telefone<input value={f.telefone} onChange={set('telefone')} /></label>
@@ -123,9 +143,9 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
         </div>
         <div className="linha-form tres">
           <label>E-mail<input type="email" value={f.email} onChange={set('email')} /></label>
-          <label>Cidade<input value={f.cidade} onChange={set('cidade')} /></label>
           <label>Prazo de entrega (dias)<input inputMode="numeric" value={f.prazo_entrega_dias} onChange={set('prazo_entrega_dias')} /></label>
         </div>
+        <CamposEndereco f={f} setF={setF} toasts={toasts} comPais={false} />
         <label>Observações<input value={f.observacoes} onChange={set('observacoes')} placeholder="pedido mínimo, condição de pagamento…" /></label>
         {!novo && <label className="check"><input type="checkbox" checked={f.ativo} onChange={set('ativo')} /> Fornecedor ativo</label>}
 

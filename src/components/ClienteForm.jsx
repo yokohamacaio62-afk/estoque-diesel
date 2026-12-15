@@ -4,15 +4,28 @@
  * Formulários de CLIENTE (com o 1º veículo opcional) e de VEÍCULO.
  * O botão "Consultar placa" preenche marca, modelo, versão, ano, cor e combustível
  * usando a função do servidor "consulta-placa".
- * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP).
+ * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP). O CNPJ (14 números) preenche
+ * razão social, telefone, e-mail e endereço pela Receita (components/CampoCNPJ.jsx).
  * Venda a prazo (liberação, prazo e limite de crédito): só administrador altera
  * (o banco também bloqueia, ver migração supabase/migrations/20261108000000_v8_cliente_prazo_receber.sql).
  */
 import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
+import CamposEndereco from './CamposEndereco.jsx'
+import CampoCNPJ from './CampoCNPJ.jsx'
 import { supabase, mensagemErro, chamarFuncao } from '../lib/supabase.js'
 import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
-import { limparPlaca, placaValida, limparCEP, formatarCEP, buscarCEP, limparChassi, lerNumero, textoOuNulo } from '../lib/util.js'
+import { limparPlaca, placaValida, limparCEP, formatarCEP, limparChassi, lerNumero, textoOuNulo } from '../lib/util.js'
+
+// Preenche o cliente com o cadastro da Receita: nome, telefone e e-mail só se estiverem vazios; endereço inteiro.
+export const preencherPeloCNPJ = (a, d) => ({
+  ...a,
+  nome: a.nome?.trim() ? a.nome : d.razao_social,
+  telefone: a.telefone?.trim() ? a.telefone : d.telefone,
+  email: a.email?.trim() ? a.email : d.email,
+  cep: d.cep || a.cep, logradouro: d.logradouro || a.logradouro, numero: d.numero || a.numero,
+  complemento: d.complemento || a.complemento, bairro: d.bairro || a.bairro, cidade: d.cidade || a.cidade, uf: d.uf || a.uf,
+})
 
 // Busca os dados do veículo pela placa e devolve os campos do cadastro.
 async function dadosDaPlaca(placa, toasts) {
@@ -40,64 +53,6 @@ function BotaoPlaca({ placa, toasts, aoPreencher }) {
 }
 
 
-const ESTADOS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
-  'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
-
-// Campos de endereço do cliente. Ao digitar o CEP completo, busca rua, bairro, cidade e estado.
-function CamposEndereco({ f, setF, toasts }) {
-  const [buscando, setBuscando] = useState(false)
-  const set = (k) => (e) => setF((atual) => ({ ...atual, [k]: e.target.value }))
-
-  async function preencherPeloCEP(cep) {
-    if (limparCEP(cep).length !== 8) return
-    setBuscando(true)
-    const d = await buscarCEP(cep)
-    setBuscando(false)
-    if (!d) return toasts.erro('CEP não encontrado. Preencha o endereço à mão.')
-    setF((atual) => ({
-      ...atual,
-      logradouro: d.logradouro || atual.logradouro,
-      bairro: d.bairro || atual.bairro,
-      cidade: d.cidade || atual.cidade,
-      uf: d.uf || atual.uf,
-    }))
-  }
-
-  return (
-    <fieldset className="grupo">
-      <legend>Endereço</legend>
-      <label className="estreito">CEP
-        <span className="campo-com-botao">
-          <input value={f.cep} inputMode="numeric" placeholder="00000-000"
-            onChange={(e) => {
-              const cep = formatarCEP(e.target.value)
-              setF((atual) => ({ ...atual, cep }))
-              if (limparCEP(cep).length === 8 && limparCEP(cep) !== limparCEP(f.cep)) preencherPeloCEP(cep)
-            }} />
-          <button type="button" className="btn mini" disabled={buscando} onClick={() => preencherPeloCEP(f.cep)}>
-            {buscando ? 'Buscando…' : 'Buscar CEP'}
-          </button>
-        </span>
-      </label>
-      <div className="linha-form tres">
-        <label>Rua<input value={f.logradouro} onChange={set('logradouro')} placeholder="ex.: Rua Tibúrcio de Sousa" /></label>
-        <label>Número<input value={f.numero} onChange={set('numero')} /></label>
-        <label>Complemento<input value={f.complemento} onChange={set('complemento')} placeholder="sala, galpão, bloco…" /></label>
-      </div>
-      <div className="linha-form tres">
-        <label>Bairro<input value={f.bairro} onChange={set('bairro')} /></label>
-        <label>Cidade<input value={f.cidade} onChange={set('cidade')} /></label>
-        <label>Estado
-          <select value={f.uf} onChange={set('uf')}>
-            <option value="">—</option>
-            {ESTADOS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
-          </select>
-        </label>
-      </div>
-      <label className="estreito">País<input value={f.pais} onChange={set('pais')} /></label>
-    </fieldset>
-  )
-}
 
 // Cadastro / edição de cliente. Na criação, já permite cadastrar o primeiro veículo.
 export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFechar, aoSalvar }) {
@@ -191,7 +146,8 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
           <input value={f.nome} onChange={set('nome')} required autoFocus placeholder="ex.: Transportes Silva Ltda" />
         </label>
         <div className="linha-form">
-          <label>CNPJ / CPF<input value={f.documento} onChange={set('documento')} /></label>
+          <CampoCNPJ rotulo="CNPJ / CPF" aceitaCPF valor={f.documento} toasts={toasts}
+            aoMudar={(v) => setF((a) => ({ ...a, documento: v }))} aoAchar={(d) => setF((a) => preencherPeloCNPJ(a, d))} />
           <label>Inscrição estadual (IE)<input value={f.ie} onChange={set('ie')} placeholder="número ou ISENTO" /></label>
         </div>
         <div className="linha-form tres">
