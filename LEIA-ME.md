@@ -33,7 +33,7 @@ O sistema também tem estas proteções:
    - Escolha um nome (ex.: `estoque-loja`) e uma senha forte para o banco. Guarde essa senha.
    - Em **Region**, escolha **South America (São Paulo)**.
 2. Quando o projeto terminar de criar, copie o **Project ID** em **Project Settings › General**.
-3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v17):
+3. No PowerShell, dentro da pasta do projeto, crie o banco inteiro de uma vez (todas as versões, v1 → v19):
    ```
    npm install
    npx supabase login
@@ -391,6 +391,20 @@ git push --follow-tags
 - **Migrações do banco não são aplicadas por aqui.** Se a versão tem migração nova, rode `npx supabase db push --remote=…` **antes** de publicar (primeiro no teste, depois na loja).
 - Também dá para publicar o que está no `main` sem criar versão: **Actions › Publicar › Run workflow**.
 
+## Atualização V18: pedidos de compra (código, PDF no WhatsApp, marcadores, imposto e NCM)
+
+- **Código interno da peça** no texto do WhatsApp, no PDF e na impressão do pedido (ex.: `• 4 UN — DF-4471 · Disco de freio`).
+- **PDF do pedido:** botões **Baixar PDF** e **WhatsApp (PDF)**. O WhatsApp (PDF) guarda o PDF numa pasta **privada** do Supabase e abre direto a **conversa do fornecedor do pedido** com a mensagem e o **link do PDF** (o link vence em 30 dias; sem ele, ninguém abre o arquivo). É só apertar enviar. O PDF vai sem preço (o fornecedor confirma preço e prazo). O **WhatsApp (texto)** continua igual.
+- **Marcador do pedido**, um por vez, com a data que você escolher, aparecendo embaixo do fornecedor na lista: **Urgente** (vermelho), **Aguardando complemento** (azul) e **Produtos em falta** (amarelo). Pedido urgente avisa o fornecedor no texto e no PDF ("URGENTE — precisamos até 18/12").
+- **Recebimento com imposto e NCM:** cada peça tem **Imposto %** e **NCM**. O **custo final** (custo da NF + imposto) vira o custo da peça, e o valor a pagar do pedido já soma o imposto. O NCM informado vai para o cadastro da peça.
+
+**Banco (migração v18):** primeiro no teste, depois na loja:
+```
+npx supabase db push --remote=ID_DO_TESTE
+npx supabase db push --remote=ID_DA_LOJA
+```
+Cada um lista a **v18** (`…_v18_pedido_marcador_imposto.sql`) e a **v19** (`…_v19_pdf_pedidos.sql`, a pasta privada dos PDFs) e pergunta se pode aplicar. (Se você já aplicou a v18, ele lista só a v19.)
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -419,7 +433,7 @@ Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.
 
 ```
-supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v17)
+supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v19)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
 src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos

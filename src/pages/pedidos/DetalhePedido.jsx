@@ -1,24 +1,86 @@
 /*
  * DetalhePedido.jsx
  * =================
- * DETALHE DO PEDIDO: enviar por WhatsApp, imprimir, copiar texto, cancelar e:
- * - ReceberPedido: função do banco receber_pedido() dá entrada no estoque e atualiza o custo.
+ * DETALHE DO PEDIDO: PDF no WhatsApp, texto no WhatsApp, baixar PDF, imprimir, copiar, cancelar e:
+ * - Marcador: Urgente / Aguardando complemento / Produtos em falta, com data (aparece na lista).
+ * - ReceberPedido: função do banco receber_pedido() dá entrada no estoque; o custo que entra já soma
+ *   o IMPOSTO (%) de cada peça, e o NCM informado vai para o cadastro da peça.
  * - PagarPedido: função pagar_pedido() debita do banco escolhido (aparece no extrato).
+ * WhatsApp (PDF): guarda o PDF na pasta privada "pedidos-pdf" (Supabase Storage) e abre a conversa
+ * do FORNECEDOR com a mensagem e o LINK do PDF, que vence em DIAS_LINK_PDF dias. É só apertar enviar.
+ * (O WhatsApp não deixa um site anexar arquivo e escolher o contato ao mesmo tempo; por isso, link.)
  */
 import { useEffect, useState } from 'react'
 import { supabase, mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/Modal.jsx'
 import { LOJA } from '../../lib/config.js'
-import { moeda, qtd, quando, lerNumero, escHTML, imprimirHTML, hojeISO, dataCurta, linkWhatsApp } from '../../lib/util.js'
+import { moeda, qtd, quando, lerNumero, escHTML, imprimirHTML, hojeISO, dataCurta, linkWhatsApp, formatarNCM, limparNCM, diaMes } from '../../lib/util.js'
 import { useBancos, carregarSaldos } from '../../lib/bancos.js'
-import { STATUS, textoPedido } from './comum.js'
+import { STATUS, MARCADORES, textoMarcador, custoComImposto, textoPedido } from './comum.js'
+import { valorPedido } from '../../lib/contas.js'
+
+const carregarPDF = () => import('../../lib/gerarPedidoPDF.js')
+const DIAS_LINK_PDF = 30 // por quantos dias o link do PDF mandado ao fornecedor funciona
+
+function baixarFile(arquivo) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(arquivo); a.download = arquivo.name
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
 
 export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }) {
   const [recebendo, setRecebendo] = useState(false)
   const [pagando, setPagando] = useState(false)
-  const valor = p.pedido_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.custo_unitario || 0), 0)
-  // depois de recebido, o valor a pagar é o que chegou de verdade
-  const valorRecebido = p.pedido_itens.reduce((s, i) => s + Number(i.quantidade_recebida ?? i.quantidade) * Number(i.custo_unitario || 0), 0)
+  const [gerandoPDF, setGerandoPDF] = useState(false)
+  const valor = valorPedido({ ...p, status: 'enviado' })
+  // depois de recebido, o valor a pagar é o que chegou de verdade, já com o imposto
+  const valorRecebido = valorPedido({ ...p, status: 'recebido' })
+  useEffect(() => { carregarPDF().catch(() => {}) }, []) // deixa o gerador de PDF pronto (o clique responde rápido)
+
+  // Baixa o PDF do pedido
+  async function baixarPDF() {
+    setGerandoPDF(true)
+    try {
+      const { gerarPedidoPDF } = await carregarPDF()
+      const arquivo = gerarPedidoPDF(p)
+      baixarFile(arquivo)
+      toasts.ok(`PDF baixado: ${arquivo.name}`)
+    } catch (e) {
+      toasts.erro('Não consegui gerar o PDF: ' + (e?.message || e))
+    } finally { setGerandoPDF(false) }
+  }
+
+  // WhatsApp (PDF): guarda o PDF, cria o link e abre a conversa do fornecedor com a mensagem pronta
+  async function whatsappPDF() {
+    const numero = p.fornecedores?.whatsapp
+    if (!linkWhatsApp(numero)) return toasts.erro('Este fornecedor não tem WhatsApp cadastrado (Fornecedores › Editar).')
+    const janela = window.open('', '_blank') // abre já no clique (senão o navegador bloqueia a janela)
+    setGerandoPDF(true)
+    try {
+      const { gerarPedidoPDF } = await carregarPDF()
+      const arquivo = gerarPedidoPDF(p)
+      const caminho = arquivo.name // pedido-12-fornecedor.pdf (enviar de novo troca o arquivo pela versão nova)
+      const pasta = supabase.storage.from('pedidos-pdf')
+      const up = await pasta.upload(caminho, arquivo, { upsert: true, contentType: 'application/pdf' })
+      if (up.error) throw up.error
+      const { data, error } = await pasta.createSignedUrl(caminho, DIAS_LINK_PDF * 86400)
+      if (error) throw error
+      const texto = `Olá${p.fornecedores?.contato ? ' ' + p.fornecedores.contato : ''}! Segue o pedido de compra #${p.id} — ${LOJA.nome}` +
+        (p.marcador === 'urgente' ? ` (URGENTE${p.marcador_data ? `, precisamos até ${diaMes(p.marcador_data)}` : ''})` : '') +
+        `:\n${data.signedUrl}\n\nPor favor, confirme preço e prazo. Obrigado!`
+      const link = linkWhatsApp(numero, texto)
+      if (janela) janela.location.href = link
+      else window.location.href = link
+      toasts.ok(`Conversa do fornecedor aberta com o link do PDF (vale ${DIAS_LINK_PDF} dias). É só enviar.`)
+    } catch (e) {
+      if (janela) janela.close()
+      const msg = String(e?.message || e)
+      toasts.erro(/bucket|not found/i.test(msg)
+        ? 'A pasta dos PDFs ainda não existe no banco: falta aplicar a atualização v19 (npx supabase db push).'
+        : 'Não consegui enviar o PDF: ' + mensagemErro(e))
+    } finally { setGerandoPDF(false) }
+  }
 
   async function desfazerPagamento() {
     if (!confirm(`Desfazer o pagamento de ${moeda(p.valor_pago)}? O valor volta para o saldo do ${p.banco_pago?.nome || 'banco'}.`)) return
@@ -38,10 +100,9 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
 
   function imprimir() {
     const corpo = `<h2>${escHTML(LOJA.nome)} — Pedido de compra #${p.id}</h2>
-      <p>Fornecedor: <b>${escHTML(p.fornecedores?.nome || '')}</b> · ${escHTML(quando(p.criado_em))}</p>
-      <table><thead><tr><th>Qtd</th><th>Un</th><th>Descrição</th><th>Cód. original</th><th>Cód. fabricante</th><th class="num">Custo un.</th><th class="num">Total</th></tr></thead><tbody>
-      ${p.pedido_itens.map((i) => `<tr><td>${qtd(i.quantidade)}</td><td>${escHTML(i.produtos?.unidade)}</td><td>${escHTML(i.produtos?.descricao)}</td>
-        <td>${escHTML(i.produtos?.codigo_original || '')}</td><td>${escHTML(i.produtos?.codigo_fabricante || '')}</td>
+      <p>Fornecedor: <b>${escHTML(p.fornecedores?.nome || '')}</b> · ${escHTML(quando(p.criado_em))}${p.marcador ? ` · <b>${escHTML(textoMarcador(p))}</b>` : ''}</p>
+      <table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Qtd</th><th>Un</th><th class="num">Custo un.</th><th class="num">Total</th></tr></thead><tbody>
+      ${p.pedido_itens.map((i) => `<tr><td>${escHTML(i.produtos?.codigo || '')}</td><td>${escHTML(i.produtos?.descricao)}</td><td class="num">${qtd(i.quantidade)}</td><td>${escHTML(i.produtos?.unidade)}</td>
         <td class="num">${i.custo_unitario != null ? moeda(i.custo_unitario) : ''}</td><td class="num">${i.custo_unitario != null ? moeda(i.quantidade * i.custo_unitario) : ''}</td></tr>`).join('')}
       </tbody></table><p class="num"><b>Total estimado: ${moeda(valor)}</b></p>${p.observacao ? `<p>Obs.: ${escHTML(p.observacao)}</p>` : ''}`
     imprimirHTML(corpo, { titulo: `Pedido ${p.id}` })
@@ -53,6 +114,7 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
     <Modal titulo={`Pedido #${p.id} · ${p.fornecedores?.nome || ''}`} aoFechar={aoFechar} largo>
       <div className="detalhe-cab">
         <div><small>Situação</small><b><span className={'tag pedido-' + p.status}>{STATUS[p.status]}</span></b></div>
+        {p.marcador && <div><small>Marcador</small><b><span className={'marcador ' + MARCADORES[p.marcador]?.classe}>{textoMarcador(p)}</span></b></div>}
         <div><small>Criado</small><b>{quando(p.criado_em)}</b></div>
         {p.enviado_em && <div><small>Enviado</small><b>{quando(p.enviado_em)}</b></div>}
         {p.recebido_em && <div><small>Recebido</small><b>{quando(p.recebido_em)}</b></div>}
@@ -63,7 +125,8 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
       </div>
       <div className="tabela-rolagem">
         <table className="tabela compacta">
-          <thead><tr><th>Peça</th><th className="num">Pedido</th>{p.status === 'recebido' && <th className="num">Recebido</th>}<th className="num">Custo un.</th></tr></thead>
+          <thead><tr><th>Peça</th><th className="num">Pedido</th>{p.status === 'recebido' && <th className="num">Recebido</th>}<th className="num">Custo un.</th>
+            {p.status === 'recebido' && <><th className="num">Imposto</th><th className="num">Custo final</th><th>NCM</th></>}</tr></thead>
           <tbody>
             {p.pedido_itens.map((i) => (
               <tr key={i.id}>
@@ -71,12 +134,18 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
                 <td className="num">{qtd(i.quantidade)}</td>
                 {p.status === 'recebido' && <td className="num">{qtd(i.quantidade_recebida)}</td>}
                 <td className="num">{i.custo_unitario != null ? moeda(i.custo_unitario) : '—'}</td>
+                {p.status === 'recebido' && <>
+                  <td className="num">{Number(i.imposto_pct) ? `${String(Number(i.imposto_pct)).replace('.', ',')}%` : '—'}</td>
+                  <td className="num">{i.custo_unitario != null ? moeda(custoComImposto(i.custo_unitario, i.imposto_pct)) : '—'}</td>
+                  <td className="mono">{formatarNCM(i.produtos?.ncm) || '—'}</td>
+                </>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {p.observacao && <p className="dica">Obs.: {p.observacao}</p>}
+      {p.status !== 'cancelado' && <MarcadorPedido pedido={p} toasts={toasts} aoMudar={aoMudar} />}
       <div className="acoes-form quebra">
         {(p.status === 'aberto' || p.status === 'enviado') && (
           <button className="btn perigo" onClick={() => confirm('Cancelar este pedido?') && mudarStatus('cancelado')}>Cancelar pedido</button>
@@ -84,7 +153,9 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
         {p.pago_em && <button className="btn perigo" onClick={desfazerPagamento}>Desfazer pagamento</button>}
         <span className="espaco" />
         <button className="btn" onClick={imprimir}>Imprimir</button>
-        {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
+        <button className="btn" disabled={gerandoPDF} onClick={baixarPDF}>Baixar PDF</button>
+        {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer">WhatsApp (texto)</a>}
+        <button className="btn" disabled={gerandoPDF} onClick={whatsappPDF} title="Abre a conversa do fornecedor com o link do PDF">{gerandoPDF ? 'Gerando PDF…' : 'WhatsApp (PDF)'}</button>
         <button className="btn" onClick={() => { navigator.clipboard?.writeText(textoPedido(p)); toasts.ok('Texto do pedido copiado.') }}>Copiar texto</button>
         {p.status === 'aberto' && <button className="btn" onClick={aoEditar}>Editar</button>}
         {p.status === 'aberto' && <button className="btn" onClick={() => mudarStatus('enviado')}>Marcar enviado</button>}
@@ -98,17 +169,57 @@ export function DetalhePedido({ pedido: p, toasts, aoFechar, aoEditar, aoMudar }
   )
 }
 
+// Marcador do pedido: um por vez, com a data que a pessoa escolhe (vem com hoje)
+function MarcadorPedido({ pedido, toasts, aoMudar }) {
+  const [marcador, setMarcador] = useState(pedido.marcador || '')
+  const [data, setData] = useState(pedido.marcador_data || hojeISO())
+  const [salvando, setSalvando] = useState(false)
+  const mudou = marcador !== (pedido.marcador || '') || (marcador && data !== (pedido.marcador_data || ''))
+
+  async function salvar() {
+    if (marcador && !data) return toasts.erro('Escolha a data do marcador.')
+    setSalvando(true)
+    const { error } = await supabase.from('pedidos_compra')
+      .update({ marcador: marcador || null, marcador_data: marcador ? data : null }).eq('id', pedido.id)
+    setSalvando(false)
+    if (error) return toasts.erro(mensagemErro(error))
+    toasts.ok(marcador ? `Pedido #${pedido.id} marcado: ${MARCADORES[marcador].rotulo}.` : `Marcador do pedido #${pedido.id} tirado.`)
+    aoMudar()
+  }
+
+  return (
+    <div className="marcador-pedido">
+      <label>Marcador
+        <select value={marcador} onChange={(e) => { setMarcador(e.target.value); if (e.target.value && !pedido.marcador_data) setData(hojeISO()) }}>
+          <option value="">Sem marcador</option>
+          {Object.entries(MARCADORES).map(([k, m]) => <option key={k} value={k}>{m.rotulo}</option>)}
+        </select>
+      </label>
+      {marcador && <label>Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>}
+      {marcador && <span className={'marcador ' + MARCADORES[marcador].classe}>{textoMarcador({ marcador, marcador_data: data })}</span>}
+      <button type="button" className="btn mini" disabled={!mudou || salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar marcador'}</button>
+    </div>
+  )
+}
+
 function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
   const [nota, setNota] = useState('')
   const [linhas, setLinhas] = useState(() => pedido.pedido_itens.map((i) => ({
     item: i, recebido: String(i.quantidade).replace('.', ','), custo: i.custo_unitario != null ? String(i.custo_unitario).replace('.', ',') : '',
+    imposto: Number(i.imposto_pct) ? String(Number(i.imposto_pct)).replace('.', ',') : '', ncm: formatarNCM(i.produtos?.ncm),
   })))
   const [salvando, setSalvando] = useState(false)
   const alterar = (id, k, v) => setLinhas((l) => l.map((x) => (x.item.id === id ? { ...x, [k]: v } : x)))
 
   async function confirmar() {
-    const itens = linhas.map((l) => ({ item_id: l.item.id, quantidade_recebida: lerNumero(l.recebido) || 0, custo_unitario: l.custo.trim() ? lerNumero(l.custo) : null }))
+    const itens = linhas.map((l) => ({
+      item_id: l.item.id, quantidade_recebida: lerNumero(l.recebido) || 0, custo_unitario: l.custo.trim() ? lerNumero(l.custo) : null,
+      imposto_pct: l.imposto.trim() ? lerNumero(l.imposto) : 0, ncm: limparNCM(l.ncm) || null,
+    }))
     if (itens.some((i) => !(i.quantidade_recebida >= 0) || (i.custo_unitario !== null && !(i.custo_unitario >= 0)))) return toasts.erro('Confira os valores.')
+    if (itens.some((i) => !(i.imposto_pct >= 0 && i.imposto_pct <= 100))) return toasts.erro('O imposto vai de 0 a 100%.')
+    const ncmRuim = linhas.find((l) => limparNCM(l.ncm) && limparNCM(l.ncm).length !== 8)
+    if (ncmRuim) return toasts.erro(`O NCM de ${ncmRuim.item.produtos?.codigo || 'uma peça'} precisa ter 8 números (ex.: 8421.23.00).`)
     setSalvando(true)
     const { error } = await supabase.rpc('receber_pedido', { p_pedido_id: pedido.id, p_itens: itens, p_nota: nota.trim() || null })
     setSalvando(false)
@@ -120,20 +231,27 @@ function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
   return (
     <Modal titulo={`Receber pedido #${pedido.id}`} aoFechar={aoFechar} largo>
       <div className="form">
-        <p className="dica">Confira o que chegou. A quantidade recebida entra no estoque e o custo informado vira o custo atual da peça.</p>
+        <p className="dica">Confira o que chegou. A quantidade recebida entra no estoque. O <b>custo final</b> (custo da NF + imposto) vira o custo atual da peça, e o NCM informado vai para o cadastro dela.</p>
         <label className="estreito">Nº da nota fiscal<input value={nota} onChange={(e) => setNota(e.target.value)} autoFocus /></label>
         <div className="tabela-rolagem">
           <table className="tabela compacta">
-            <thead><tr><th>Peça</th><th className="num">Pedido</th><th className="num">Chegou</th><th className="num">Custo un. (NF)</th></tr></thead>
+            <thead><tr><th>Peça</th><th className="num">Pedido</th><th className="num">Chegou</th><th className="num">Custo un. (NF)</th>
+              <th className="num">Imposto %</th><th className="num">Custo final</th><th>NCM</th></tr></thead>
             <tbody>
-              {linhas.map((l) => (
-                <tr key={l.item.id}>
-                  <td><span className="codigo">{l.item.produtos?.codigo}</span> {l.item.produtos?.descricao}</td>
-                  <td className="num">{qtd(l.item.quantidade)}</td>
-                  <td className="num"><input className="inline num-input" inputMode="decimal" value={l.recebido} onChange={(e) => alterar(l.item.id, 'recebido', e.target.value)} /></td>
-                  <td className="num"><input className="inline num-input" inputMode="decimal" value={l.custo} onChange={(e) => alterar(l.item.id, 'custo', e.target.value)} /></td>
-                </tr>
-              ))}
+              {linhas.map((l) => {
+                const custo = lerNumero(l.custo), imp = lerNumero(l.imposto) || 0
+                return (
+                  <tr key={l.item.id}>
+                    <td><span className="codigo">{l.item.produtos?.codigo}</span> {l.item.produtos?.descricao}</td>
+                    <td className="num">{qtd(l.item.quantidade)}</td>
+                    <td className="num"><input className="inline num-input" inputMode="decimal" aria-label="Quantidade que chegou" value={l.recebido} onChange={(e) => alterar(l.item.id, 'recebido', e.target.value)} /></td>
+                    <td className="num"><input className="inline num-input" inputMode="decimal" aria-label="Custo da nota" value={l.custo} onChange={(e) => alterar(l.item.id, 'custo', e.target.value)} /></td>
+                    <td className="num"><input className="inline num-input curto" inputMode="decimal" placeholder="0" aria-label="Imposto em %" value={l.imposto} onChange={(e) => alterar(l.item.id, 'imposto', e.target.value)} /></td>
+                    <td className="num"><b>{l.custo.trim() && Number.isFinite(custo) ? moeda(custoComImposto(custo, imp)) : '—'}</b></td>
+                    <td><input className="inline ncm-input" inputMode="numeric" placeholder="0000.00.00" aria-label="NCM" value={l.ncm} onChange={(e) => alterar(l.item.id, 'ncm', formatarNCM(e.target.value))} /></td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

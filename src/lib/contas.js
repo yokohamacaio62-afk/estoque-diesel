@@ -11,8 +11,10 @@ import { supabase, buscarTudo } from './supabase.js'
 import { hojeISO, somarDias } from './util.js'
 
 // valor de um pedido de compra: depois de recebido, o que chegou de verdade
+// valor do pedido: antes de receber = pedido × custo; depois = o que chegou × custo com imposto (v18)
 export const valorPedido = (p) => (p.pedido_itens || []).reduce((s, i) =>
-  s + Number(p.status === 'recebido' ? (i.quantidade_recebida ?? i.quantidade) : i.quantidade) * Number(i.custo_unitario || 0), 0)
+  s + Number(p.status === 'recebido' ? (i.quantidade_recebida ?? i.quantidade) : i.quantidade)
+    * Number(i.custo_unitario || 0) * (1 + Number(i.imposto_pct || 0) / 100), 0)
 
 export async function carregarPosicao() {
   const hoje = hojeISO()
@@ -22,7 +24,7 @@ export async function carregarPosicao() {
     buscarTudo(() => supabase.from('despesas').select('id, descricao, categoria, valor, data')
       .eq('pago', false).order('data')),
     buscarTudo(() => supabase.from('pedidos_compra')
-      .select('id, status, criado_em, recebido_em, fornecedores(nome), pedido_itens(quantidade, quantidade_recebida, custo_unitario)')
+      .select('id, status, criado_em, recebido_em, fornecedores(nome), pedido_itens(quantidade, quantidade_recebida, custo_unitario, imposto_pct)')
       .in('status', ['enviado', 'recebido']).is('pago_em', null).order('criado_em')),
   ])
   const receber = rec.map((c) => ({ ...c, falta: Number(c.valor) - Number(c.valor_pago), vencida: c.vencimento < hoje }))

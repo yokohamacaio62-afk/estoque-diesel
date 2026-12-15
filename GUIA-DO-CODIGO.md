@@ -59,12 +59,14 @@ estoque-diesel/
 │   │   ├── rota.js           ← endereço por tela (#/balcao): F5 e "voltar" funcionam
 │   │   ├── contas.js         ← contas a pagar × a receber
 │   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
+│   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor)
+│   │   ├── pdfBase.js        ← cores e acentos dos PDFs
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
 │   ├── pages/                ← AS TELAS. Tela grande tem pasta própria:
 │   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · ListaVendas.jsx · carrinho.js (a conta, com testes)
 │   │   ├── cotacoes/         ← Cotacoes.jsx (lista) · CotacaoForm.jsx · DetalheCotacao.jsx · comum.jsx
-│   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx · comum.js
+│   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx (PDF, marcador, receber) · comum.js
 │   │   ├── financeiro/       ← Financeiro.jsx · DespesaForm.jsx · DespesasFixas.jsx · Categorias.jsx
 │   │   └── Painel.jsx  Pecas.jsx  Clientes.jsx  ContasReceber.jsx  Movimentacoes.jsx  Bancos.jsx
 │   │       Fornecedores.jsx  Relatorios.jsx  Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
@@ -73,7 +75,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v17). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v19). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha
@@ -119,7 +121,7 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 | `clientes`, `veiculos` | clientes, frotas e placas | v2 (+ v6: endereço e chassi; v8: prazo e limite) |
 | `vendas`, `venda_itens` | vendas do Balcão (guarda o custo da peça no dia da venda) | v2 |
 | `fornecedores`, `produto_fornecedores` | fornecedores e quem vende cada peça | v2 |
-| `pedidos_compra`, `pedido_itens` | pedidos de compra | v2 |
+| `pedidos_compra`, `pedido_itens` | pedidos de compra | v2 (+ v18: marcador com data e imposto % por peça) |
 | `private.backups` | cópias diárias de tudo (últimos 30 dias) | v2 |
 | `consultas_placa` | placas já consultadas (evita pagar duas vezes) | v3 |
 | `cotacoes`, `cotacao_itens` | orçamentos | v4 |
@@ -139,7 +141,7 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 | `registrar_venda` | grava a venda inteira de uma vez (se faltar estoque de um item, nada é gravado); com `id_offline`, não duplica venda feita sem internet |
 | `cancelar_venda` | cancela (só admin) e devolve as peças ao estoque |
 | `registrar_recebimento` / `estornar_recebimento` / `alterar_vencimento` | contas a receber |
-| `receber_pedido` | dá entrada da mercadoria de um pedido e atualiza o custo |
+| `receber_pedido` | dá entrada da mercadoria de um pedido; o custo que entra soma o imposto % e o NCM informado vai para a peça (v18) |
 | `pagar_pedido` / `desfazer_pagamento_pedido` | paga o fornecedor debitando do banco escolhido |
 | `lancar_despesas_fixas` | lança as despesas fixas do mês sem duplicar |
 | `buscar_pecas` | busca do assistente com IA (ignora acentos; nunca devolve o custo) |

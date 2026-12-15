@@ -239,7 +239,8 @@ const servidor = http.createServer((req, res) => {
   req.on('data', (c) => { corpoTxt += c })
   req.on('end', () => {
     const u = new URL(req.url, 'http://x')
-    const corpo = corpoTxt ? JSON.parse(corpoTxt) : null
+    let corpo = null
+    try { corpo = corpoTxt ? JSON.parse(corpoTxt) : null } catch { corpo = null } // arquivo (PDF) não é JSON
     const umSo = (req.headers.accept || '').includes('vnd.pgrst.object')
     const devolver = (req.headers.prefer || '').includes('return=representation')
     if (req.method === 'OPTIONS') return responder(res, 204)
@@ -249,6 +250,17 @@ const servidor = http.createServer((req, res) => {
     if (u.pathname.startsWith('/auth/v1/user')) return responder(res, 200, sessao().user)
     if (u.pathname.startsWith('/auth/v1/logout')) return responder(res, 204)
     if (u.pathname.startsWith('/auth/v1')) return responder(res, 200, {})
+    // Storage: guardar arquivo e criar link assinado (PDF do pedido)
+    if (u.pathname.startsWith('/storage/v1/object/sign/')) {
+      const caminho = u.pathname.slice('/storage/v1/object/sign/'.length)
+      LOG.push({ link: caminho, expiresIn: corpo?.expiresIn })
+      return responder(res, 200, { signedURL: `/object/sign/${caminho}?token=link-de-teste` })
+    }
+    if (u.pathname.startsWith('/storage/v1/object/') && req.method === 'POST') {
+      const caminho = u.pathname.slice('/storage/v1/object/'.length)
+      LOG.push({ upload: caminho, bytes: corpoTxt.length })
+      return responder(res, 200, { Key: caminho, Id: 'arquivo-' + proxId() })
+    }
     if (u.pathname.startsWith('/functions/v1/')) return responder(res, 503, { error: 'Função não disponível no Supabase falso.' })
     const m = u.pathname.match(/^\/rest\/v1\/(rpc\/)?(\w+)/)
     if (!m) return responder(res, 404, { message: 'não encontrado' })
@@ -259,6 +271,13 @@ const servidor = http.createServer((req, res) => {
       LOG.push({ rpc: nome, args: corpo })
       if (nome === 'registrar_venda') { const r = registrarVenda(corpo); return r.erro ? responder(res, 400, r.erro) : responder(res, 200, r.valor) }
       if (nome === 'listar_backups') return responder(res, 200, [])
+      if (nome === 'receber_pedido') {
+        const ped = DB.pedidos_compra.find((x) => x.id === corpo.p_pedido_id)
+        if (!ped) return responder(res, 400, { message: 'Pedido não encontrado.' })
+        for (const it of corpo.p_itens) Object.assign(ped.pedido_itens.find((i) => i.id === it.item_id) || {}, { quantidade_recebida: it.quantidade_recebida, imposto_pct: it.imposto_pct })
+        Object.assign(ped, { status: 'recebido', recebido_em: new Date().toISOString() })
+        return responder(res, 200, null)
+      }
       return responder(res, 200, null)
     }
     const tabela = DB[nome] || (DB[nome] = [])

@@ -1,7 +1,8 @@
 /*
  * Pedidos.jsx
  * ===========
- * PEDIDOS DE COMPRA (só admin): lista, filtros e "Gerar do estoque baixo" (um pedido por
+ * PEDIDOS DE COMPRA (só admin): lista (com o marcador embaixo do fornecedor: Urgente em vermelho,
+ * Aguardando complemento em azul, Produtos em falta em amarelo), filtros e "Gerar do estoque baixo" (um pedido por
  * fornecedor PREFERENCIAL das peças abaixo do mínimo).
  * - PedidoForm.jsx: montar o pedido.  - DetalhePedido.jsx: enviar, imprimir, receber e pagar.
  * - comum.js: situações, consulta, sugestaoQtd() e o texto do pedido.
@@ -9,7 +10,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
 import { moeda, quando, estoqueBaixo, plural } from '../../lib/util.js'
-import { STATUS, SELECT_PEDIDO, sugestaoQtd } from './comum.js'
+import { STATUS, MARCADORES, SELECT_PEDIDO, sugestaoQtd, textoMarcador } from './comum.js'
+import { valorPedido } from '../../lib/contas.js'
 import { PedidoForm } from './PedidoForm.jsx'
 import { DetalhePedido } from './DetalhePedido.jsx'
 
@@ -110,11 +112,12 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
             <thead><tr><th>Nº</th><th>Fornecedor</th><th>Itens</th><th className="num">Valor</th><th>Situação</th><th>Criado</th><th></th></tr></thead>
             <tbody>
               {lista.map((p) => {
-                const valor = p.pedido_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.custo_unitario || 0), 0)
+                const valor = valorPedido(p)
                 return (
                   <tr key={p.id} className={p.status === 'cancelado' ? 'inativo' : ''}>
                     <td data-r="Nº" className="mono">#{p.id}</td>
-                    <td data-r="Fornecedor"><strong>{p.fornecedores?.nome || '—'}</strong></td>
+                    <td data-r="Fornecedor"><strong>{p.fornecedores?.nome || '—'}</strong>
+                      {p.marcador && MARCADORES[p.marcador] && <span className={'marcador sub-linha ' + MARCADORES[p.marcador].classe}>{textoMarcador(p)}</span>}</td>
                     <td data-r="Itens">{plural(p.pedido_itens.length, 'peça', 'peças')}</td>
                     <td data-r="Valor" className="num">{moeda(valor)}</td>
                     <td data-r="Situação"><span className={'tag pedido-' + p.status}>{STATUS[p.status]}</span>

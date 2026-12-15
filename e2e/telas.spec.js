@@ -106,3 +106,54 @@ test('novo orçamento é gravado com as peças', async ({ page, request }) => {
   expect(log.find((l) => l.insert === 'cotacao_itens').linhas[0]).toMatchObject({ produto_id: 4, quantidade: 1, preco_unitario: 219 })
   await semTelaDeErro(page)
 })
+
+test('pedido de compra: marcador com cor embaixo do fornecedor e recebimento com imposto e NCM', async ({ page, request }) => {
+  await page.goto('/#/pedidos')
+  const linha = page.locator('tr', { hasText: 'Freios & Cia Atacado' })
+  await linha.getByRole('button', { name: 'Abrir' }).click()
+  const janela = page.getByRole('dialog')
+  await janela.getByLabel('Marcador').selectOption('urgente')
+  await janela.getByLabel('Data').fill('2026-12-18')
+  await janela.getByRole('button', { name: 'Salvar marcador' }).click()
+  await expect.poll(async () => (await ultimoLog(request)).find((l) => l.update === 'pedidos_compra')?.dados)
+    .toEqual({ marcador: 'urgente', marcador_data: '2026-12-18' })
+  await expect(page.locator('tr', { hasText: 'Freios & Cia Atacado' }).locator('.marcador.urgente')).toHaveText('Urgente · 18/12')
+
+  // receber a mercadoria com 10% de imposto e o NCM
+  await janela.getByRole('button', { name: 'Receber mercadoria' }).click()
+  const receber = page.getByRole('dialog').last()
+  await receber.getByLabel('Imposto em %').fill('10')
+  await expect(receber.locator('tbody tr').first()).toContainText('317,90') // 289,00 + 10%
+  await receber.getByLabel('NCM').fill('87083090')
+  await expect(receber.getByLabel('NCM')).toHaveValue('8708.30.90')
+  await receber.getByRole('button', { name: 'Dar entrada no estoque' }).click()
+  await expect.poll(async () => (await ultimoLog(request)).find((l) => l.rpc === 'receber_pedido')?.args.p_itens[0])
+    .toMatchObject({ quantidade_recebida: 4, custo_unitario: 289, imposto_pct: 10, ncm: '87083090' })
+})
+
+test('pedido de compra: o texto do WhatsApp leva o código interno da peça', async ({ page }) => {
+  await page.goto('/#/pedidos')
+  await page.locator('tr', { hasText: 'Distribuidora Diesel Forte' }).first().getByRole('button', { name: 'Abrir' }).click()
+  const link = page.getByRole('dialog').getByRole('link', { name: 'WhatsApp (texto)' })
+  const texto = decodeURIComponent((await link.getAttribute('href')).split('text=')[1])
+  expect(texto).toContain('TC-311 · Tensor da correia')
+})
+
+test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornecedor com o link', async ({ page, context, request }) => {
+  await context.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'whatsapp' }))
+  await page.goto('/#/pedidos')
+  await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).getByRole('button', { name: 'Abrir' }).click()
+  const [conversa] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('dialog').getByRole('button', { name: 'WhatsApp (PDF)' }).click(),
+  ])
+  await conversa.waitForURL(/wa\.me/)
+  const url = new URL(conversa.url())
+  expect(url.pathname).toBe('/5511940002000') // o WhatsApp do fornecedor do pedido
+  const texto = url.searchParams.get('text')
+  expect(texto).toContain('Segue o pedido de compra #2')
+  expect(texto).toContain('http://localhost:54321/storage/v1/object/sign/pedidos-pdf/pedido-2-freios-cia-atacado.pdf?token=')
+  const log = await ultimoLog(request)
+  expect(log.find((l) => l.upload)?.upload).toBe('pedidos-pdf/pedido-2-freios-cia-atacado.pdf')
+  expect(log.find((l) => l.link)?.expiresIn).toBe(30 * 86400)
+})

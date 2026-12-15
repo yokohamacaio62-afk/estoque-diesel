@@ -21,7 +21,10 @@ create table storage.buckets (id text primary key, name text, public boolean, fi
 create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text, owner uuid);
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
-grant usage on schema storage to authenticated;
+grant usage on schema storage to anon, authenticated;
+-- como no Supabase: as tabelas do storage têm permissão; quem decide são as regras (RLS)
+grant select, insert, update, delete on storage.objects to anon, authenticated;
+grant select on storage.buckets to anon, authenticated;
 
 -- extensões que o Supabase já traz
 create schema if not exists extensions;

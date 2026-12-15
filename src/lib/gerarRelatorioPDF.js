@@ -17,19 +17,10 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { supabase, buscarTudo } from './supabase.js'
 import { LOJA } from './config.js'
+import { tx, ESCURO, CINZA, VERDE, VERMELHO, FUNDO } from './pdfBase.js'
 import { moeda, qtd, quando, dataCurta, periodoISO, nomePagamento, FORMAS_PAGAMENTO, plural, pct } from './util.js'
 import { carregarPosicao } from './contas.js'
 
-const ESCURO = [31, 32, 35]
-const CINZA = [110, 110, 110]
-const VERDE = [22, 120, 60]
-const VERMELHO = [190, 40, 30]
-const FUNDO = [242, 241, 237]
-
-// As fontes padrão do PDF só têm os caracteres latinos (acentos ok). Troca o resto.
-const WIN = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'
-const tx = (s) => String(s ?? '').replace(/[\u2212]/g, '-').replace(/[\u00a0\u202f]/g, ' ')
-  .replace(/[^\n\x20-\xff]/g, (c) => (WIN.includes(c) ? c : '?'))
 const m = (v) => tx(moeda(v))
 const sinal = (v) => (v < 0 ? '- ' : '') + m(Math.abs(v))
 
