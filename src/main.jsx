@@ -19,13 +19,19 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', async () => {
     try {
       await navigator.serviceWorker.register('/sw.js')
-      const reg = await navigator.serviceWorker.ready
-      const urls = [...new Set([
-        ...performance.getEntriesByType('resource').map((r) => r.name),
-        ...[...document.querySelectorAll('script[src], link[rel="stylesheet"], link[rel="modulepreload"]')].map((x) => x.src || x.href),
-      ])]
-      reg.active?.postMessage({ tipo: 'guardar', urls })
-    } catch (_) { /* sem service worker o sistema funciona, só não abre sem internet */ }
+      const registroServiceWorker = await navigator.serviceWorker.ready
+      const urls = [
+        ...new Set([
+          ...performance.getEntriesByType('resource').map((r) => r.name),
+          ...[...document.querySelectorAll('script[src], link[rel="stylesheet"], link[rel="modulepreload"]')].map(
+            (x) => x.src || x.href,
+          ),
+        ]),
+      ]
+      registroServiceWorker.active?.postMessage({ tipo: 'guardar', urls })
+    } catch (_) {
+      /* sem service worker o sistema funciona, só não abre sem internet */
+    }
   })
 }
 
@@ -36,5 +42,5 @@ createRoot(document.getElementById('root')).render(
     <ErroTela>
       <App />
     </ErroTela>
-  </StrictMode>
+  </StrictMode>,
 )

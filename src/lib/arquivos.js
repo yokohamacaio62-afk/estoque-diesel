@@ -1,0 +1,117 @@
+/*
+ * arquivos.js
+ * ===========
+ * PLANILHAS e IMPRESSÃO.
+ * - gerarCSV / lerCSV: planilha no padrão do Excel no Brasil (separador ";" e acentos corretos)
+ * - baixarArquivo: faz o navegador baixar um texto ou arquivo gerado aqui
+ * - escHTML / imprimirHTML: abre uma janela só com o conteúdo e manda imprimir (recibo, etiquetas, pedido)
+ */
+
+/**
+ * Monta o texto de um CSV.
+ * linhas  = os registros (ex.: as peças)
+ * colunas = [{ titulo: 'Código', valor: (peca) => peca.codigo }, ...]
+ * O "\uFEFF" no começo faz o Excel abrir com os acentos certos.
+ */
+export function gerarCSV(linhas, colunas) {
+  const protegerCelula = (valor) => {
+    const texto = valor === null || valor === undefined ? '' : String(valor)
+    return /[";\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto
+  }
+  const cabecalho = colunas.map((coluna) => protegerCelula(coluna.titulo)).join(';')
+  const corpo = linhas
+    .map((linha) => colunas.map((coluna) => protegerCelula(coluna.valor(linha))).join(';'))
+    .join('\r\n')
+  return '\uFEFF' + cabecalho + '\r\n' + corpo
+}
+
+/** Faz o navegador baixar `conteudo` com o nome `nomeArquivo` (padrão: CSV). */
+export function baixarArquivo(conteudo, nomeArquivo, tipo = 'text/csv;charset=utf-8') {
+  const arquivo = new Blob([conteudo], { type: tipo })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(arquivo)
+  link.download = nomeArquivo
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+/**
+ * Lê um CSV (do Excel ou do Google Planilhas) e devolve as linhas como listas de textos.
+ * Descobre sozinho se o separador é ";" ou "," e entende campos entre aspas (com ; ou quebra de linha dentro).
+ * Linhas totalmente vazias são ignoradas.
+ */
+export function lerCSV(texto) {
+  texto = texto.replace(/^\uFEFF/, '')
+  const primeiraLinha = texto.split(/\r?\n/)[0] || ''
+  const pontoEVirgulas = (primeiraLinha.match(/;/g) || []).length
+  const virgulas = (primeiraLinha.match(/,/g) || []).length
+  const separador = pontoEVirgulas >= virgulas ? ';' : ','
+
+  const linhas = []
+  let campo = ''
+  let linha = []
+  let dentroDeAspas = false
+  const fecharLinha = () => {
+    linha.push(campo)
+    campo = ''
+    if (linha.some((celula) => celula.trim() !== '')) linhas.push(linha)
+    linha = []
+  }
+
+  for (let posicao = 0; posicao < texto.length; posicao++) {
+    const caractere = texto[posicao]
+    if (dentroDeAspas) {
+      if (caractere === '"' && texto[posicao + 1] === '"') {
+        campo += '"' // aspas dobradas = uma aspa dentro do texto
+        posicao++
+      } else if (caractere === '"') {
+        dentroDeAspas = false
+      } else {
+        campo += caractere
+      }
+    } else if (caractere === '"') {
+      dentroDeAspas = true
+    } else if (caractere === separador) {
+      linha.push(campo)
+      campo = ''
+    } else if (caractere === '\n' || caractere === '\r') {
+      if (caractere === '\r' && texto[posicao + 1] === '\n') posicao++
+      fecharLinha()
+    } else {
+      campo += caractere
+    }
+  }
+  fecharLinha()
+  return linhas
+}
+
+/** Protege um texto para colocar dentro de HTML (evita que "<" ou aspas quebrem a página). */
+export const escHTML = (texto) =>
+  String(texto ?? '').replace(
+    /[&<>"']/g,
+    (caractere) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caractere],
+  )
+
+/** Abre uma janela só com o conteúdo (HTML) e manda imprimir: recibo, etiquetas, pedido. */
+export function imprimirHTML(corpo, { titulo = 'Imprimir', css = '' } = {}) {
+  const janela = window.open('', '_blank', 'width=900,height=700')
+  if (!janela) {
+    alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
+    return
+  }
+  janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHTML(titulo)}</title>
+<style>
+*{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:16px}
+table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #ccc;font-size:13px}
+.num{text-align:right} h1,h2,h3{margin:0 0 6px} .muted{color:#555}
+@media print{body{margin:0} .nao-imprimir{display:none}}
+${css}
+</style></head><body>
+<div class="nao-imprimir" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 16px;font-size:15px">Imprimir</button></div>
+${corpo}
+<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
+</body></html>`)
+  janela.document.close()
+}

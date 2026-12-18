@@ -87,7 +87,7 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 ├── src/
 │   ├── pages/        # As telas; as grandes têm pasta (balcao/, cotacoes/, pedidos/, financeiro/)
 │   ├── components/   # Busca de peça, formulários, gráficos, assistente, status de conexão...
-│   ├── lib/          # Lógica: conexão, dados da loja, util, modo offline, sincronização, PDF, Excel, bancos
+│   ├── lib/          # Lógica: conexão, dados da loja, formatos, datas, documentos (CEP, CNPJ), modo offline, sincronização, PDF, Excel, bancos
 │   └── testes/       # Testes automáticos do front (npm test)
 └── supabase/
     ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v23
@@ -127,7 +127,8 @@ Crie o primeiro usuário em *Authentication › Users › Add user* no Supabase:
 |---|---|
 | `npm run dev` | Abre o sistema ligado ao banco do `.env` |
 | `npm run dev:teste` | Abre o sistema ligado ao banco de teste (`.env.teste`), com a faixa "AMBIENTE DE TESTE" |
-| `npm run lint` | Confere o código com o ESLint |
+| `npm run lint` | Confere o código (ESLint) e a formatação (Prettier) |
+| `npm run formatar` | Arruma a formatação de todo o código (Prettier) |
 | `npm run demo` | Abre o sistema com dados de exemplo, sem Supabase (qualquer e-mail e senha) |
 | `npm test` | Roda os testes automáticos (funções, conta do Balcão, lógica da IA) |
 | `npm run test:e2e` | Testes das telas num navegador de verdade (1ª vez: `npx playwright install chromium`) |

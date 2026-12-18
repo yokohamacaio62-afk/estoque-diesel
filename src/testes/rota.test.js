@@ -13,7 +13,8 @@ describe('endereço → tela', () => {
     expect(paginaDoEndereco('#/balcao/123?x=1', IDS)).toBe('balcao')
   })
   it('vazio ou desconhecido abre o Painel', () => {
-    for (const h of ['', '#', '#/', '#/nao-existe', undefined]) expect(paginaDoEndereco(h, IDS)).toBe('painel')
+    for (const endereco of ['', '#', '#/', '#/nao-existe', undefined])
+      expect(paginaDoEndereco(endereco, IDS)).toBe('painel')
   })
   it('tela → endereço', () => {
     expect(enderecoDaPagina('balcao')).toBe('#/balcao')
@@ -21,7 +22,9 @@ describe('endereço → tela', () => {
 })
 
 describe('usePaginaNaUrl', () => {
-  afterEach(() => { window.location.hash = '' })
+  afterEach(() => {
+    window.location.hash = ''
+  })
   it('começa pela tela do endereço, muda o endereço ao trocar e acompanha o "voltar"', async () => {
     window.location.hash = '#/financeiro'
     const { result } = renderHook(() => usePaginaNaUrl(IDS))
@@ -29,7 +32,10 @@ describe('usePaginaNaUrl', () => {
     act(() => result.current[1]('balcao'))
     expect(result.current[0]).toBe('balcao')
     expect(window.location.hash).toBe('#/balcao')
-    await act(async () => { window.location.hash = '#/painel'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+    await act(async () => {
+      window.location.hash = '#/painel'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
     expect(result.current[0]).toBe('painel')
   })
 })

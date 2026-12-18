@@ -13,7 +13,12 @@ beforeEach(async () => {
 
 describe('selo de conexão e faixa', () => {
   it('com internet e nada pendente: "Online" e sem faixa amarela', () => {
-    render(<><tela.SeloConexao /><tela.FaixaOffline /></>)
+    render(
+      <>
+        <tela.SeloConexao />
+        <tela.FaixaOffline />
+      </>,
+    )
     expect(screen.getByText('Online')).toBeTruthy()
     expect(screen.queryByText(/modo offline/i)).toBeNull()
   })
@@ -21,7 +26,12 @@ describe('selo de conexão e faixa', () => {
   it('sem internet: selo "Sem internet", faixa amarela e quantos estão esperando', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     off.registrarExecutores({ venda: async () => 1 })
-    render(<><tela.SeloConexao /><tela.FaixaOffline /></>)
+    render(
+      <>
+        <tela.SeloConexao />
+        <tela.FaixaOffline />
+      </>,
+    )
     await act(async () => {
       await off.fetchMonitorado('https://x').catch(() => {})
       await off.enfileirar('venda', { id_offline: 'v1', args: {} }, { titulo: 'Venda OFF-1', valor: 65 })

@@ -19,14 +19,17 @@ export default function Modal({ titulo, aoFechar, children, largo }) {
   useEffect(() => {
     const eu = id.current
     pilha.push(eu)
-    const tecla = (e) => {
-      if (e.key === 'Escape' && pilha[pilha.length - 1] === eu) { e.stopPropagation(); fechar.current() }
+    const tecla = (evento) => {
+      if (evento.key === 'Escape' && pilha[pilha.length - 1] === eu) {
+        evento.stopPropagation()
+        fechar.current()
+      }
     }
     window.addEventListener('keydown', tecla)
     return () => {
       window.removeEventListener('keydown', tecla)
-      const i = pilha.indexOf(eu)
-      if (i >= 0) pilha.splice(i, 1)
+      const posicao = pilha.indexOf(eu)
+      if (posicao >= 0) pilha.splice(posicao, 1)
     }
   }, [])
 
@@ -35,7 +38,9 @@ export default function Modal({ titulo, aoFechar, children, largo }) {
       <div className={'modal' + (largo ? ' largo' : '')} role="dialog" aria-modal="true">
         <header className="modal-topo">
           <h2>{titulo}</h2>
-          <button className="btn-fechar" onClick={aoFechar} aria-label="Fechar">×</button>
+          <button className="btn-fechar" onClick={aoFechar} aria-label="Fechar">
+            ×
+          </button>
         </header>
         <div className="modal-corpo">{children}</div>
       </div>

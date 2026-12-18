@@ -353,7 +353,7 @@ O vendedor pergunta em português ("filtro de óleo Sprinter 311", "pastilha dia
 Para trocar o modelo, mude `MODELO` em `supabase/functions/assistente/index.ts`.
 
 ### 5. Qualidade do código
-- **`npm run lint`** (ESLint) confere o código; o CI também roda. Tem que terminar sem erros.
+- **`npm run lint`** (ESLint + Prettier) confere o código e a formatação; o CI também roda. Tem que terminar sem erros. Se reclamar de formatação, rode **`npm run formatar`**.
 - **Dependabot** (`.github/dependabot.yml`): toda segunda o GitHub abre pedidos de atualização das bibliotecas (pequenas e de segurança). Se o CI ficar ✅ no pedido, é só clicar em **Merge**.
 - **Site mais leve:** as telas de gestão (Financeiro, Relatórios, Pedidos…) só são baixadas quando abertas (ou em segundo plano depois do login), e React e Supabase ficam em arquivos separados que o navegador reaproveita entre versões.
 
@@ -501,6 +501,14 @@ Faxina sem mudar nada no funcionamento:
 - Comentários e o `GUIA-DO-CODIGO.md` atualizados com os caminhos novos.
 
 Para atualizar o GitHub, os arquivos antigos precisam ser apagados (os comandos estão na mensagem da entrega). Publicar no Netlify não é urgente: entra no próximo pacote de mudanças.
+
+### Faxina 2 (dez/2026): nomes, comentários e formatação
+
+Também sem mudar nada no funcionamento (as 19 telas e janelas foram fotografadas antes e depois e ficaram iguais):
+- **Nomes que dizem o que são:** cerca de 700 variáveis de uma letra ou abreviadas (`f`, `r`, `p`, `obs`, `cli`, `ini`, `fat`, `msg`…) viraram `formulario`, `resposta`, `pedido`, `observacao`, `clienteEscolhido`, `inicio`, `faturamento`, `mensagem`… A troca foi feita por uma ferramenta que entende o código (não por "localizar e substituir"), para não trocar texto da tela por engano.
+- **`util.js` separado por assunto:** `formatos.js` (R$, %, números), `datas.js`, `busca.js`, `documentos.js` (placa, CEP, CNPJ, NCM, WhatsApp), `arquivos.js` (CSV e impressão) e `regras.js` (formas de pagamento, estoque baixo).
+- **Toda função da `lib/` tem um comentário** dizendo o que recebe e o que devolve.
+- **Prettier** formata o código sozinho (linhas até 120 caracteres, uma instrução por linha). `npm run formatar` arruma tudo; `npm run lint` (e o CI) reprova código fora do padrão.
 
 ## Estrutura dos arquivos
 

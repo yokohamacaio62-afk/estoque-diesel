@@ -1,16 +1,26 @@
-// Testes das funções pequenas de src/lib/util.js (dinheiro, busca, datas, CEP, NCM, placas, CSV)
+// Testes das funções de apoio de src/lib: formatos.js (dinheiro), busca.js, datas.js, documentos.js (CEP, NCM, placas) e arquivos.js (CSV)
 import { describe, it, expect } from 'vitest'
+import { moeda, lerNumero, plural } from '../lib/formatos.js'
+import { combinaBusca } from '../lib/busca.js'
+import { estoqueBaixo, nomePagamento } from '../lib/regras.js'
+import { lerCSV, gerarCSV } from '../lib/arquivos.js'
+import { somarDias, dataCurta, diasEntre } from '../lib/datas.js'
 import {
-  moeda, lerNumero, combinaBusca, estoqueBaixo, nomePagamento, lerCSV, gerarCSV, somarDias, dataCurta, diasEntre,
-  formatarCEP, limparCEP, enderecoCliente, limparChassi, formatarNCM, placaValida, formatarPlaca, plural,
-} from '../lib/util.js'
+  formatarCEP,
+  limparCEP,
+  enderecoCliente,
+  limparChassi,
+  formatarNCM,
+  placaValida,
+  formatarPlaca,
+} from '../lib/documentos.js'
 
-const sp = (s) => s.replace(/\s/g, ' ')   // o Intl usa espaço especial entre "R$" e o número
+const normalizarEspacos = (s) => s.replace(/\s/g, ' ') // o Intl usa espaço especial entre "R$" e o número
 
 describe('dinheiro e números', () => {
   it('formata em reais', () => {
-    expect(sp(moeda(1234.5))).toBe('R$ 1.234,50')
-    expect(sp(moeda(null))).toBe('R$ 0,00')
+    expect(normalizarEspacos(moeda(1234.5))).toBe('R$ 1.234,50')
+    expect(normalizarEspacos(moeda(null))).toBe('R$ 0,00')
   })
   it('lê números escritos do jeito brasileiro ou americano', () => {
     expect(lerNumero('1.234,56')).toBe(1234.56)
@@ -27,7 +37,13 @@ describe('dinheiro e números', () => {
 })
 
 describe('busca de peças', () => {
-  const filtro = { codigo: 'FO-4567', codigo_original: 'A 651 180 01 09', descricao: 'Filtro de Óleo MANN W 950', aplicacao: 'Scania 124\nVolvo NL10', ncm: '84212300' }
+  const filtro = {
+    codigo: 'FO-4567',
+    codigo_original: 'A 651 180 01 09',
+    descricao: 'Filtro de Óleo MANN W 950',
+    aplicacao: 'Scania 124\nVolvo NL10',
+    ncm: '84212300',
+  }
   it('ignora acentos e maiúsculas', () => expect(combinaBusca(filtro, 'oleo mann')).toBe(true))
   it('acha pela aplicação', () => expect(combinaBusca(filtro, 'scania')).toBe(true))
   it('acha código sem pontos, traços ou espaços', () => {
@@ -65,10 +81,19 @@ describe('cadastro (CEP, endereço, chassi, NCM, placa)', () => {
     expect(formatarCEP('08140000')).toBe('08140-000')
   })
   it('endereço em uma linha', () => {
-    expect(enderecoCliente({ logradouro: 'Rua X', numero: '12', bairro: 'Centro', cidade: 'Suzano', uf: 'SP', cep: '08674000' }))
-      .toBe('Rua X, 12 — Centro, Suzano - SP, CEP 08674-000')
+    expect(
+      enderecoCliente({
+        logradouro: 'Rua X',
+        numero: '12',
+        bairro: 'Centro',
+        cidade: 'Suzano',
+        uf: 'SP',
+        cep: '08674000',
+      }),
+    ).toBe('Rua X, 12 — Centro, Suzano - SP, CEP 08674-000')
   })
-  it('chassi em maiúsculas, sem espaços, até 17 letras', () => expect(limparChassi('9bsr 4x200 03 520 1234')).toBe('9BSR4X20003520123'))
+  it('chassi em maiúsculas, sem espaços, até 17 letras', () =>
+    expect(limparChassi('9bsr 4x200 03 520 1234')).toBe('9BSR4X20003520123'))
   it('NCM como 0000.00.00', () => expect(formatarNCM('84212300')).toBe('8421.23.00'))
   it('placa antiga e Mercosul', () => {
     expect(placaValida('abc-1234')).toBe(true)
@@ -81,10 +106,19 @@ describe('cadastro (CEP, endereço, chassi, NCM, placa)', () => {
 describe('planilhas (CSV)', () => {
   it('lê CSV do Excel brasileiro (;) com aspas e acentos', () => {
     const linhas = lerCSV('﻿codigo;descricao;preco\r\nFO-1;"Filtro ""top""; óleo";90,00\r\n')
-    expect(linhas).toEqual([['codigo', 'descricao', 'preco'], ['FO-1', 'Filtro "top"; óleo', '90,00']])
+    expect(linhas).toEqual([
+      ['codigo', 'descricao', 'preco'],
+      ['FO-1', 'Filtro "top"; óleo', '90,00'],
+    ])
   })
   it('gera e lê de volta o mesmo conteúdo', () => {
-    const csv = gerarCSV([{ a: 'x;y', b: 2 }], [{ titulo: 'A', valor: (l) => l.a }, { titulo: 'B', valor: (l) => l.b }])
+    const csv = gerarCSV(
+      [{ a: 'x;y', b: 2 }],
+      [
+        { titulo: 'A', valor: (l) => l.a },
+        { titulo: 'B', valor: (l) => l.b },
+      ],
+    )
     const linhas = lerCSV(csv)
     expect(linhas[1][0]).toBe('x;y')
   })

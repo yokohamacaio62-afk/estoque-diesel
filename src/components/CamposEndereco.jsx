@@ -5,63 +5,125 @@
  * clientes e de fornecedores. Ao digitar o CEP completo, busca rua, bairro, cidade e estado (ViaCEP).
  */
 import { useState } from 'react'
-import { limparCEP, formatarCEP, buscarCEP } from '../lib/util.js'
+import { limparCEP, formatarCEP, buscarCEP } from '../lib/documentos.js'
 
-const ESTADOS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
-  'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
+const ESTADOS = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+]
 
 // Campos de endereço do cliente. Ao digitar o CEP completo, busca rua, bairro, cidade e estado.
-export default function CamposEndereco({ f, setF, toasts, comPais = true }) {
+export default function CamposEndereco({ formulario, setFormulario, toasts, comPais = true }) {
   const [buscando, setBuscando] = useState(false)
-  const set = (k) => (e) => setF((atual) => ({ ...atual, [k]: e.target.value }))
+  const set = (k) => (e) => setFormulario((atual) => ({ ...atual, [k]: e.target.value }))
 
   async function preencherPeloCEP(cep) {
     if (limparCEP(cep).length !== 8) return
     setBuscando(true)
-    const d = await buscarCEP(cep)
+    const endereco = await buscarCEP(cep)
     setBuscando(false)
-    if (!d) return toasts.erro('CEP não encontrado. Preencha o endereço à mão.')
-    setF((atual) => ({
+    if (!endereco) return toasts.erro('CEP não encontrado. Preencha o endereço à mão.')
+    setFormulario((atual) => ({
       ...atual,
-      logradouro: d.logradouro || atual.logradouro,
-      bairro: d.bairro || atual.bairro,
-      cidade: d.cidade || atual.cidade,
-      uf: d.uf || atual.uf,
+      logradouro: endereco.logradouro || atual.logradouro,
+      bairro: endereco.bairro || atual.bairro,
+      cidade: endereco.cidade || atual.cidade,
+      uf: endereco.uf || atual.uf,
     }))
   }
 
   return (
     <fieldset className="grupo">
       <legend>Endereço</legend>
-      <label className="estreito">CEP
+      <label className="estreito">
+        CEP
         <span className="campo-com-botao">
-          <input value={f.cep} inputMode="numeric" placeholder="00000-000"
-            onChange={(e) => {
-              const cep = formatarCEP(e.target.value)
-              setF((atual) => ({ ...atual, cep }))
-              if (limparCEP(cep).length === 8 && limparCEP(cep) !== limparCEP(f.cep)) preencherPeloCEP(cep)
-            }} />
-          <button type="button" className="btn mini" disabled={buscando} onClick={() => preencherPeloCEP(f.cep)}>
+          <input
+            value={formulario.cep}
+            inputMode="numeric"
+            placeholder="00000-000"
+            onChange={(evento) => {
+              const cep = formatarCEP(evento.target.value)
+              setFormulario((atual) => ({ ...atual, cep }))
+              if (limparCEP(cep).length === 8 && limparCEP(cep) !== limparCEP(formulario.cep)) preencherPeloCEP(cep)
+            }}
+          />
+          <button
+            type="button"
+            className="btn mini"
+            disabled={buscando}
+            onClick={() => preencherPeloCEP(formulario.cep)}
+          >
             {buscando ? 'Buscando…' : 'Buscar CEP'}
           </button>
         </span>
       </label>
       <div className="linha-form tres">
-        <label>Rua<input value={f.logradouro} onChange={set('logradouro')} placeholder="ex.: Rua Tibúrcio de Sousa" /></label>
-        <label>Número<input value={f.numero} onChange={set('numero')} /></label>
-        <label>Complemento<input value={f.complemento} onChange={set('complemento')} placeholder="sala, galpão, bloco…" /></label>
+        <label>
+          Rua
+          <input value={formulario.logradouro} onChange={set('logradouro')} placeholder="ex.: Rua Tibúrcio de Sousa" />
+        </label>
+        <label>
+          Número
+          <input value={formulario.numero} onChange={set('numero')} />
+        </label>
+        <label>
+          Complemento
+          <input value={formulario.complemento} onChange={set('complemento')} placeholder="sala, galpão, bloco…" />
+        </label>
       </div>
       <div className="linha-form tres">
-        <label>Bairro<input value={f.bairro} onChange={set('bairro')} /></label>
-        <label>Cidade<input value={f.cidade} onChange={set('cidade')} /></label>
-        <label>Estado
-          <select value={f.uf} onChange={set('uf')}>
+        <label>
+          Bairro
+          <input value={formulario.bairro} onChange={set('bairro')} />
+        </label>
+        <label>
+          Cidade
+          <input value={formulario.cidade} onChange={set('cidade')} />
+        </label>
+        <label>
+          Estado
+          <select value={formulario.uf} onChange={set('uf')}>
             <option value="">—</option>
-            {ESTADOS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+            {ESTADOS.map((uf) => (
+              <option key={uf} value={uf}>
+                {uf}
+              </option>
+            ))}
           </select>
         </label>
       </div>
-      {comPais && <label className="estreito">País<input value={f.pais} onChange={set('pais')} /></label>}
+      {comPais && (
+        <label className="estreito">
+          País
+          <input value={formulario.pais} onChange={set('pais')} />
+        </label>
+      )}
     </fieldset>
   )
 }

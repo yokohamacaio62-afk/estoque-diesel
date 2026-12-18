@@ -31,14 +31,16 @@ describe('percebe quando a internet cai e volta', () => {
 
 describe('cópia guardada (comCache)', () => {
   it('com internet: busca no servidor e guarda a cópia', async () => {
-    const r = await off.comCache('pecas', async () => [{ id: 1 }])
-    expect(r).toEqual([{ id: 1 }])
+    const resultado = await off.comCache('pecas', async () => [{ id: 1 }])
+    expect(resultado).toEqual([{ id: 1 }])
     expect(await off.lerCache('pecas')).toEqual([{ id: 1 }])
   })
   it('a internet caiu no meio: devolve a cópia guardada', async () => {
     await off.comCache('pecas', async () => [{ id: 1 }])
-    const r = await off.comCache('pecas', async () => { throw new TypeError('Failed to fetch') })
-    expect(r).toEqual([{ id: 1 }])
+    const resultado = await off.comCache('pecas', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    expect(resultado).toEqual([{ id: 1 }])
   })
   it('sem internet e sem cópia: avisa para abrir a tela uma vez com internet', async () => {
     semInternet()
@@ -47,7 +49,11 @@ describe('cópia guardada (comCache)', () => {
   })
   it('erro do banco não vira cópia: o erro aparece', async () => {
     await off.comCache('pecas', async () => [{ id: 1 }])
-    await expect(off.comCache('pecas', async () => { throw Object.assign(new Error('permissão negada'), { code: '42501' }) })).rejects.toThrow('permissão negada')
+    await expect(
+      off.comCache('pecas', async () => {
+        throw Object.assign(new Error('permissão negada'), { code: '42501' })
+      }),
+    ).rejects.toThrow('permissão negada')
   })
 })
 
@@ -55,20 +61,36 @@ describe('fila e envio', () => {
   it('envia na ordem e troca o número provisório do cliente pelo número real', async () => {
     const enviados = []
     off.registrarExecutores({
-      cliente: async (d) => { enviados.push(['cliente', d.dados.nome]); return 51 },
-      venda: async (d, resolver) => { enviados.push(['venda', await resolver(d.args.p_cliente_id)]); return 900 },
+      cliente: async (d) => {
+        enviados.push(['cliente', d.dados.nome])
+        return 51
+      },
+      venda: async (d, resolver) => {
+        enviados.push(['venda', await resolver(d.args.p_cliente_id)])
+        return 900
+      },
     })
-    await off.enfileirar('cliente', { id_offline: 'c1', id_local: 'off:c1', dados: { nome: 'Oficina do Zé' } }, { titulo: 'Oficina do Zé' })
+    await off.enfileirar(
+      'cliente',
+      { id_offline: 'c1', id_local: 'off:c1', dados: { nome: 'Oficina do Zé' } },
+      { titulo: 'Oficina do Zé' },
+    )
     await off.enfileirar('venda', { id_offline: 'v1', args: { p_cliente_id: 'off:c1' } }, { titulo: 'Venda' })
     await off.sincronizar()
-    await new Promise((r) => setTimeout(r, 400))       // o envio automático (300 ms) não pode duplicar
-    expect(enviados).toEqual([['cliente', 'Oficina do Zé'], ['venda', 51]])
+    await new Promise((r) => setTimeout(r, 400)) // o envio automático (300 ms) não pode duplicar
+    expect(enviados).toEqual([
+      ['cliente', 'Oficina do Zé'],
+      ['venda', 51],
+    ])
     expect(await off.listarFila()).toEqual([])
   })
 
   it('recusa do banco (ex.: estoque) fica com ERRO na fila; o resto continua', async () => {
     off.registrarExecutores({
-      venda: async (d) => { if (d.id_offline === 'v1') throw { message: 'Estoque insuficiente', code: 'P0001' }; return 1 },
+      venda: async (d) => {
+        if (d.id_offline === 'v1') throw { message: 'Estoque insuficiente', code: 'P0001' }
+        return 1
+      },
     })
     await off.enfileirar('venda', { id_offline: 'v1', args: {} }, {})
     await off.enfileirar('venda', { id_offline: 'v2', args: {} }, {})
@@ -79,7 +101,11 @@ describe('fila e envio', () => {
   })
 
   it('a internet cai durante o envio: para e mantém tudo na fila', async () => {
-    off.registrarExecutores({ venda: async () => { throw new TypeError('Failed to fetch') } })
+    off.registrarExecutores({
+      venda: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
     await off.enfileirar('venda', { id_offline: 'v1', args: {} }, {})
     await off.sincronizar()
     const fila = await off.listarFila()

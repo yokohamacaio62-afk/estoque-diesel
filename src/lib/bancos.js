@@ -15,25 +15,33 @@ export function useBancos() {
   useEffect(() => {
     // com cópia guardada: no Pix sem internet ainda dá para escolher o banco
     comCache('bancos', async () => {
-      const r = await supabase.from('contas_bancarias').select('id, nome, tipo, padrao').eq('ativo', true)
-        .order('padrao', { ascending: false }).order('nome')
-      if (r.error) throw r.error
-      return r.data || []
-    }).then(setBancos).catch(() => setBancos([]))
+      const resposta = await supabase
+        .from('contas_bancarias')
+        .select('id, nome, tipo, padrao')
+        .eq('ativo', true)
+        .order('padrao', { ascending: false })
+        .order('nome')
+      if (resposta.error) throw resposta.error
+      return resposta.data || []
+    })
+      .then(setBancos)
+      .catch(() => setBancos([]))
   }, [])
   return bancos
 }
 
 // Saldo atual de cada banco: { banco_id: valor }
 export async function carregarSaldos() {
-  const [b, e] = await Promise.all([
+  const [bancosResp, extratoLista] = await Promise.all([
     supabase.from('contas_bancarias').select('id, saldo_inicial, saldo_inicial_em'),
     buscarTudo(() => supabase.from('extrato_bancario').select('conta_bancaria_id, data, valor')),
   ])
-  if (b.error) throw b.error
-  const m = {}
-  for (const x of b.data || []) m[x.id] = Number(x.saldo_inicial || 0)
-  const inicio = Object.fromEntries((b.data || []).map((x) => [x.id, x.saldo_inicial_em]))
-  for (const l of e) if (l.data >= (inicio[l.conta_bancaria_id] || '')) m[l.conta_bancaria_id] = (m[l.conta_bancaria_id] || 0) + Number(l.valor)
-  return m
+  if (bancosResp.error) throw bancosResp.error
+  const saldos = {}
+  for (const banco of bancosResp.data || []) saldos[banco.id] = Number(banco.saldo_inicial || 0)
+  const inicio = Object.fromEntries((bancosResp.data || []).map((x) => [x.id, x.saldo_inicial_em]))
+  for (const lancamento of extratoLista)
+    if (lancamento.data >= (inicio[lancamento.conta_bancaria_id] || ''))
+      saldos[lancamento.conta_bancaria_id] = (saldos[lancamento.conta_bancaria_id] || 0) + Number(lancamento.valor)
+  return saldos
 }

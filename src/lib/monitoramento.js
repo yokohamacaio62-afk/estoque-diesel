@@ -13,32 +13,35 @@
  */
 const DSN = import.meta.env.VITE_SENTRY_DSN
 let sentry = null
-const antes = []          // erros que aconteceram antes do Sentry terminar de carregar
+const antes = [] // erros que aconteceram antes do Sentry terminar de carregar
 
+/** Liga o Sentry (só no site publicado e se houver VITE_SENTRY_DSN). Carrega a biblioteca só agora, para não pesar a abertura. */
 export async function iniciarMonitoramento() {
   if (!DSN || !import.meta.env.PROD || sentry) return
   try {
-    const S = await import('@sentry/react')
-    S.init({
+    const Sentry = await import('@sentry/react')
+    Sentry.init({
       dsn: DSN,
       environment: 'producao',
-      sendDefaultPii: false,       // sem IP, cookies, e-mail
-      tracesSampleRate: 0,         // só erros (não mede desempenho)
+      sendDefaultPii: false, // sem IP, cookies, e-mail
+      tracesSampleRate: 0, // só erros (não mede desempenho)
       // tira os filtros das URLs (ex.: ?nome=ilike.*joao*) antes de mandar
-      beforeBreadcrumb(b) {
-        if (b?.data?.url) b.data.url = String(b.data.url).split('?')[0]
-        return b
+      beforeBreadcrumb(rastro) {
+        if (rastro?.data?.url) rastro.data.url = String(rastro.data.url).split('?')[0]
+        return rastro
       },
       // não manda erro de falta de internet: isso é tratado pelo modo offline
       beforeSend(evento, dica) {
-        const m = String(dica?.originalException?.message || evento?.message || '')
-        if (/Failed to fetch|NetworkError|Load failed|sem internet|AbortError/i.test(m)) return null
+        const mensagem = String(dica?.originalException?.message || evento?.message || '')
+        if (/Failed to fetch|NetworkError|Load failed|sem internet|AbortError/i.test(mensagem)) return null
         return evento
       },
     })
-    sentry = S
-    antes.splice(0).forEach(([e, c]) => S.captureException(e, { extra: c }))
-  } catch (_) { /* sem Sentry o sistema funciona normalmente */ }
+    sentry = Sentry
+    antes.splice(0).forEach(([e, c]) => Sentry.captureException(e, { extra: c }))
+  } catch (_) {
+    /* sem Sentry o sistema funciona normalmente */
+  }
 }
 
 // Registra um erro inesperado (com um pouco de contexto: em que parte do sistema aconteceu)
@@ -50,5 +53,8 @@ export function registrarErro(erro, contexto = {}) {
 
 // Quem estava usando (só o código do usuário e o papel, nada pessoal)
 export function identificarUsuario(perfil) {
-  if (sentry && perfil?.id) { sentry.setUser({ id: perfil.id }); sentry.setTag('papel', perfil.papel || '') }
+  if (sentry && perfil?.id) {
+    sentry.setUser({ id: perfil.id })
+    sentry.setTag('papel', perfil.papel || '')
+  }
 }

@@ -26,26 +26,30 @@ const INICIO_B = 104
 // Deixa só caracteres que o Code 128-B aceita (ASCII 32–126), sem acentos.
 export function limparCodigo(texto) {
   return String(texto || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/[^\x20-\x7e]/g, '')
 }
 
+// Larguras das barras e espaços do código de barras (Code 128 B), já com início, conferência e fim.
 export function larguras(texto) {
-  const t = limparCodigo(texto)
-  const valores = [...t].map((c) => c.charCodeAt(0) - 32)
+  const codigoLimpo = limparCodigo(texto)
+  const valores = [...codigoLimpo].map((c) => c.charCodeAt(0) - 32)
   let soma = INICIO_B
-  valores.forEach((v, i) => { soma += v * (i + 1) })
-  const seq = [INICIO_B, ...valores, soma % 103]
-  return seq.map((v) => PADROES[v]).join('') + PARADA
+  valores.forEach((v, i) => {
+    soma += v * (i + 1)
+  })
+  const sequencia = [INICIO_B, ...valores, soma % 103]
+  return sequencia.map((v) => PADROES[v]).join('') + PARADA
 }
 
 // Retorna o SVG (texto) do código de barras.
 export function svgCode128(texto, { altura = 50, modulo = 2, margem = 10 } = {}) {
-  const w = larguras(texto)
+  const largurasBarras = larguras(texto)
   let x = margem
   let barras = ''
-  for (let i = 0; i < w.length; i++) {
-    const largura = Number(w[i]) * modulo
+  for (let i = 0; i < largurasBarras.length; i++) {
+    const largura = Number(largurasBarras[i]) * modulo
     if (i % 2 === 0) barras += `<rect x="${x}" y="0" width="${largura}" height="${altura}"/>`
     x += largura
   }

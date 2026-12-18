@@ -10,12 +10,16 @@
 import { useState } from 'react'
 import Modal from './Modal.jsx'
 import { supabase, mensagemErro } from '../lib/supabase.js'
-import { lerNumero, qtd, moeda } from '../lib/util.js'
+import { lerNumero, qtd, moeda } from '../lib/formatos.js'
 
 const TIPOS = {
   entrada: { titulo: 'Entrada', verbo: 'Registrar entrada', dica: 'Compra, devolução de cliente, troca de garantia…' },
   saida: { titulo: 'Saída', verbo: 'Registrar saída', dica: 'Venda no balcão, uso na oficina, perda…' },
-  ajuste: { titulo: 'Ajuste (inventário)', verbo: 'Ajustar estoque', dica: 'Informe a quantidade que você CONTOU na prateleira.' },
+  ajuste: {
+    titulo: 'Ajuste (inventário)',
+    verbo: 'Ajustar estoque',
+    dica: 'Informe a quantidade que você CONTOU na prateleira.',
+  },
 }
 
 export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts, aoFechar, aoSalvar }) {
@@ -24,28 +28,31 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
   const [custo, setCusto] = useState('')
   const [documento, setDocumento] = useState('')
   const [pessoa, setPessoa] = useState('')
-  const [obs, setObs] = useState('')
+  const [observacao, setObservacao] = useState('')
   const [salvando, setSalvando] = useState(false)
 
-  const q = lerNumero(quantidade)
+  const quantidadeNum = lerNumero(quantidade)
   const atual = Number(produto.estoque)
-  const resultado = tipo === 'entrada' ? atual + q : tipo === 'saida' ? atual - q : q
-  const invalido = !Number.isFinite(q) || q < 0 || (tipo !== 'ajuste' && q === 0) || resultado < 0
+  const resultado =
+    tipo === 'entrada' ? atual + quantidadeNum : tipo === 'saida' ? atual - quantidadeNum : quantidadeNum
+  const invalido =
+    !Number.isFinite(quantidadeNum) || quantidadeNum < 0 || (tipo !== 'ajuste' && quantidadeNum === 0) || resultado < 0
 
-  async function salvar(e) {
-    e.preventDefault()
+  async function salvar(evento) {
+    evento.preventDefault()
     if (invalido) return
-    const c = custo.trim() ? lerNumero(custo) : null
-    if (c !== null && (!Number.isFinite(c) || c < 0)) return toasts.erro('Custo unitário inválido.')
+    const custoNum = custo.trim() ? lerNumero(custo) : null
+    if (custoNum !== null && (!Number.isFinite(custoNum) || custoNum < 0))
+      return toasts.erro('Custo unitário inválido.')
     setSalvando(true)
     const { error } = await supabase.from('movimentacoes').insert({
       produto_id: produto.id,
       tipo,
-      quantidade: q,
-      custo_unitario: tipo === 'entrada' ? c : null,
+      quantidade: quantidadeNum,
+      custo_unitario: tipo === 'entrada' ? custoNum : null,
       documento: documento.trim() || null,
       cliente_fornecedor: pessoa.trim() || null,
-      observacao: obs.trim() || null,
+      observacao: observacao.trim() || null,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
@@ -64,10 +71,17 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
       <div className="abas">
         {Object.keys(TIPOS)
           .filter((t) => t !== 'ajuste' || admin)
-          .map((t) => (
-            <button key={t} type="button" className={'aba ' + t + (tipo === t ? ' ativa' : '')}
-              onClick={() => { setTipo(t); if (t === 'ajuste') setQuantidade(String(produto.estoque)) }}>
-              {TIPOS[t].titulo}
+          .map((opcaoTipo) => (
+            <button
+              key={opcaoTipo}
+              type="button"
+              className={'aba ' + opcaoTipo + (tipo === opcaoTipo ? ' ativa' : '')}
+              onClick={() => {
+                setTipo(opcaoTipo)
+                if (opcaoTipo === 'ajuste') setQuantidade(String(produto.estoque))
+              }}
+            >
+              {TIPOS[opcaoTipo].titulo}
             </button>
           ))}
       </div>
@@ -77,20 +91,31 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
         <div className="linha-form">
           <label>
             {tipo === 'ajuste' ? 'Quantidade contada' : 'Quantidade'} ({produto.unidade})
-            <input inputMode="decimal" value={quantidade} autoFocus
-              onChange={(e) => setQuantidade(e.target.value)} onFocus={(e) => e.target.select()} />
+            <input
+              inputMode="decimal"
+              value={quantidade}
+              autoFocus
+              onChange={(e) => setQuantidade(e.target.value)}
+              onFocus={(e) => e.target.select()}
+            />
           </label>
           {tipo === 'entrada' && admin && (
             <label>
               Custo unitário (opcional)
-              <input inputMode="decimal" placeholder={moeda(produto.custo)} value={custo}
-                onChange={(e) => setCusto(e.target.value)} />
+              <input
+                inputMode="decimal"
+                placeholder={moeda(produto.custo)}
+                value={custo}
+                onChange={(e) => setCusto(e.target.value)}
+              />
             </label>
           )}
         </div>
 
         <div className="previa">
-          <span>Estoque atual <b>{qtd(atual)}</b></span>
+          <span>
+            Estoque atual <b>{qtd(atual)}</b>
+          </span>
           <span className="seta">→</span>
           <span className={resultado < 0 ? 'negativo' : ''}>
             Depois <b>{Number.isFinite(resultado) ? qtd(resultado) : '—'}</b>
@@ -110,11 +135,13 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
         </div>
         <label>
           Observação
-          <input value={obs} onChange={(e) => setObs(e.target.value)} />
+          <input value={observacao} onChange={(e) => setObservacao(e.target.value)} />
         </label>
 
         <div className="acoes-form">
-          <button type="button" className="btn" onClick={aoFechar}>Cancelar</button>
+          <button type="button" className="btn" onClick={aoFechar}>
+            Cancelar
+          </button>
           <button className={'btn primario ' + tipo} disabled={invalido || salvando}>
             {salvando ? 'Salvando…' : TIPOS[tipo].verbo}
           </button>

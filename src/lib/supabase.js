@@ -38,32 +38,34 @@ export async function buscarTudo(montarConsulta) {
 }
 
 // Traduz os erros mais comuns para português.
-export function mensagemErro(err) {
-  if (!err) return 'Erro desconhecido.'
-  const msg = err.message || String(err)
-  if (err.code === '23505') return 'Já existe uma peça com esse código.'
-  if (err.code === '23503') return 'Esta peça tem movimentações registradas. Em vez de excluir, marque como inativa.'
-  if (err.code === '42501' || /row-level security|permission denied/i.test(msg))
+export function mensagemErro(erro) {
+  if (!erro) return 'Erro desconhecido.'
+  const mensagem = erro.message || String(erro)
+  if (erro.code === '23505') return 'Já existe uma peça com esse código.'
+  if (erro.code === '23503') return 'Esta peça tem movimentações registradas. Em vez de excluir, marque como inativa.'
+  if (erro.code === '42501' || /row-level security|permission denied/i.test(mensagem))
     return 'Você não tem permissão para fazer isso.'
-  if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.'
-  if (/Failed to fetch|NetworkError|Load failed|sem internet|AbortError|aborted/i.test(msg))
+  if (/Invalid login credentials/i.test(mensagem)) return 'E-mail ou senha incorretos.'
+  if (/Failed to fetch|NetworkError|Load failed|sem internet|AbortError|aborted/i.test(mensagem))
     return 'Sem internet: isso só funciona com internet. Vendas, orçamentos e clientes novos funcionam offline.'
-  return msg
+  return mensagem
 }
 
 // Chama uma função do servidor (Edge Function) e traduz os erros.
 export async function chamarFuncao(nome, corpo) {
   const { data, error } = await supabase.functions.invoke(nome, { body: corpo })
   if (!error) return data
-  let msg = error.message
+  let mensagem = error.message
   try {
-    const r = await error.context?.json?.()
-    if (r?.erro) msg = r.erro
-    else if (r?.msg || r?.message) msg = r.msg || r.message
-  } catch (_) { /* mantém a mensagem original */ }
-  if (/Failed to send a request|Failed to fetch|Requested function was not found|404/i.test(msg))
-    msg = `A função "${nome}" não foi encontrada no Supabase. Confira se ela foi publicada (veja o LEIA-ME).`
-  if (/Invalid JWT/i.test(msg))
-    msg = `O Supabase recusou o login na função. Desligue "Verify JWT" nas configurações da função ${nome}.`
-  throw new Error(msg)
+    const detalhes = await error.context?.json?.()
+    if (detalhes?.erro) mensagem = detalhes.erro
+    else if (detalhes?.msg || detalhes?.message) mensagem = detalhes.msg || detalhes.message
+  } catch (_) {
+    /* mantém a mensagem original */
+  }
+  if (/Failed to send a request|Failed to fetch|Requested function was not found|404/i.test(mensagem))
+    mensagem = `A função "${nome}" não foi encontrada no Supabase. Confira se ela foi publicada (veja o LEIA-ME).`
+  if (/Invalid JWT/i.test(mensagem))
+    mensagem = `O Supabase recusou o login na função. Desligue "Verify JWT" nas configurações da função ${nome}.`
+  throw new Error(mensagem)
 }

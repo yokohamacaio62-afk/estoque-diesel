@@ -10,7 +10,11 @@ import { useState } from 'react'
 import { supabase, mensagemErro } from '../lib/supabase.js'
 import Modal from './Modal.jsx'
 import { LOJA } from '../lib/config.js'
-import { moeda, qtd, quando, escHTML, imprimirHTML, enderecoCliente, dataCurta, nomePagamento } from '../lib/util.js'
+import { moeda, qtd } from '../lib/formatos.js'
+import { quando, dataCurta } from '../lib/datas.js'
+import { escHTML, imprimirHTML } from '../lib/arquivos.js'
+import { enderecoCliente } from '../lib/documentos.js'
+import { nomePagamento } from '../lib/regras.js'
 
 export const SELECT_VENDA =
   '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
@@ -20,7 +24,11 @@ export const SELECT_VENDA =
 
 export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
   const [cancelando, setCancelando] = useState(false)
-  const lucro = (venda.venda_itens || []).reduce((s, i) => s + Number(i.quantidade) * (Number(i.preco_unitario) - Number(i.custo_unitario)), 0) - Number(venda.desconto)
+  const lucro =
+    (venda.venda_itens || []).reduce(
+      (s, i) => s + Number(i.quantidade) * (Number(i.preco_unitario) - Number(i.custo_unitario)),
+      0,
+    ) - Number(venda.desconto)
 
   async function cancelar() {
     const motivo = prompt('Motivo do cancelamento (as peças voltam para o estoque):')
@@ -36,24 +44,49 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
   return (
     <Modal titulo={`Venda #${venda.id}`} aoFechar={aoFechar} largo>
       <div className="detalhe-cab">
-        <div><small>Data</small><b>{quando(venda.criado_em)}</b></div>
-        <div><small>Cliente</small><b>{venda.clientes?.nome || 'Balcão'}</b></div>
-        <div><small>Veículo</small><b>{venda.veiculos ? `${venda.veiculos.placa || ''} ${venda.veiculos.modelo || ''}` : '—'}</b></div>
-        <div><small>Pagamento</small><b>{nomePagamento(venda)}</b></div>
-        <div><small>Vendedor</small><b>{venda.vendedor?.nome || '—'}</b></div>
+        <div>
+          <small>Data</small>
+          <b>{quando(venda.criado_em)}</b>
+        </div>
+        <div>
+          <small>Cliente</small>
+          <b>{venda.clientes?.nome || 'Balcão'}</b>
+        </div>
+        <div>
+          <small>Veículo</small>
+          <b>{venda.veiculos ? `${venda.veiculos.placa || ''} ${venda.veiculos.modelo || ''}` : '—'}</b>
+        </div>
+        <div>
+          <small>Pagamento</small>
+          <b>{nomePagamento(venda)}</b>
+        </div>
+        <div>
+          <small>Vendedor</small>
+          <b>{venda.vendedor?.nome || '—'}</b>
+        </div>
       </div>
       {venda.status === 'cancelada' && (
         <p className="caixa-erro">
-          Cancelada em {quando(venda.cancelada_em)}{venda.motivo_cancelamento ? ` — ${venda.motivo_cancelamento}` : ''}
+          Cancelada em {quando(venda.cancelada_em)}
+          {venda.motivo_cancelamento ? ` — ${venda.motivo_cancelamento}` : ''}
         </p>
       )}
       <div className="tabela-rolagem">
         <table className="tabela compacta">
-          <thead><tr><th>Peça</th><th className="num">Qtd</th><th className="num">Preço</th><th className="num">Total</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Peça</th>
+              <th className="num">Qtd</th>
+              <th className="num">Preço</th>
+              <th className="num">Total</th>
+            </tr>
+          </thead>
           <tbody>
             {(venda.venda_itens || []).map((i) => (
               <tr key={i.id}>
-                <td><span className="codigo">{i.produtos?.codigo}</span> {i.produtos?.descricao}</td>
+                <td>
+                  <span className="codigo">{i.produtos?.codigo}</span> {i.produtos?.descricao}
+                </td>
                 <td className="num">{qtd(i.quantidade)}</td>
                 <td className="num">{moeda(i.preco_unitario)}</td>
                 <td className="num">{moeda(Number(i.quantidade) * Number(i.preco_unitario))}</td>
@@ -71,21 +104,31 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
       {venda.observacao && <p className="dica">Obs.: {venda.observacao}</p>}
       <div className="acoes-form">
         {admin && venda.status === 'concluida' && (
-          <button className="btn perigo" disabled={cancelando} onClick={cancelar}>{cancelando ? 'Cancelando…' : 'Cancelar venda'}</button>
+          <button className="btn perigo" disabled={cancelando} onClick={cancelar}>
+            {cancelando ? 'Cancelando…' : 'Cancelar venda'}
+          </button>
         )}
         <span className="espaco" />
-        <button className="btn" onClick={() => imprimirRecibo(venda)}>Imprimir recibo</button>
-        <button className="btn primario" onClick={aoFechar}>Fechar</button>
+        <button className="btn" onClick={() => imprimirRecibo(venda)}>
+          Imprimir recibo
+        </button>
+        <button className="btn primario" onClick={aoFechar}>
+          Fechar
+        </button>
       </div>
     </Modal>
   )
 }
 
-export function imprimirRecibo(v) {
-  const itens = (v.venda_itens || []).map((i) => `
+export function imprimirRecibo(venda) {
+  const itens = (venda.venda_itens || [])
+    .map(
+      (i) => `
     <tr><td colspan="3">${escHTML(i.produtos?.codigo)} ${escHTML(i.produtos?.descricao)}</td></tr>
     <tr><td class="muted">${qtd(i.quantidade)} ${escHTML(i.produtos?.unidade || '')} × ${moeda(i.preco_unitario)}</td><td></td>
-        <td class="num">${moeda(Number(i.quantidade) * Number(i.preco_unitario))}</td></tr>`).join('')
+        <td class="num">${moeda(Number(i.quantidade) * Number(i.preco_unitario))}</td></tr>`,
+    )
+    .join('')
   const corpo = `
   <div class="recibo">
     <h2>${escHTML(LOJA.nome)}</h2>
@@ -94,30 +137,30 @@ export function imprimirRecibo(v) {
     ${LOJA.endereco ? `<div>${escHTML(LOJA.endereco)}</div>` : ''}
     ${LOJA.telefone ? `<div>${escHTML(LOJA.telefone)}</div>` : ''}
     <hr>
-    <div><b>Venda ${v.offline ? escHTML(v.id) : '#' + v.id}</b> — ${escHTML(quando(v.criado_em))}</div>
-    ${v.offline ? '<div>(feita sem internet — número provisório)</div>' : ''}
-    ${v.status === 'cancelada' ? '<div><b>*** VENDA CANCELADA ***</b></div>' : ''}
-    ${v.clientes?.nome ? `<div>Cliente: ${escHTML(v.clientes.nome)}${v.clientes.documento ? ' — ' + escHTML(v.clientes.documento) : ''}</div>` : ''}
-    ${enderecoCliente(v.clientes) ? `<div>Endereço: ${escHTML(enderecoCliente(v.clientes))}</div>` : ''}
-    ${v.veiculos ? `<div>Veículo: ${escHTML(v.veiculos.placa || '')} ${escHTML([v.veiculos.marca, v.veiculos.modelo].filter(Boolean).join(' '))}${v.veiculos.chassi ? ' · Chassi ' + escHTML(v.veiculos.chassi) : ''}${v.veiculos.serie_motor ? ' · Motor ' + escHTML(v.veiculos.serie_motor) : ''}</div>` : ''}
+    <div><b>Venda ${venda.offline ? escHTML(venda.id) : '#' + venda.id}</b> — ${escHTML(quando(venda.criado_em))}</div>
+    ${venda.offline ? '<div>(feita sem internet — número provisório)</div>' : ''}
+    ${venda.status === 'cancelada' ? '<div><b>*** VENDA CANCELADA ***</b></div>' : ''}
+    ${venda.clientes?.nome ? `<div>Cliente: ${escHTML(venda.clientes.nome)}${venda.clientes.documento ? ' — ' + escHTML(venda.clientes.documento) : ''}</div>` : ''}
+    ${enderecoCliente(venda.clientes) ? `<div>Endereço: ${escHTML(enderecoCliente(venda.clientes))}</div>` : ''}
+    ${venda.veiculos ? `<div>Veículo: ${escHTML(venda.veiculos.placa || '')} ${escHTML([venda.veiculos.marca, venda.veiculos.modelo].filter(Boolean).join(' '))}${venda.veiculos.chassi ? ' · Chassi ' + escHTML(venda.veiculos.chassi) : ''}${venda.veiculos.serie_motor ? ' · Motor ' + escHTML(venda.veiculos.serie_motor) : ''}</div>` : ''}
     <hr>
     <table>${itens}</table>
     <hr>
     <table>
-      <tr><td>Subtotal</td><td class="num">${moeda(v.subtotal)}</td></tr>
-      ${Number(v.desconto) > 0 ? `<tr><td>Desconto</td><td class="num">− ${moeda(v.desconto)}</td></tr>` : ''}
-      <tr><td><b>TOTAL</b></td><td class="num"><b>${moeda(v.total)}</b></td></tr>
-      <tr><td>Pagamento</td><td class="num">${escHTML(nomePagamento(v))}</td></tr>
-      ${v.vencimento ? `<tr><td>Vencimento</td><td class="num">${dataCurta(v.vencimento)}</td></tr>` : ''}
+      <tr><td>Subtotal</td><td class="num">${moeda(venda.subtotal)}</td></tr>
+      ${Number(venda.desconto) > 0 ? `<tr><td>Desconto</td><td class="num">− ${moeda(venda.desconto)}</td></tr>` : ''}
+      <tr><td><b>TOTAL</b></td><td class="num"><b>${moeda(venda.total)}</b></td></tr>
+      <tr><td>Pagamento</td><td class="num">${escHTML(nomePagamento(venda))}</td></tr>
+      ${venda.vencimento ? `<tr><td>Vencimento</td><td class="num">${dataCurta(venda.vencimento)}</td></tr>` : ''}
     </table>
-    ${v.observacao ? `<p>Obs.: ${escHTML(v.observacao)}</p>` : ''}
+    ${venda.observacao ? `<p>Obs.: ${escHTML(venda.observacao)}</p>` : ''}
     <hr>
-    <div>Atendente: ${escHTML(v.vendedor?.nome || '')}</div>
+    <div>Atendente: ${escHTML(venda.vendedor?.nome || '')}</div>
     <p class="centro">${escHTML(LOJA.rodapeRecibo)}</p>
     <p class="centro muted">Documento sem valor fiscal</p>
   </div>`
   imprimirHTML(corpo, {
-    titulo: `Recibo venda #${v.id}`,
+    titulo: `Recibo venda #${venda.id}`,
     css: `.recibo{max-width:78mm;font-size:12px} .recibo h2{font-size:16px} .recibo td{border:0;padding:1px 0;font-size:12px}
           hr{border:0;border-top:1px dashed #000;margin:6px 0} .centro{text-align:center}
           @page{margin:4mm}`,

@@ -12,7 +12,9 @@ import { ListaVendas } from './ListaVendas.jsx'
 
 export default function Balcao(props) {
   const [aba, setAba] = useState('nova')
-  useEffect(() => { if (props.cotacaoEmVenda) setAba('nova') }, [props.cotacaoEmVenda])
+  useEffect(() => {
+    if (props.cotacaoEmVenda) setAba('nova')
+  }, [props.cotacaoEmVenda])
   return (
     <section>
       <header className="topo-pagina">
@@ -21,8 +23,12 @@ export default function Balcao(props) {
           <p className="sub-titulo">Vendas com baixa automática no estoque</p>
         </div>
         <div className="abas abas-topo">
-          <button className={'aba' + (aba === 'nova' ? ' ativa' : '')} onClick={() => setAba('nova')}>Nova venda</button>
-          <button className={'aba' + (aba === 'lista' ? ' ativa' : '')} onClick={() => setAba('lista')}>Vendas realizadas</button>
+          <button className={'aba' + (aba === 'nova' ? ' ativa' : '')} onClick={() => setAba('nova')}>
+            Nova venda
+          </button>
+          <button className={'aba' + (aba === 'lista' ? ' ativa' : '')} onClick={() => setAba('lista')}>
+            Vendas realizadas
+          </button>
         </div>
       </header>
       {aba === 'nova' ? <NovaVenda {...props} verVendas={() => setAba('lista')} /> : <ListaVendas {...props} />}

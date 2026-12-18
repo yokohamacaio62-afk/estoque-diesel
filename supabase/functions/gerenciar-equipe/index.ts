@@ -25,7 +25,9 @@ function chaveSecreta(): string {
   try {
     const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
     if (chaves.default) return chaves.default
-  } catch (_) { /* segue para a chave antiga */ }
+  } catch (_) {
+    /* segue para a chave antiga */
+  }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 }
 
@@ -47,17 +49,26 @@ Deno.serve(async (req) => {
 
   // 2) É administrador ativo?
   const { data: perfil, error: erroPerfil } = await admin
-    .from('perfis').select('papel, ativo').eq('id', quem.user.id).maybeSingle()
+    .from('perfis')
+    .select('papel, ativo')
+    .eq('id', quem.user.id)
+    .maybeSingle()
   if (erroPerfil) return responder(500, { erro: 'Erro ao conferir permissão: ' + erroPerfil.message })
   if (!perfil || !perfil.ativo || perfil.papel !== 'admin')
     return responder(403, { erro: 'Só administradores podem fazer isso.' })
 
   let corpo: Record<string, unknown>
-  try { corpo = await req.json() } catch (_) { return responder(400, { erro: 'Dados inválidos.' }) }
+  try {
+    corpo = await req.json()
+  } catch (_) {
+    return responder(400, { erro: 'Dados inválidos.' })
+  }
 
   // 3) Criar funcionário
   if (corpo.acao === 'criar') {
-    const email = String(corpo.email ?? '').trim().toLowerCase()
+    const email = String(corpo.email ?? '')
+      .trim()
+      .toLowerCase()
     const senha = String(corpo.senha ?? '')
     const nome = String(corpo.nome ?? '').trim()
     const papel = corpo.papel === 'admin' ? 'admin' : 'funcionario'
@@ -72,10 +83,11 @@ Deno.serve(async (req) => {
       user_metadata: { nome },
     })
     if (error || !novo?.user) {
-      const m = error?.message ?? 'Erro desconhecido.'
-      if (/already|registered|exists/i.test(m)) return responder(400, { erro: 'Já existe um usuário com esse e-mail.' })
-      if (/password/i.test(m)) return responder(400, { erro: 'Senha não aceita: ' + m })
-      return responder(400, { erro: m })
+      const mensagem = error?.message ?? 'Erro desconhecido.'
+      if (/already|registered|exists/i.test(mensagem))
+        return responder(400, { erro: 'Já existe um usuário com esse e-mail.' })
+      if (/password/i.test(mensagem)) return responder(400, { erro: 'Senha não aceita: ' + mensagem })
+      return responder(400, { erro: mensagem })
     }
 
     // Quem foi criado pelo admin já entra ativo.

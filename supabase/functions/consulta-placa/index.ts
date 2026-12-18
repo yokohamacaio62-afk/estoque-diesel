@@ -25,7 +25,9 @@ function chaveSecreta(): string {
   try {
     const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
     if (chaves.default) return chaves.default
-  } catch (_) { /* usa a antiga */ }
+  } catch (_) {
+    /* usa a antiga */
+  }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 }
 
@@ -33,22 +35,22 @@ function chaveSecreta(): string {
 const placaValida = (p: string) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(p)
 
 // deno-lint-ignore no-explicit-any
-function normalizar(v: any) {
-  if (!v) return null
+function normalizar(valor: any) {
+  if (!valor) return null
   return {
-    placa: v.plate,
-    marca: v.brand ?? null,
-    modelo: v.model ?? null,
-    versao: v.version ?? null,
-    ano_fabricacao: v.manufacture_year ?? null,
-    ano_modelo: v.model_year ?? null,
-    cor: v.color ?? null,
-    combustivel: v.fuel ?? null,
-    tipo: v.type ?? null,
-    cidade: v.city ?? null,
-    uf: v.state ?? null,
-    fipe_codigo: v.fipe?.code ?? null,
-    fipe_valor: v.fipe?.amount ?? null,
+    placa: valor.plate,
+    marca: valor.brand ?? null,
+    modelo: valor.model ?? null,
+    versao: valor.version ?? null,
+    ano_fabricacao: valor.manufacture_year ?? null,
+    ano_modelo: valor.model_year ?? null,
+    cor: valor.color ?? null,
+    combustivel: valor.fuel ?? null,
+    tipo: valor.type ?? null,
+    cidade: valor.city ?? null,
+    uf: valor.state ?? null,
+    fipe_codigo: valor.fipe?.code ?? null,
+    fipe_valor: valor.fipe?.amount ?? null,
   }
 }
 
@@ -70,8 +72,14 @@ Deno.serve(async (req) => {
 
   // 2) Placa
   let corpo: Record<string, unknown>
-  try { corpo = await req.json() } catch (_) { return responder(400, { erro: 'Dados inválidos.' }) }
-  const placa = String(corpo.placa ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  try {
+    corpo = await req.json()
+  } catch (_) {
+    return responder(400, { erro: 'Dados inválidos.' })
+  }
+  const placa = String(corpo.placa ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
   if (!placaValida(placa)) return responder(400, { erro: 'Placa inválida. Use o formato ABC1234 ou ABC1D23.' })
 
   // 3) Já consultada antes? (não paga de novo)
@@ -89,16 +97,18 @@ Deno.serve(async (req) => {
   // 4) Consulta na API
   const chaveApi = Deno.env.get('CONSULTA_PLACA_API_KEY')
   if (!chaveApi) {
-    return responder(500, { erro: 'A consulta de placa ainda não foi configurada: falta o segredo CONSULTA_PLACA_API_KEY no Supabase.' })
+    return responder(500, {
+      erro: 'A consulta de placa ainda não foi configurada: falta o segredo CONSULTA_PLACA_API_KEY no Supabase.',
+    })
   }
 
-  const ctrl = new AbortController()
-  const tempo = setTimeout(() => ctrl.abort(), 30000)
-  let r: Response
+  const controle = new AbortController()
+  const tempo = setTimeout(() => controle.abort(), 30000)
+  let resposta: Response
   try {
-    r = await fetch(API, {
+    resposta = await fetch(API, {
       method: 'POST',
-      signal: ctrl.signal,
+      signal: controle.signal,
       headers: {
         Authorization: `Bearer ${chaveApi}`,
         'Content-Type': 'application/json',
@@ -114,12 +124,16 @@ Deno.serve(async (req) => {
   }
 
   // deno-lint-ignore no-explicit-any
-  let j: any = null
-  try { j = await r.json() } catch (_) { /* sem corpo */ }
+  let corpoResposta: any = null
+  try {
+    corpoResposta = await resposta.json()
+  } catch (_) {
+    /* sem corpo */
+  }
 
-  if (r.status === 201 || r.status === 200) {
-    const encontrado = j?.result === 'found'
-    const veiculo = normalizar(j?.vehicle)
+  if (resposta.status === 201 || resposta.status === 200) {
+    const encontrado = corpoResposta?.result === 'found'
+    const veiculo = normalizar(corpoResposta?.vehicle)
     await admin.from('consultas_placa').upsert({
       placa,
       resultado: encontrado ? 'found' : 'not_found',
@@ -130,7 +144,7 @@ Deno.serve(async (req) => {
     return responder(200, { encontrado, cache: false, consultado_em: new Date().toISOString(), veiculo })
   }
 
-  const codigo = j?.code
+  const codigo = corpoResposta?.code
   const mensagens: Record<string, string> = {
     insufficient_balance: 'Acabou o saldo de consultas de placa. Recarregue em consultadeplaca.net (Pix ou cartão).',
     validation_failed: 'Placa inválida.',
@@ -138,6 +152,10 @@ Deno.serve(async (req) => {
     rate_limited: 'Muitas consultas seguidas. Espere alguns segundos e tente de novo.',
     unauthorized: 'A chave da API de placa está errada ou foi desativada.',
   }
-  const msg = mensagens[codigo] ?? (r.status === 401 ? mensagens.unauthorized : `Erro na consulta de placa (${r.status}${codigo ? ' · ' + codigo : ''}).`)
-  return responder(r.status === 402 ? 402 : 502, { erro: msg })
+  const mensagem =
+    mensagens[codigo] ??
+    (resposta.status === 401
+      ? mensagens.unauthorized
+      : `Erro na consulta de placa (${resposta.status}${codigo ? ' · ' + codigo : ''}).`)
+  return responder(resposta.status === 402 ? 402 : 502, { erro: mensagem })
 })

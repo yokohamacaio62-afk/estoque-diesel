@@ -12,30 +12,53 @@ function sessao() {
   const exp = Math.floor(Date.now() / 1000) + 3 * 86400
   return {
     access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ADMIN, exp, role: 'authenticated' })}.sig`,
-    refresh_token: 'r', expires_in: 3 * 86400, expires_at: exp, token_type: 'bearer',
+    refresh_token: 'r',
+    expires_in: 3 * 86400,
+    expires_at: exp,
+    token_type: 'bearer',
     user: { id: ADMIN, email: 'caio@exemplo.com', aud: 'authenticated', role: 'authenticated' },
   }
 }
 
-const MENU = ['Painel', 'Balcão', 'Orçamentos', 'Peças', 'Clientes', 'Contas a receber', 'Movimentações',
-  'Financeiro', 'Bancos', 'Pedidos de compra', 'Fornecedores', 'Relatórios', 'Equipe', 'Alterações', 'Backup']
+const MENU = [
+  'Painel',
+  'Balcão',
+  'Orçamentos',
+  'Peças',
+  'Clientes',
+  'Contas a receber',
+  'Movimentações',
+  'Financeiro',
+  'Bancos',
+  'Pedidos de compra',
+  'Fornecedores',
+  'Relatórios',
+  'Equipe',
+  'Alterações',
+  'Backup',
+]
 
 let errosJS
 test.beforeEach(async ({ page, request }) => {
   await request.post(SUPABASE_FALSO + '/test/reset')
   // fontes do Google: respondidas na hora (o teste não depende da internet)
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }))
-  await page.addInitScript((s) => {
-    if (!localStorage.getItem('sb-localhost-auth-token')) localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s))
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) =>
+    r.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+  )
+  await page.addInitScript((sessaoFalsa) => {
+    if (!localStorage.getItem('sb-localhost-auth-token'))
+      localStorage.setItem('sb-localhost-auth-token', JSON.stringify(sessaoFalsa))
   }, sessao())
   errosJS = []
   page.on('pageerror', (e) => errosJS.push(e.message))
   page.on('dialog', (d) => d.accept())
 })
-test.afterEach(() => { expect(errosJS, 'erros de JavaScript na página').toEqual([]) })
+test.afterEach(() => {
+  expect(errosJS, 'erros de JavaScript na página').toEqual([])
+})
 
 const semTelaDeErro = (page) => expect(page.getByText('Algo deu errado nesta tela')).toHaveCount(0)
-const ultimoLog = async (request) => (await (await request.get(SUPABASE_FALSO + '/test/log')).json())
+const ultimoLog = async (request) => await (await request.get(SUPABASE_FALSO + '/test/log')).json()
 
 test('todas as telas do menu abrem sem erro e cada uma tem o seu endereço', async ({ page }) => {
   await page.goto('/')
@@ -64,7 +87,10 @@ test('o endereço abre a tela certa, o F5 mantém e o "voltar" funciona', async 
 test('venda no Balcão: carrinho, desconto, troco e registrar_venda()', async ({ page, request }) => {
   await page.goto('/#/balcao')
   const busca = page.locator('.balcao-itens input[type=search]')
-  for (const cod of ['FO-950', 'FO-950', 'VE-500']) { await busca.fill(cod); await busca.press('Enter') }
+  for (const cod of ['FO-950', 'FO-950', 'VE-500']) {
+    await busca.fill(cod)
+    await busca.press('Enter')
+  }
   // FO-950 duas vezes = quantidade 2
   await expect(page.locator('.carrinho tbody tr')).toHaveCount(2)
   await expect(page.locator('.carrinho tbody tr').first().locator('input').first()).toHaveValue('2')
@@ -78,15 +104,20 @@ test('venda no Balcão: carrinho, desconto, troco e registrar_venda()', async ({
   await expect(page.getByRole('dialog')).toContainText('250,00')
   const venda = (await ultimoLog(request)).find((l) => l.rpc === 'registrar_venda')
   expect(venda.args).toMatchObject({
-    p_forma_pagamento: 'dinheiro', p_desconto: 8.8,
-    p_itens: [{ produto_id: 1, quantidade: 2, preco_unitario: 69.9 }, { produto_id: 11, quantidade: 1, preco_unitario: 119 }],
+    p_forma_pagamento: 'dinheiro',
+    p_desconto: 8.8,
+    p_itens: [
+      { produto_id: 1, quantidade: 2, preco_unitario: 69.9 },
+      { produto_id: 11, quantidade: 1, preco_unitario: 119 },
+    ],
   })
 })
 
 test('Balcão não deixa vender mais do que tem em estoque', async ({ page }) => {
   await page.goto('/#/balcao')
   const busca = page.locator('.balcao-itens input[type=search]')
-  await busca.fill('TC-311'); await busca.press('Enter') // estoque 1
+  await busca.fill('TC-311')
+  await busca.press('Enter') // estoque 1
   await page.locator('.carrinho tbody tr input').first().fill('3')
   await expect(page.getByText('não tem estoque suficiente')).toBeVisible()
   await expect(page.getByRole('button', { name: /Finalizar venda/ })).toBeDisabled()
@@ -97,17 +128,28 @@ test('novo orçamento é gravado com as peças', async ({ page, request }) => {
   await page.getByRole('button', { name: /Novo orçamento/ }).click()
   const janela = page.getByRole('dialog')
   const busca = janela.getByPlaceholder(/Digite código/)
-  await busca.fill('PF-2210'); await busca.press('Enter')
+  await busca.fill('PF-2210')
+  await busca.press('Enter')
   await janela.getByPlaceholder('ex.: Seu Zé (oficina)').fill('Oficina Teste')
   await janela.getByRole('button', { name: 'Salvar orçamento' }).click()
   await expect.poll(async () => (await ultimoLog(request)).some((l) => l.insert === 'cotacao_itens')).toBe(true)
   const log = await ultimoLog(request)
-  expect(log.find((l) => l.insert === 'cotacoes').linhas[0]).toMatchObject({ contato_nome: 'Oficina Teste', total: 219 })
-  expect(log.find((l) => l.insert === 'cotacao_itens').linhas[0]).toMatchObject({ produto_id: 4, quantidade: 1, preco_unitario: 219 })
+  expect(log.find((l) => l.insert === 'cotacoes').linhas[0]).toMatchObject({
+    contato_nome: 'Oficina Teste',
+    total: 219,
+  })
+  expect(log.find((l) => l.insert === 'cotacao_itens').linhas[0]).toMatchObject({
+    produto_id: 4,
+    quantidade: 1,
+    preco_unitario: 219,
+  })
   await semTelaDeErro(page)
 })
 
-test('pedido de compra: marcador com cor embaixo do fornecedor e recebimento com imposto e NCM', async ({ page, request }) => {
+test('pedido de compra: marcador com cor embaixo do fornecedor e recebimento com imposto e NCM', async ({
+  page,
+  request,
+}) => {
   await page.goto('/#/pedidos')
   const linha = page.locator('tr', { hasText: 'Freios & Cia Atacado' })
   await linha.getByRole('button', { name: 'Abrir' }).click()
@@ -115,9 +157,12 @@ test('pedido de compra: marcador com cor embaixo do fornecedor e recebimento com
   await janela.getByLabel('Marcador').selectOption('urgente')
   await janela.getByLabel('Data').fill('2026-12-18')
   await janela.getByRole('button', { name: 'Salvar marcador' }).click()
-  await expect.poll(async () => (await ultimoLog(request)).find((l) => l.update === 'pedidos_compra')?.dados)
+  await expect
+    .poll(async () => (await ultimoLog(request)).find((l) => l.update === 'pedidos_compra')?.dados)
     .toEqual({ marcador: 'urgente', marcador_data: '2026-12-18' })
-  await expect(page.locator('tr', { hasText: 'Freios & Cia Atacado' }).locator('.marcador.urgente')).toHaveText('Urgente · 18/12')
+  await expect(page.locator('tr', { hasText: 'Freios & Cia Atacado' }).locator('.marcador.urgente')).toHaveText(
+    'Urgente · 18/12',
+  )
 
   // receber a mercadoria com 10% de imposto e o NCM
   await janela.getByRole('button', { name: 'Receber mercadoria' }).click()
@@ -127,19 +172,28 @@ test('pedido de compra: marcador com cor embaixo do fornecedor e recebimento com
   await receber.getByLabel('NCM').fill('87083090')
   await expect(receber.getByLabel('NCM')).toHaveValue('8708.30.90')
   await receber.getByRole('button', { name: 'Dar entrada no estoque' }).click()
-  await expect.poll(async () => (await ultimoLog(request)).find((l) => l.rpc === 'receber_pedido')?.args.p_itens[0])
+  await expect
+    .poll(async () => (await ultimoLog(request)).find((l) => l.rpc === 'receber_pedido')?.args.p_itens[0])
     .toMatchObject({ quantidade_recebida: 4, custo_unitario: 289, imposto_pct: 10, ncm: '87083090' })
 })
 
 test('pedido de compra: o texto do WhatsApp leva o código interno da peça', async ({ page }) => {
   await page.goto('/#/pedidos')
-  await page.locator('tr', { hasText: 'Distribuidora Diesel Forte' }).first().getByRole('button', { name: 'Abrir' }).click()
+  await page
+    .locator('tr', { hasText: 'Distribuidora Diesel Forte' })
+    .first()
+    .getByRole('button', { name: 'Abrir' })
+    .click()
   const link = page.getByRole('dialog').getByRole('link', { name: 'WhatsApp (texto)' })
   const texto = decodeURIComponent((await link.getAttribute('href')).split('text=')[1])
   expect(texto).toContain('TC-311 · Tensor da correia')
 })
 
-test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornecedor com o link', async ({ page, context, request }) => {
+test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornecedor com o link', async ({
+  page,
+  context,
+  request,
+}) => {
   await context.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'whatsapp' }))
   await page.goto('/#/pedidos')
   await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).first().getByRole('button', { name: 'Abrir' }).click()
@@ -152,7 +206,9 @@ test('pedido de compra: WhatsApp (PDF) guarda o PDF e abre a conversa do fornece
   expect(url.pathname).toBe('/5511940002000') // o WhatsApp do fornecedor do pedido
   const texto = url.searchParams.get('text')
   expect(texto).toContain('Segue o pedido de compra #2')
-  expect(texto).toContain('http://localhost:54321/storage/v1/object/sign/pedidos-pdf/pedido-2-freios-cia-atacado.pdf?token=')
+  expect(texto).toContain(
+    'http://localhost:54321/storage/v1/object/sign/pedidos-pdf/pedido-2-freios-cia-atacado.pdf?token=',
+  )
   const log = await ultimoLog(request)
   expect(log.find((l) => l.upload)?.upload).toBe('pedidos-pdf/pedido-2-freios-cia-atacado.pdf')
   expect(log.find((l) => l.link)?.expiresIn).toBe(30 * 86400)
@@ -163,14 +219,22 @@ test('pedido de compra: Baixar Excel e WhatsApp (Excel) com o link da planilha',
   await page.goto('/#/pedidos')
   await page.locator('tr', { hasText: 'Freios & Cia Atacado' }).first().getByRole('button', { name: 'Abrir' }).click()
   const janela = page.getByRole('dialog')
-  const [download] = await Promise.all([page.waitForEvent('download'), janela.getByRole('button', { name: 'Baixar Excel' }).click()])
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    janela.getByRole('button', { name: 'Baixar Excel' }).click(),
+  ])
   expect(download.suggestedFilename()).toBe('pedido-2-freios-cia-atacado.xlsx')
-  const [conversa] = await Promise.all([page.waitForEvent('popup'), janela.getByRole('button', { name: 'WhatsApp (Excel)' }).click()])
+  const [conversa] = await Promise.all([
+    page.waitForEvent('popup'),
+    janela.getByRole('button', { name: 'WhatsApp (Excel)' }).click(),
+  ])
   await conversa.waitForURL(/wa\.me/)
   const url = new URL(conversa.url())
   expect(url.pathname).toBe('/5511940002000')
   expect(url.searchParams.get('text')).toContain('Segue o pedido de compra #2 (planilha Excel)')
-  expect(url.searchParams.get('text')).toContain('/storage/v1/object/sign/pedidos-pdf/pedido-2-freios-cia-atacado.xlsx?token=')
+  expect(url.searchParams.get('text')).toContain(
+    '/storage/v1/object/sign/pedidos-pdf/pedido-2-freios-cia-atacado.xlsx?token=',
+  )
   const log = await ultimoLog(request)
   expect(log.find((l) => l.upload)?.upload).toBe('pedidos-pdf/pedido-2-freios-cia-atacado.xlsx')
 })
@@ -205,7 +269,11 @@ test('pedido de compra: lançar boletos da nota e pagar um boleto', async ({ pag
   await expect(page.getByRole('dialog').getByText('46190/1')).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Pagar pedido' })).toHaveCount(0) // com boletos, paga boleto por boleto
   await page.getByRole('dialog').locator('tr', { hasText: '46190/1' }).getByRole('button', { name: 'Pagar' }).click()
-  await page.getByRole('dialog').filter({ hasText: 'Pagar boleto 46190/1' }).getByRole('button', { name: 'Confirmar pagamento' }).click()
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Pagar boleto 46190/1' })
+    .getByRole('button', { name: 'Confirmar pagamento' })
+    .click()
   await expect(page.getByText('Boleto 46190/1 pago: R$ 546,50 saiu do banco.')).toBeVisible()
   log = await ultimoLog(request)
   expect(log.find((l) => l.rpc === 'pagar_parcela').args).toMatchObject({ p_valor: 546.5, p_conta_bancaria_id: 1 })
@@ -220,19 +288,34 @@ test('financeiro: calendário de contas da semana que vem, a pagar e a receber, 
   await expect(cal.locator('tr.dia-total').first()).toContainText('acumulado')
   await cal.getByRole('button', { name: /Contas a receber/ }).click()
   await expect(cal.locator('.calendario-tabela, .dica').first()).toBeVisible()
-  const [download] = await Promise.all([page.waitForEvent('download'), cal.getByRole('button', { name: 'PDF contas a pagar' }).click()])
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    cal.getByRole('button', { name: 'PDF contas a pagar' }).click(),
+  ])
   expect(download.suggestedFilename()).toMatch(/^calendario-a-pagar-\d{4}-\d{2}-\d{2}-a-\d{4}-\d{2}-\d{2}\.pdf$/)
-  const [download2] = await Promise.all([page.waitForEvent('download'), cal.getByRole('button', { name: 'PDF os dois' }).click()])
+  const [download2] = await Promise.all([
+    page.waitForEvent('download'),
+    cal.getByRole('button', { name: 'PDF os dois' }).click(),
+  ])
   expect(download2.suggestedFilename()).toMatch(/^calendario-contas-/)
 })
 
 test('financeiro: despesa "Paguei hoje" sai do banco padrão e "Pagar…" com data e juros', async ({ page, request }) => {
   await page.goto('/#/financeiro')
-  const hoje = await page.evaluate(() => { const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) })
+  const hoje = await page.evaluate(() => {
+    const agora = new Date()
+    agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset())
+    return agora.toISOString().slice(0, 10)
+  })
   await page.locator('tr', { hasText: 'Conta de água' }).getByRole('button', { name: 'Paguei hoje' }).click()
   await expect(page.getByText('Conta de água: paga hoje · saiu do Bradesco.')).toBeVisible()
   let log = await ultimoLog(request)
-  expect(log.find((l) => l.rpc === 'pagar_despesa').args).toEqual({ p_despesa_id: expect.any(Number), p_conta_bancaria_id: 1, p_data: hoje, p_juros: 0 })
+  expect(log.find((l) => l.rpc === 'pagar_despesa').args).toEqual({
+    p_despesa_id: expect.any(Number),
+    p_conta_bancaria_id: 1,
+    p_data: hoje,
+    p_juros: 0,
+  })
   await expect(page.locator('tr', { hasText: 'Conta de água' })).toContainText('Bradesco')
 
   await page.locator('tr', { hasText: 'Internet da loja' }).getByRole('button', { name: 'Pagar…' }).click()
@@ -243,17 +326,44 @@ test('financeiro: despesa "Paguei hoje" sai do banco padrão e "Pagar…" com da
   await expect(janela).toContainText('R$ 135,40')
   await janela.getByRole('button', { name: 'Confirmar pagamento' }).click()
   log = await ultimoLog(request)
-  expect(log.filter((l) => l.rpc === 'pagar_despesa').pop().args).toMatchObject({ p_conta_bancaria_id: 1, p_data: '2027-01-10', p_juros: 5.5 })
+  expect(log.filter((l) => l.rpc === 'pagar_despesa').pop().args).toMatchObject({
+    p_conta_bancaria_id: 1,
+    p_data: '2027-01-10',
+    p_juros: 5.5,
+  })
   await expect(page.locator('tr', { hasText: 'Internet da loja' })).toContainText('juros R$ 5,50')
 })
 
 test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({ page, request }) => {
-  await page.route(/brasilapi\.com\.br\/api\/cnpj/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-    cnpj: '11222333000181', razao_social: 'AUTO PECAS EXEMPLO LTDA', nome_fantasia: 'PECAS EXEMPLO', ddd_telefone_1: '1130001234', email: 'COMPRAS@EXEMPLO.COM',
-    descricao_tipo_de_logradouro: 'RUA', logradouro: 'DAS FLORES', numero: '45', complemento: '', bairro: 'CENTRO', municipio: 'CAMPINAS', uf: 'SP',
-    cep: '13010000', descricao_situacao_cadastral: 'ATIVA' }) }))
-  await page.route(/viacep\.com\.br/, (r) => r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ logradouro: 'Rua das Flores', bairro: 'Centro', localidade: 'Campinas', uf: 'SP' }) }))
+  await page.route(/brasilapi\.com\.br\/api\/cnpj/, (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        cnpj: '11222333000181',
+        razao_social: 'AUTO PECAS EXEMPLO LTDA',
+        nome_fantasia: 'PECAS EXEMPLO',
+        ddd_telefone_1: '1130001234',
+        email: 'COMPRAS@EXEMPLO.COM',
+        descricao_tipo_de_logradouro: 'RUA',
+        logradouro: 'DAS FLORES',
+        numero: '45',
+        complemento: '',
+        bairro: 'CENTRO',
+        municipio: 'CAMPINAS',
+        uf: 'SP',
+        cep: '13010000',
+        descricao_situacao_cadastral: 'ATIVA',
+      }),
+    }),
+  )
+  await page.route(/viacep\.com\.br/, (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ logradouro: 'Rua das Flores', bairro: 'Centro', localidade: 'Campinas', uf: 'SP' }),
+    }),
+  )
   await page.goto('/#/fornecedores')
   await page.getByRole('button', { name: /Novo fornecedor/ }).click()
   const form = page.getByRole('dialog')
@@ -267,6 +377,11 @@ test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({
   await form.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByText('Fornecedor cadastrado.')).toBeVisible()
   const log = await ultimoLog(request)
-  expect(log.find((l) => l.insert === 'fornecedores').linhas[0]).toMatchObject({ razao_social: 'AUTO PECAS EXEMPLO LTDA', cep: '13010000', numero: '45', uf: 'SP', email: 'compras@exemplo.com' })
+  expect(log.find((l) => l.insert === 'fornecedores').linhas[0]).toMatchObject({
+    razao_social: 'AUTO PECAS EXEMPLO LTDA',
+    cep: '13010000',
+    numero: '45',
+    uf: 'SP',
+    email: 'compras@exemplo.com',
+  })
 })
-

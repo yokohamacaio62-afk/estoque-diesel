@@ -14,56 +14,69 @@ import { registrarExecutores, guardarIdReal } from './offline.js'
 
 // insere com id_offline; se já tinha sido inserido antes (reenvio), devolve o id existente
 async function inserirSemDuplicar(tabela, dados) {
-  const r = await supabase.from(tabela).insert(dados).select('id').single()
-  if (!r.error) return r.data.id
-  if (r.error.code === '23505' && /id_offline/.test(r.error.message || '')) {
-    const x = await supabase.from(tabela).select('id').eq('id_offline', dados.id_offline).single()
-    if (x.error) throw x.error
-    return x.data.id
+  const inserido = await supabase.from(tabela).insert(dados).select('id').single()
+  if (!inserido.error) return inserido.data.id
+  if (inserido.error.code === '23505' && /id_offline/.test(inserido.error.message || '')) {
+    const resposta = await supabase.from(tabela).select('id').eq('id_offline', dados.id_offline).single()
+    if (resposta.error) throw resposta.error
+    return resposta.data.id
   }
-  throw r.error
+  throw inserido.error
 }
 
 registrarExecutores({
-  async cliente(d) {
-    const id = await inserirSemDuplicar('clientes', { ...d.dados, id_offline: d.id_offline, criado_em: d.feito_em })
-    if (d.veiculo) {
-      const vid = await inserirSemDuplicar('veiculos', { ...d.veiculo.dados, cliente_id: id, id_offline: d.veiculo.id_offline })
-      await guardarIdReal(d.veiculo.id_local, vid)
+  async cliente(dados) {
+    const id = await inserirSemDuplicar('clientes', {
+      ...dados.dados,
+      id_offline: dados.id_offline,
+      criado_em: dados.feito_em,
+    })
+    if (dados.veiculo) {
+      const vid = await inserirSemDuplicar('veiculos', {
+        ...dados.veiculo.dados,
+        cliente_id: id,
+        id_offline: dados.veiculo.id_offline,
+      })
+      await guardarIdReal(dados.veiculo.id_local, vid)
     }
     return id
   },
 
-  async venda(d, resolver) {
+  async venda(dados, resolver) {
     const { data: id, error } = await supabase.rpc('registrar_venda', {
-      ...d.args,
-      p_cliente_id: await resolver(d.args.p_cliente_id),
-      p_veiculo_id: await resolver(d.args.p_veiculo_id),
-      p_id_offline: d.id_offline,
-      p_feito_em: d.feito_em,
+      ...dados.args,
+      p_cliente_id: await resolver(dados.args.p_cliente_id),
+      p_veiculo_id: await resolver(dados.args.p_veiculo_id),
+      p_id_offline: dados.id_offline,
+      p_feito_em: dados.feito_em,
     })
     if (error) throw error
-    if (d.cotacao_id) {
+    if (dados.cotacao_id) {
       try {
-        const cid = await resolver(d.cotacao_id)
-        await supabase.from('cotacoes')
-          .update({ status: 'vendida', venda_id: id, fechada_em: d.feito_em, motivo_perda: null }).eq('id', cid)
-      } catch (_) { /* a venda já foi; o orçamento pode ser marcado à mão */ }
+        const cotacaoId = await resolver(dados.cotacao_id)
+        await supabase
+          .from('cotacoes')
+          .update({ status: 'vendida', venda_id: id, fechada_em: dados.feito_em, motivo_perda: null })
+          .eq('id', cotacaoId)
+      } catch (_) {
+        /* a venda já foi; o orçamento pode ser marcado à mão */
+      }
     }
     return id
   },
 
-  async orcamento(d, resolver) {
+  async orcamento(dados, resolver) {
     const id = await inserirSemDuplicar('cotacoes', {
-      ...d.dados,
-      cliente_id: await resolver(d.dados.cliente_id),
-      veiculo_id: await resolver(d.dados.veiculo_id),
-      id_offline: d.id_offline, criado_em: d.feito_em,
+      ...dados.dados,
+      cliente_id: await resolver(dados.dados.cliente_id),
+      veiculo_id: await resolver(dados.dados.veiculo_id),
+      id_offline: dados.id_offline,
+      criado_em: dados.feito_em,
     })
-    const del = await supabase.from('cotacao_itens').delete().eq('cotacao_id', id)
-    if (del.error) throw del.error
-    const ins = await supabase.from('cotacao_itens').insert(d.itens.map((i) => ({ ...i, cotacao_id: id })))
-    if (ins.error) throw ins.error
+    const apagados = await supabase.from('cotacao_itens').delete().eq('cotacao_id', id)
+    if (apagados.error) throw apagados.error
+    const inseridos = await supabase.from('cotacao_itens').insert(dados.itens.map((i) => ({ ...i, cotacao_id: id })))
+    if (inseridos.error) throw inseridos.error
     return id
   },
 })

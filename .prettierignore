@@ -1,0 +1,17 @@
+# O Prettier formata só o CÓDIGO (JavaScript, JSX e TypeScript). O resto fica como está.
+node_modules
+dist
+test-results
+playwright-report
+supabase/.temp
+*.md
+*.css
+*.html
+*.json
+*.jsonc
+*.yml
+*.yaml
+*.sql
+*.svg
+*.png
+*.webmanifest

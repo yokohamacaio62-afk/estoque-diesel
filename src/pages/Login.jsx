@@ -13,8 +13,8 @@ export default function Login({ toasts }) {
   const [senha, setSenha] = useState('')
   const [enviando, setEnviando] = useState(false)
 
-  async function entrar(e) {
-    e.preventDefault()
+  async function entrar(evento) {
+    evento.preventDefault()
     setEnviando(true)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
     setEnviando(false)
@@ -33,13 +33,24 @@ export default function Login({ toasts }) {
         </div>
         <label>
           E-mail
-          <input type="email" autoComplete="username" value={email}
-            onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <input
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
         </label>
         <label>
           Senha
-          <input type="password" autoComplete="current-password" value={senha}
-            onChange={(e) => setSenha(e.target.value)} required />
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            required
+          />
         </label>
         <button className="btn primario grande" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Entrar'}

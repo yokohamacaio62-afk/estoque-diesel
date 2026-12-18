@@ -6,7 +6,7 @@ const SUPABASE_FALSO = 'http://localhost:54321'
 
 export default defineConfig({
   testDir: 'e2e',
-  workers: 1,                // um teste por vez: o Supabase falso é um só
+  workers: 1, // um teste por vez: o Supabase falso é um só
   retries: process.env.CI ? 1 : 0,
   timeout: 30_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -28,8 +28,10 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       // estas variáveis ganham do .env: os testes NUNCA usam o banco da loja
       env: {
-        VITE_SUPABASE_URL: SUPABASE_FALSO, VITE_SUPABASE_KEY: 'sb_publishable_teste',
-        VITE_LOJA_NOME: 'Loja de Teste', VITE_SENTRY_DSN: '',
+        VITE_SUPABASE_URL: SUPABASE_FALSO,
+        VITE_SUPABASE_KEY: 'sb_publishable_teste',
+        VITE_LOJA_NOME: 'Loja de Teste',
+        VITE_SENTRY_DSN: '',
       },
     },
   ],

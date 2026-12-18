@@ -5,24 +5,40 @@ import { textoPedido, textoMarcador, custoComImposto, MARCADORES } from '../page
 import { valorPedido } from '../lib/contas.js'
 
 const pedido = {
-  id: 12, observacao: 'Entregar pela manhã', fornecedores: { contato: 'Rita' },
+  id: 12,
+  observacao: 'Entregar pela manhã',
+  fornecedores: { contato: 'Rita' },
   pedido_itens: [
-    { quantidade: 10, quantidade_recebida: 8, custo_unitario: 50, imposto_pct: 10, produtos: { codigo: 'FO-950', descricao: 'Filtro de óleo', unidade: 'UN', codigo_original: 'A651' } },
-    { quantidade: 2, quantidade_recebida: null, custo_unitario: 30, imposto_pct: 0, produtos: { codigo: 'PF-2210', descricao: 'Pastilha', unidade: 'JG' } },
+    {
+      quantidade: 10,
+      quantidade_recebida: 8,
+      custo_unitario: 50,
+      imposto_pct: 10,
+      produtos: { codigo: 'FO-950', descricao: 'Filtro de óleo', unidade: 'UN', codigo_original: 'A651' },
+    },
+    {
+      quantidade: 2,
+      quantidade_recebida: null,
+      custo_unitario: 30,
+      imposto_pct: 0,
+      produtos: { codigo: 'PF-2210', descricao: 'Pastilha', unidade: 'JG' },
+    },
   ],
 }
 
 describe('texto do pedido (WhatsApp / copiar)', () => {
   it('cada peça vai com o código interno da loja', () => {
-    const t = textoPedido(pedido)
-    expect(t).toContain('• 10 UN — FO-950 · Filtro de óleo')
-    expect(t).toContain('• 2 JG — PF-2210 · Pastilha')
-    expect(t).not.toContain('A651')
-    expect(t).toContain('Olá Rita! Pedido de compra #12')
-    expect(t).toContain('Obs.: Entregar pela manhã')
+    const texto = textoPedido(pedido)
+    expect(texto).toContain('• 10 UN — FO-950 · Filtro de óleo')
+    expect(texto).toContain('• 2 JG — PF-2210 · Pastilha')
+    expect(texto).not.toContain('A651')
+    expect(texto).toContain('Olá Rita! Pedido de compra #12')
+    expect(texto).toContain('Obs.: Entregar pela manhã')
   })
   it('pedido urgente avisa o fornecedor com a data; os outros marcadores são só da loja', () => {
-    expect(textoPedido({ ...pedido, marcador: 'urgente', marcador_data: '2026-12-18' })).toContain('*URGENTE* — precisamos até 18/12')
+    expect(textoPedido({ ...pedido, marcador: 'urgente', marcador_data: '2026-12-18' })).toContain(
+      '*URGENTE* — precisamos até 18/12',
+    )
     expect(textoPedido({ ...pedido, marcador: 'em_falta', marcador_data: '2026-12-18' })).not.toMatch(/URGENTE|falta/i)
   })
 })
@@ -30,13 +46,18 @@ describe('texto do pedido (WhatsApp / copiar)', () => {
 describe('marcador', () => {
   it('mostra o nome e a data (dia/mês)', () => {
     expect(textoMarcador({ marcador: 'urgente', marcador_data: '2026-12-18' })).toBe('Urgente · 18/12')
-    expect(textoMarcador({ marcador: 'aguardando_complemento', marcador_data: '2027-01-05' })).toBe('Aguardando complemento · 05/01')
+    expect(textoMarcador({ marcador: 'aguardando_complemento', marcador_data: '2027-01-05' })).toBe(
+      'Aguardando complemento · 05/01',
+    )
     expect(textoMarcador({ marcador: 'em_falta' })).toBe('Produtos em falta')
     expect(textoMarcador({ marcador: null })).toBe('')
   })
   it('cada marcador tem a sua cor', () => {
-    expect(Object.fromEntries(Object.entries(MARCADORES).map(([k, m]) => [k, m.classe])))
-      .toEqual({ urgente: 'urgente', aguardando_complemento: 'complemento', em_falta: 'falta' })
+    expect(Object.fromEntries(Object.entries(MARCADORES).map(([k, m]) => [k, m.classe]))).toEqual({
+      urgente: 'urgente',
+      aguardando_complemento: 'complemento',
+      em_falta: 'falta',
+    })
   })
 })
 

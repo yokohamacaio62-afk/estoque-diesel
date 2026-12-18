@@ -4,12 +4,24 @@ import { fixasPrevistas, agruparPorDia, montarAgenda, semanaQueVem, valorAPagar 
 import { dividirBoletos, nomeBoleto } from '../pages/pedidos/comum.js'
 import { totalDespesa } from '../lib/despesas.js'
 
-const it_ = (data, valor, descricao = 'x', extra = {}) => ({ chave: data + descricao, data, valor, descricao, origem: 'Despesa', categoria: 'C', numero: '', ...extra })
+const it_ = (data, valor, descricao = 'x', extra = {}) => ({
+  chave: data + descricao,
+  data,
+  valor,
+  descricao,
+  origem: 'Despesa',
+  categoria: 'C',
+  numero: '',
+  ...extra,
+})
 
 describe('boletos do pedido', () => {
   it('divide o total e põe os centavos que sobram no último', () => {
     expect(dividirBoletos(100, 3, '2027-01-04', 30)).toEqual([
-      { vencimento: '2027-01-04', valor: 33.33 }, { vencimento: '2027-02-03', valor: 33.33 }, { vencimento: '2027-03-05', valor: 33.34 }])
+      { vencimento: '2027-01-04', valor: 33.33 },
+      { vencimento: '2027-02-03', valor: 33.33 },
+      { vencimento: '2027-03-05', valor: 33.34 },
+    ])
   })
   it('um boleto só = o total', () => {
     expect(dividirBoletos(283.95, 1, '2027-01-02')).toEqual([{ vencimento: '2027-01-02', valor: 283.95 }])
@@ -19,10 +31,16 @@ describe('boletos do pedido', () => {
     expect(nomeBoleto(null, 2)).toBe('parcela 2')
   })
   it('valor a pagar: com boletos, só os que faltam', () => {
-    const p = { status: 'recebido', pedido_itens: [{ quantidade: 10, quantidade_recebida: 10, custo_unitario: 40 }],
-      pedido_parcelas: [{ valor: 200, pago_em: '2027-01-04' }, { valor: 210.5, pago_em: null }] }
-    expect(valorAPagar(p)).toBe(210.5)
-    expect(valorAPagar({ ...p, pedido_parcelas: [] })).toBe(400)
+    const pedido = {
+      status: 'recebido',
+      pedido_itens: [{ quantidade: 10, quantidade_recebida: 10, custo_unitario: 40 }],
+      pedido_parcelas: [
+        { valor: 200, pago_em: '2027-01-04' },
+        { valor: 210.5, pago_em: null },
+      ],
+    }
+    expect(valorAPagar(pedido)).toBe(210.5)
+    expect(valorAPagar({ ...pedido, pedido_parcelas: [] })).toBe(400)
   })
 })
 
@@ -44,21 +62,44 @@ describe('calendário de contas', () => {
       { id: 2, descricao: 'Luz', categoria: 'Contas', valor: 630.36, dia: 31, ativo: true },
       { id: 3, descricao: 'Internet', categoria: 'Contas', valor: 120, dia: 5, ativo: true },
     ]
-    const lancadas = [{ fixa_id: 3, data: '2027-01-05' }, { fixa_id: null, data: '2027-02-03', descricao: 'aluguel ' }]
-    const r = fixasPrevistas(fixas, lancadas, '2027-01-01', '2027-02-28')
-    expect(r.map((x) => `${x.data} ${x.descricao}`)).toEqual([
-      '2027-01-05 Aluguel (prevista)', '2027-01-31 Luz (prevista)',
-      '2027-02-28 Luz (prevista)', '2027-02-05 Internet (prevista)'])
+    const lancadas = [
+      { fixa_id: 3, data: '2027-01-05' },
+      { fixa_id: null, data: '2027-02-03', descricao: 'aluguel ' },
+    ]
+    const resultado = fixasPrevistas(fixas, lancadas, '2027-01-01', '2027-02-28')
+    expect(resultado.map((x) => `${x.data} ${x.descricao}`)).toEqual([
+      '2027-01-05 Aluguel (prevista)',
+      '2027-01-31 Luz (prevista)',
+      '2027-02-28 Luz (prevista)',
+      '2027-02-05 Internet (prevista)',
+    ])
   })
   it('agrupa por dia com total do dia e acumulado; vencidas num grupo no começo', () => {
-    const g = agruparPorDia([it_('2027-01-04', 577.56, 'b'), it_('2027-01-02', 283.95), it_('2027-01-04', 649.62, 'a'), it_('2026-12-20', 10, 'velha')], '2027-01-01')
-    expect(g.map((x) => [x.chave, x.itens.length, x.total, x.acumulado])).toEqual([
-      ['vencidas', 1, 10, 10], ['2027-01-02', 1, 283.95, 293.95], ['2027-01-04', 2, 1227.18, 1521.13]])
-    expect(g[2].itens.map((x) => x.descricao)).toEqual(['a', 'b'])
+    const grupos = agruparPorDia(
+      [
+        it_('2027-01-04', 577.56, 'b'),
+        it_('2027-01-02', 283.95),
+        it_('2027-01-04', 649.62, 'a'),
+        it_('2026-12-20', 10, 'velha'),
+      ],
+      '2027-01-01',
+    )
+    expect(grupos.map((x) => [x.chave, x.itens.length, x.total, x.acumulado])).toEqual([
+      ['vencidas', 1, 10, 10],
+      ['2027-01-02', 1, 283.95, 293.95],
+      ['2027-01-04', 2, 1227.18, 1521.13],
+    ])
+    expect(grupos[2].itens.map((x) => x.descricao)).toEqual(['a', 'b'])
   })
   it('monta a agenda sem as vencidas (padrão) ou com elas', () => {
-    const agenda = { de: '2027-01-01', ate: '2027-01-07', pagar: [it_('2026-12-20', 10), it_('2027-01-02', 100)], receber: [it_('2027-01-03', 250)],
-      vencidasPagar: { n: 1, total: 10 }, vencidasReceber: { n: 0, total: 0 } }
+    const agenda = {
+      de: '2027-01-01',
+      ate: '2027-01-07',
+      pagar: [it_('2026-12-20', 10), it_('2027-01-02', 100)],
+      receber: [it_('2027-01-03', 250)],
+      vencidasPagar: { n: 1, total: 10 },
+      vencidasReceber: { n: 0, total: 0 },
+    }
     const sem = montarAgenda(agenda, false)
     expect([sem.totalPagar, sem.totalReceber, sem.diferenca, sem.nPagar]).toEqual([100, 250, 150, 1])
     const com = montarAgenda(agenda, true)
@@ -66,17 +107,40 @@ describe('calendário de contas', () => {
   })
   it('monta o PDF (a pagar, a receber e os dois)', async () => {
     const { montarCalendarioPDF } = await import('../lib/gerarCalendarioPDF.js')
-    const agenda = { de: '2027-01-04', ate: '2027-01-10',
-      pagar: [it_('2027-01-04', 577.56, 'CIA BRASILEIRA DIST AUTO S.A', { origem: 'Fornecedor', categoria: 'Pedido #12', numero: '295905/7' }),
-        it_('2027-01-04', 649.62, 'MORELATE SUDESTE DISTRIBUIDO', { origem: 'Fornecedor', categoria: 'Pedido #13', numero: '627308/1' }),
-        it_('2027-01-05', 2149, 'Condomínio (prevista)', { origem: 'Despesa fixa', categoria: 'Aluguel' })],
+    const agenda = {
+      de: '2027-01-04',
+      ate: '2027-01-10',
+      pagar: [
+        it_('2027-01-04', 577.56, 'CIA BRASILEIRA DIST AUTO S.A', {
+          origem: 'Fornecedor',
+          categoria: 'Pedido #12',
+          numero: '295905/7',
+        }),
+        it_('2027-01-04', 649.62, 'MORELATE SUDESTE DISTRIBUIDO', {
+          origem: 'Fornecedor',
+          categoria: 'Pedido #13',
+          numero: '627308/1',
+        }),
+        it_('2027-01-05', 2149, 'Condomínio (prevista)', { origem: 'Despesa fixa', categoria: 'Aluguel' }),
+      ],
       receber: [it_('2027-01-06', 1840, 'Transportes Rota Sul', { origem: 'Venda a prazo', categoria: 'Venda #88' })],
-      vencidasPagar: { n: 0, total: 0 }, vencidasReceber: { n: 0, total: 0 } }
-    const m = montarAgenda(agenda, false)
-    const r = [['pagar'], ['receber'], ['pagar', 'receber']].map((partes) => montarCalendarioPDF(agenda, m, { partes }))
-    expect(r.map((x) => x.nome)).toEqual(['calendario-a-pagar-2027-01-04-a-2027-01-10.pdf', 'calendario-a-receber-2027-01-04-a-2027-01-10.pdf',
-      'calendario-contas-2027-01-04-a-2027-01-10.pdf'])
-    expect(r.map((x) => x.doc.getNumberOfPages())).toEqual([1, 1, 2])
-    if (process.env.GRAVAR_PDF) (await import('node:fs')).writeFileSync(process.env.GRAVAR_PDF, new Uint8Array(r[2].doc.output('arraybuffer')))
+      vencidasPagar: { n: 0, total: 0 },
+      vencidasReceber: { n: 0, total: 0 },
+    }
+    const montada = montarAgenda(agenda, false)
+    const resultados = [['pagar'], ['receber'], ['pagar', 'receber']].map((partes) =>
+      montarCalendarioPDF(agenda, montada, { partes }),
+    )
+    expect(resultados.map((x) => x.nome)).toEqual([
+      'calendario-a-pagar-2027-01-04-a-2027-01-10.pdf',
+      'calendario-a-receber-2027-01-04-a-2027-01-10.pdf',
+      'calendario-contas-2027-01-04-a-2027-01-10.pdf',
+    ])
+    expect(resultados.map((x) => x.doc.getNumberOfPages())).toEqual([1, 1, 2])
+    if (process.env.GRAVAR_PDF)
+      (await import('node:fs')).writeFileSync(
+        process.env.GRAVAR_PDF,
+        new Uint8Array(resultados[2].doc.output('arraybuffer')),
+      )
   })
 })

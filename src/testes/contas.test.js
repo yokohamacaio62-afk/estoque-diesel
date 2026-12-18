@@ -3,7 +3,10 @@ import { describe, it, expect } from 'vitest'
 import { valorPedido, semanaDe } from '../lib/contas.js'
 
 describe('valor do pedido de compra', () => {
-  const itens = [{ quantidade: 10, quantidade_recebida: 8, custo_unitario: 50 }, { quantidade: 2, quantidade_recebida: null, custo_unitario: 30 }]
+  const itens = [
+    { quantidade: 10, quantidade_recebida: 8, custo_unitario: 50 },
+    { quantidade: 2, quantidade_recebida: null, custo_unitario: 30 },
+  ]
   it('antes de chegar: quantidade pedida × custo', () => {
     expect(valorPedido({ status: 'enviado', pedido_itens: itens })).toBe(10 * 50 + 2 * 30)
   })

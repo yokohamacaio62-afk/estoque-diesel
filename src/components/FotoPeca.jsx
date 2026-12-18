@@ -18,14 +18,14 @@ export function urlFoto(caminho) {
 
 // Reduz a foto para no máximo 1000px e JPEG (foto de celular de 5 MB vira ~150 KB).
 async function reduzir(arquivo) {
-  const img = await createImageBitmap(arquivo)
+  const imagem = await createImageBitmap(arquivo)
   const max = 1000
-  const escala = Math.min(1, max / Math.max(img.width, img.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(img.width * escala)
-  c.height = Math.round(img.height * escala)
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82))
+  const escala = Math.min(1, max / Math.max(imagem.width, imagem.height))
+  const tela = document.createElement('canvas')
+  tela.width = Math.round(imagem.width * escala)
+  tela.height = Math.round(imagem.height * escala)
+  tela.getContext('2d').drawImage(imagem, 0, 0, tela.width, tela.height)
+  return new Promise((ok) => tela.toBlob(ok, 'image/jpeg', 0.82))
 }
 
 export default function FotoPeca({ produto, editavel, toasts, aoMudar }) {
@@ -34,23 +34,23 @@ export default function FotoPeca({ produto, editavel, toasts, aoMudar }) {
   const input = useRef(null)
   const url = urlFoto(produto.foto_path)
 
-  async function enviar(e) {
-    const arq = e.target.files?.[0]
-    e.target.value = ''
-    if (!arq) return
+  async function enviar(evento) {
+    const arquivo = evento.target.files?.[0]
+    evento.target.value = ''
+    if (!arquivo) return
     setEnviando(true)
     try {
-      const blob = await reduzir(arq)
+      const blob = await reduzir(arquivo)
       const caminho = `${produto.id}/${Date.now()}.jpg`
-      const up = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, blob, { contentType: 'image/jpeg' })
-      if (up.error) throw up.error
+      const envio = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, blob, { contentType: 'image/jpeg' })
+      if (envio.error) throw envio.error
       const { error } = await supabase.from('produtos').update({ foto_path: caminho }).eq('id', produto.id)
       if (error) throw error
       if (produto.foto_path) await supabase.storage.from(BUCKET_FOTOS).remove([produto.foto_path])
       toasts.ok('Foto salva.')
       aoMudar?.()
-    } catch (err) {
-      toasts.erro('Não foi possível salvar a foto: ' + mensagemErro(err))
+    } catch (erro) {
+      toasts.erro('Não foi possível salvar a foto: ' + mensagemErro(erro))
     }
     setEnviando(false)
   }
@@ -77,7 +77,11 @@ export default function FotoPeca({ produto, editavel, toasts, aoMudar }) {
           <button type="button" className="btn mini" disabled={enviando} onClick={() => input.current.click()}>
             {enviando ? 'Enviando…' : url ? 'Trocar foto' : 'Adicionar foto'}
           </button>
-          {url && <button type="button" className="btn mini perigo" onClick={remover}>Remover</button>}
+          {url && (
+            <button type="button" className="btn mini perigo" onClick={remover}>
+              Remover
+            </button>
+          )}
         </div>
       )}
       {ampliada && (

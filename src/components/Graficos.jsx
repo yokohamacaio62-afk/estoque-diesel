@@ -8,81 +8,132 @@
  * - BarrasHorizontais: ranking com valor e % (ex.: despesas por categoria).
  */
 import { useState } from 'react'
-import { moeda } from '../lib/util.js'
+import { moeda } from '../lib/formatos.js'
 
 // Cores validadas (daltonismo / contraste) — ver skill de visualização
 export const COR = {
-  vendas: '#257de0',     // azul
-  gastos: '#f47230',     // laranja
-  positivo: '#257de0',   // lucro (polo azul)
-  negativo: '#ec4647',   // prejuízo (polo vermelho)
+  vendas: '#257de0', // azul
+  gastos: '#f47230', // laranja
+  positivo: '#257de0', // lucro (polo azul)
+  negativo: '#ec4647', // prejuízo (polo vermelho)
   grade: '#ece8e1',
   eixo: '#8a867e',
   texto: '#1d1f23',
 }
 
-const curto = (v) => {
-  const a = Math.abs(v)
-  const s = v < 0 ? '−' : ''
-  if (a >= 1e6) return `${s}R$ ${(a / 1e6).toFixed(1).replace('.', ',')} mi`
-  if (a >= 1e3) return `${s}R$ ${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace('.', ',')} mil`
-  return `${s}R$ ${a.toFixed(0)}`
+const curto = (valor) => {
+  const absoluto = Math.abs(valor)
+  const sinal = valor < 0 ? '−' : ''
+  if (absoluto >= 1e6) return `${sinal}R$ ${(absoluto / 1e6).toFixed(1).replace('.', ',')} mi`
+  if (absoluto >= 1e3) return `${sinal}R$ ${(absoluto / 1e3).toFixed(absoluto >= 1e4 ? 0 : 1).replace('.', ',')} mil`
+  return `${sinal}R$ ${absoluto.toFixed(0)}`
 }
 
 function escalaBonita(max) {
   if (max <= 0) return { topo: 1000, passo: 250 } // tudo zerado: escala padrão (antes repetia R$ 0 / R$ 1)
-  if (max < 100) return { topo: 100, passo: 25 }    // valores pequenos: sem marcas quebradas tipo R$ 0,25
+  if (max < 100) return { topo: 100, passo: 25 } // valores pequenos: sem marcas quebradas tipo R$ 0,25
   const bruto = max / 4
-  const mag = 10 ** Math.floor(Math.log10(bruto))
-  const passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto)
+  const ordemDeGrandeza = 10 ** Math.floor(Math.log10(bruto))
+  const passo = [1, 2, 2.5, 5, 10].map((m) => m * ordemDeGrandeza).find((p) => p >= bruto)
   return { topo: passo * Math.ceil(max / passo), passo }
 }
 
 // Barras agrupadas (até 2 séries) por mês, eixo único em R$, com dica ao passar o mouse.
 export function BarrasAgrupadas({ dados, series, altura = 240 }) {
   const [foco, setFoco] = useState(null)
-  const L = 720, ML = 62, MR = 8, MT = 10, MB = 26
-  const H = altura - MT - MB
+  const largura = 720,
+    margemEsq = 62,
+    margemDir = 8,
+    margemTopo = 10,
+    margemBase = 26
+  const alturaUtil = altura - margemTopo - margemBase
   const max = Math.max(0, ...dados.flatMap((d) => series.map((s) => d[s.chave])))
   const { topo, passo } = escalaBonita(max)
-  const y = (v) => MT + H - (v / topo) * H
-  const larguraGrupo = (L - ML - MR) / dados.length
+  const posicaoY = (v) => margemTopo + alturaUtil - (v / topo) * alturaUtil
+  const larguraGrupo = (largura - margemEsq - margemDir) / dados.length
   const barra = Math.min(22, (larguraGrupo - 10) / series.length - 2)
   const ticks = []
-  for (let v = 0; v <= topo + 1e-6; v += passo) ticks.push(v)
+  for (let valor = 0; valor <= topo + 1e-6; valor += passo) ticks.push(valor)
 
   return (
     <div className="grafico">
       <div className="legenda-graf">
-        {series.map((s) => <span key={s.chave}><i style={{ background: s.cor }} />{s.nome}</span>)}
+        {series.map((s) => (
+          <span key={s.chave}>
+            <i style={{ background: s.cor }} />
+            {s.nome}
+          </span>
+        ))}
       </div>
-      <svg viewBox={`0 0 ${L} ${altura}`} role="img" aria-label={series.map((s) => s.nome).join(' e ') + ' por mês'}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={ML} x2={L - MR} y1={y(t)} y2={y(t)} stroke={COR.grade} />
-            <text x={ML - 8} y={y(t) + 4} textAnchor="end" className="eixo-txt">{curto(t)}</text>
+      <svg
+        viewBox={`0 0 ${largura} ${altura}`}
+        role="img"
+        aria-label={series.map((s) => s.nome).join(' e ') + ' por mês'}
+      >
+        {ticks.map((linhaGuia) => (
+          <g key={linhaGuia}>
+            <line
+              x1={margemEsq}
+              x2={largura - margemDir}
+              y1={posicaoY(linhaGuia)}
+              y2={posicaoY(linhaGuia)}
+              stroke={COR.grade}
+            />
+            <text x={margemEsq - 8} y={posicaoY(linhaGuia) + 4} textAnchor="end" className="eixo-txt">
+              {curto(linhaGuia)}
+            </text>
           </g>
         ))}
-        {dados.map((d, i) => {
-          const x0 = ML + i * larguraGrupo + (larguraGrupo - (barra + 2) * series.length) / 2
+        {dados.map((registro, i) => {
+          const x0 = margemEsq + i * larguraGrupo + (larguraGrupo - (barra + 2) * series.length) / 2
           return (
-            <g key={d.chave} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(null)}>
-              <rect x={ML + i * larguraGrupo} y={MT} width={larguraGrupo} height={H} fill={foco === i ? '#f6f3ee' : 'transparent'} />
-              {series.map((s, k) => {
-                const v = d[s.chave]
-                const h = Math.max(0, MT + H - y(v))
-                return <path key={s.chave} d={barraArredondada(x0 + k * (barra + 2), y(v), barra, h)} fill={s.cor} />
+            <g key={registro.chave} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(null)}>
+              <rect
+                x={margemEsq + i * larguraGrupo}
+                y={margemTopo}
+                width={larguraGrupo}
+                height={alturaUtil}
+                fill={foco === i ? '#f6f3ee' : 'transparent'}
+              />
+              {series.map((serie, indiceSerie) => {
+                const valor = registro[serie.chave]
+                const alturaBarra = Math.max(0, margemTopo + alturaUtil - posicaoY(valor))
+                return (
+                  <path
+                    key={serie.chave}
+                    d={barraArredondada(x0 + indiceSerie * (barra + 2), posicaoY(valor), barra, alturaBarra)}
+                    fill={serie.cor}
+                  />
+                )
               })}
-              <text x={ML + i * larguraGrupo + larguraGrupo / 2} y={altura - 8} textAnchor="middle" className={'eixo-txt' + (d.atual ? ' atual' : '')}>{d.rotulo}</text>
+              <text
+                x={margemEsq + i * larguraGrupo + larguraGrupo / 2}
+                y={altura - 8}
+                textAnchor="middle"
+                className={'eixo-txt' + (registro.atual ? ' atual' : '')}
+              >
+                {registro.rotulo}
+              </text>
             </g>
           )
         })}
-        <line x1={ML} x2={L - MR} y1={MT + H} y2={MT + H} stroke={COR.eixo} />
+        <line
+          x1={margemEsq}
+          x2={largura - margemDir}
+          y1={margemTopo + alturaUtil}
+          y2={margemTopo + alturaUtil}
+          stroke={COR.eixo}
+        />
       </svg>
       {foco !== null && (
-        <div className="dica-graf" style={{ left: `${((ML + (foco + 0.5) * larguraGrupo) / L) * 100}%` }}>
+        <div className="dica-graf" style={{ left: `${((margemEsq + (foco + 0.5) * larguraGrupo) / largura) * 100}%` }}>
           <b>{dados[foco].rotuloLongo}</b>
-          {series.map((s) => <span key={s.chave}><i style={{ background: s.cor }} />{s.nome}: {moeda(dados[foco][s.chave])}</span>)}
+          {series.map((s) => (
+            <span key={s.chave}>
+              <i style={{ background: s.cor }} />
+              {s.nome}: {moeda(dados[foco][s.chave])}
+            </span>
+          ))}
         </div>
       )}
     </div>
@@ -92,52 +143,93 @@ export function BarrasAgrupadas({ dados, series, altura = 240 }) {
 // Barras com sinal (lucro × prejuízo), linha do zero no meio.
 export function BarrasComSinal({ dados, chave, nome, altura = 200 }) {
   const [foco, setFoco] = useState(null)
-  const L = 720, ML = 62, MR = 8, MT = 10, MB = 26
-  const H = altura - MT - MB
+  const largura = 720,
+    margemEsq = 62,
+    margemDir = 8,
+    margemTopo = 10,
+    margemBase = 26
+  const alturaUtil = altura - margemTopo - margemBase
   const maxAbs = Math.max(0, ...dados.map((d) => Math.abs(d[chave])))
   const temNeg = dados.some((d) => d[chave] < 0)
   const temPos = dados.some((d) => d[chave] > 0) || !temNeg
   const { topo } = escalaBonita(maxAbs)
-  const lo = temNeg ? -topo : 0
-  const hi = temPos ? topo : 0
-  const y = (v) => MT + ((hi - v) / (hi - lo)) * H
-  const larguraGrupo = (L - ML - MR) / dados.length
+  const minimo = temNeg ? -topo : 0
+  const maximo = temPos ? topo : 0
+  const posicaoY = (v) => margemTopo + ((maximo - v) / (maximo - minimo)) * alturaUtil
+  const larguraGrupo = (largura - margemEsq - margemDir) / dados.length
   const barra = Math.min(28, larguraGrupo - 12)
-  const ticks = temNeg && temPos ? [lo, lo / 2, 0, hi / 2, hi] : temNeg ? [lo, lo / 2, 0] : [0, hi / 4, hi / 2, (hi * 3) / 4, hi]
+  const ticks =
+    temNeg && temPos
+      ? [minimo, minimo / 2, 0, maximo / 2, maximo]
+      : temNeg
+        ? [minimo, minimo / 2, 0]
+        : [0, maximo / 4, maximo / 2, (maximo * 3) / 4, maximo]
 
   return (
     <div className="grafico">
       <div className="legenda-graf">
-        <span><i style={{ background: COR.positivo }} />{nome} (lucro)</span>
-        <span><i style={{ background: COR.negativo }} />prejuízo</span>
+        <span>
+          <i style={{ background: COR.positivo }} />
+          {nome} (lucro)
+        </span>
+        <span>
+          <i style={{ background: COR.negativo }} />
+          prejuízo
+        </span>
       </div>
-      <svg viewBox={`0 0 ${L} ${altura}`} role="img" aria-label={nome + ' por mês'}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={ML} x2={L - MR} y1={y(t)} y2={y(t)} stroke={t === 0 ? COR.eixo : COR.grade} />
-            <text x={ML - 8} y={y(t) + 4} textAnchor="end" className="eixo-txt">{curto(t)}</text>
+      <svg viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label={nome + ' por mês'}>
+        {ticks.map((linhaGuia) => (
+          <g key={linhaGuia}>
+            <line
+              x1={margemEsq}
+              x2={largura - margemDir}
+              y1={posicaoY(linhaGuia)}
+              y2={posicaoY(linhaGuia)}
+              stroke={linhaGuia === 0 ? COR.eixo : COR.grade}
+            />
+            <text x={margemEsq - 8} y={posicaoY(linhaGuia) + 4} textAnchor="end" className="eixo-txt">
+              {curto(linhaGuia)}
+            </text>
           </g>
         ))}
-        {dados.map((d, i) => {
-          const v = d[chave]
-          const x = ML + i * larguraGrupo + (larguraGrupo - barra) / 2
-          const y0 = y(0), y1 = y(v)
+        {dados.map((registro, i) => {
+          const valor = registro[chave]
+          const x = margemEsq + i * larguraGrupo + (larguraGrupo - barra) / 2
+          const y0 = posicaoY(0),
+            y1 = posicaoY(valor)
           return (
-            <g key={d.chave} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(null)}>
-              <rect x={ML + i * larguraGrupo} y={MT} width={larguraGrupo} height={H} fill={foco === i ? '#f6f3ee' : 'transparent'} />
-              {v !== 0 && (
-                <path d={v > 0 ? barraArredondada(x, y1, barra, y0 - y1) : barraArredondadaBaixo(x, y0, barra, y1 - y0)}
-                  fill={v >= 0 ? COR.positivo : COR.negativo} />
+            <g key={registro.chave} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(null)}>
+              <rect
+                x={margemEsq + i * larguraGrupo}
+                y={margemTopo}
+                width={larguraGrupo}
+                height={alturaUtil}
+                fill={foco === i ? '#f6f3ee' : 'transparent'}
+              />
+              {valor !== 0 && (
+                <path
+                  d={valor > 0 ? barraArredondada(x, y1, barra, y0 - y1) : barraArredondadaBaixo(x, y0, barra, y1 - y0)}
+                  fill={valor >= 0 ? COR.positivo : COR.negativo}
+                />
               )}
-              <text x={ML + i * larguraGrupo + larguraGrupo / 2} y={altura - 8} textAnchor="middle" className={'eixo-txt' + (d.atual ? ' atual' : '')}>{d.rotulo}</text>
+              <text
+                x={margemEsq + i * larguraGrupo + larguraGrupo / 2}
+                y={altura - 8}
+                textAnchor="middle"
+                className={'eixo-txt' + (registro.atual ? ' atual' : '')}
+              >
+                {registro.rotulo}
+              </text>
             </g>
           )
         })}
       </svg>
       {foco !== null && (
-        <div className="dica-graf" style={{ left: `${((ML + (foco + 0.5) * larguraGrupo) / L) * 100}%` }}>
+        <div className="dica-graf" style={{ left: `${((margemEsq + (foco + 0.5) * larguraGrupo) / largura) * 100}%` }}>
           <b>{dados[foco].rotuloLongo}</b>
-          <span>{dados[foco][chave] >= 0 ? 'Lucro' : 'Prejuízo'}: {moeda(Math.abs(dados[foco][chave]))}</span>
+          <span>
+            {dados[foco][chave] >= 0 ? 'Lucro' : 'Prejuízo'}: {moeda(Math.abs(dados[foco][chave]))}
+          </span>
         </div>
       )}
     </div>
@@ -153,8 +245,13 @@ export function BarrasHorizontais({ itens, cor = COR.gastos, total }) {
       {itens.map((i) => (
         <div key={i.nome} className="barra-h" title={`${i.nome}: ${moeda(i.valor)}`}>
           <span className="barra-h-nome">{i.nome}</span>
-          <div className="barra-h-trilho"><div style={{ width: `${(i.valor / max) * 100}%`, background: cor }} /></div>
-          <span className="barra-h-valor">{moeda(i.valor)}{total ? <small> {((i.valor / total) * 100).toFixed(0)}%</small> : null}</span>
+          <div className="barra-h-trilho">
+            <div style={{ width: `${(i.valor / max) * 100}%`, background: cor }} />
+          </div>
+          <span className="barra-h-valor">
+            {moeda(i.valor)}
+            {total ? <small> {((i.valor / total) * 100).toFixed(0)}%</small> : null}
+          </span>
         </div>
       ))}
     </div>
@@ -162,13 +259,13 @@ export function BarrasHorizontais({ itens, cor = COR.gastos, total }) {
 }
 
 // barra com cantos de cima arredondados (4px), apoiada na base
-function barraArredondada(x, y, w, h) {
-  if (h <= 0) return ''
-  const r = Math.min(4, w / 2, h)
-  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`
+function barraArredondada(x, y, largura, altura) {
+  if (altura <= 0) return ''
+  const raio = Math.min(4, largura / 2, altura)
+  return `M${x},${y + altura} V${y + raio} Q${x},${y} ${x + raio},${y} H${x + largura - raio} Q${x + largura},${y} ${x + largura},${y + raio} V${y + altura} Z`
 }
-function barraArredondadaBaixo(x, y, w, h) {
-  if (h <= 0) return ''
-  const r = Math.min(4, w / 2, h)
-  return `M${x},${y} V${y + h - r} Q${x},${y + h} ${x + r},${y + h} H${x + w - r} Q${x + w},${y + h} ${x + w},${y + h - r} V${y} Z`
+function barraArredondadaBaixo(x, y, largura, altura) {
+  if (altura <= 0) return ''
+  const raio = Math.min(4, largura / 2, altura)
+  return `M${x},${y} V${y + altura - raio} Q${x},${y + altura} ${x + raio},${y + altura} H${x + largura - raio} Q${x + largura},${y + altura} ${x + largura},${y + altura - raio} V${y} Z`
 }

@@ -2,10 +2,10 @@
 import { it, expect } from 'vitest'
 import { mostrarValor } from '../pages/Alteracoes.jsx'
 
-const sp = (s) => s.replace(/\s/g, ' ')
+const normalizarEspacos = (s) => s.replace(/\s/g, ' ')
 
 it('dinheiro, sim/não, vendedor, papel e data', () => {
-  expect(sp(mostrarValor('preco_venda', '55'))).toBe('R$ 55,00')
+  expect(normalizarEspacos(mostrarValor('preco_venda', '55'))).toBe('R$ 55,00')
   expect(mostrarValor('prazo_liberado', 'true')).toBe('Sim')
   expect(mostrarValor('ativo', 'false')).toBe('Não')
   expect(mostrarValor('vendedor_id', 'abc', { abc: 'João' })).toBe('João')

@@ -14,7 +14,11 @@ import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
 import Assistente from '../components/Assistente.jsx'
 import { urlFoto } from '../components/FotoPeca.jsx'
-import { plural, combinaBusca, estoqueBaixo, moeda, qtd, gerarCSV, baixarArquivo, formatarNCM } from '../lib/util.js'
+import { plural, moeda, qtd } from '../lib/formatos.js'
+import { combinaBusca } from '../lib/busca.js'
+import { estoqueBaixo } from '../lib/regras.js'
+import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
+import { formatarNCM } from '../lib/documentos.js'
 
 const POR_PAGINA = 100
 
@@ -32,15 +36,16 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
   const [consultaPlaca, setConsultaPlaca] = useState(false)
   const [assistente, setAssistente] = useState(false)
 
-  const categorias = useMemo(
-    () => [...new Set(produtos.map((p) => p.categoria).filter(Boolean))].sort(),
-    [produtos]
-  )
+  const categorias = useMemo(() => [...new Set(produtos.map((p) => p.categoria).filter(Boolean))].sort(), [produtos])
 
   // Quem busca por um código também vê as peças equivalentes (marcadas como "equivalente").
   const { filtrados, viaEquivalencia } = useMemo(() => {
-    const base = produtos.filter((p) =>
-      (inativos || p.ativo) && (!categoria || p.categoria === categoria) && (!soBaixo || estoqueBaixo(p)))
+    const base = produtos.filter(
+      (produto) =>
+        (inativos || produto.ativo) &&
+        (!categoria || produto.categoria === categoria) &&
+        (!soBaixo || estoqueBaixo(produto)),
+    )
     const diretos = base.filter((p) => combinaBusca(p, termo))
     if (!termo.trim()) return { filtrados: diretos, viaEquivalencia: new Set() }
     const ids = new Set(diretos.map((p) => p.id))
@@ -50,18 +55,23 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
   }, [produtos, termo, categoria, soBaixo, inativos])
 
   const qtdEquiv = useMemo(() => {
-    const m = {}
-    produtos.forEach((p) => { if (p.grupo_equivalencia) m[p.grupo_equivalencia] = (m[p.grupo_equivalencia] || 0) + 1 })
-    return m
+    const vendidasPorPeca = {}
+    produtos.forEach((p) => {
+      if (p.grupo_equivalencia) vendidasPorPeca[p.grupo_equivalencia] = (vendidasPorPeca[p.grupo_equivalencia] || 0) + 1
+    })
+    return vendidasPorPeca
   }, [produtos])
 
   const sugestaoCodigo = useMemo(() => {
-    const nums = produtos.map((p) => /^P(\d+)$/.exec(p.codigo)).filter(Boolean).map((m) => Number(m[1]))
-    return 'P' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4, '0')
+    const numerosUsados = produtos
+      .map((p) => /^P(\d+)$/.exec(p.codigo))
+      .filter(Boolean)
+      .map((m) => Number(m[1]))
+    return 'P' + String((numerosUsados.length ? Math.max(...numerosUsados) : 0) + 1).padStart(4, '0')
   }, [produtos])
 
   function exportar() {
-    const cols = [
+    const colunas = [
       { titulo: 'codigo', valor: (p) => p.codigo },
       { titulo: 'codigo original', valor: (p) => p.codigo_original },
       { titulo: 'codigo fabricante', valor: (p) => p.codigo_fabricante },
@@ -76,32 +86,65 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
       { titulo: 'estoque minimo', valor: (p) => String(p.estoque_minimo).replace('.', ',') },
       { titulo: 'estoque', valor: (p) => String(p.estoque).replace('.', ',') },
       { titulo: 'ncm', valor: (p) => formatarNCM(p.ncm) },
-      { titulo: 'altura cm', valor: (p) => (p.altura_cm ?? '') === '' ? '' : String(p.altura_cm).replace('.', ',') },
-      { titulo: 'largura cm', valor: (p) => (p.largura_cm ?? '') === '' ? '' : String(p.largura_cm).replace('.', ',') },
-      { titulo: 'comprimento cm', valor: (p) => (p.comprimento_cm ?? '') === '' ? '' : String(p.comprimento_cm).replace('.', ',') },
-      { titulo: 'peso kg', valor: (p) => (p.peso_kg ?? '') === '' ? '' : String(p.peso_kg).replace('.', ',') },
+      { titulo: 'altura cm', valor: (p) => ((p.altura_cm ?? '') === '' ? '' : String(p.altura_cm).replace('.', ',')) },
+      {
+        titulo: 'largura cm',
+        valor: (p) => ((p.largura_cm ?? '') === '' ? '' : String(p.largura_cm).replace('.', ',')),
+      },
+      {
+        titulo: 'comprimento cm',
+        valor: (p) => ((p.comprimento_cm ?? '') === '' ? '' : String(p.comprimento_cm).replace('.', ',')),
+      },
+      { titulo: 'peso kg', valor: (p) => ((p.peso_kg ?? '') === '' ? '' : String(p.peso_kg).replace('.', ',')) },
     ]
     const hoje = new Date().toISOString().slice(0, 10)
-    baixarArquivo(gerarCSV(filtrados, cols), `estoque-${hoje}.csv`)
+    baixarArquivo(gerarCSV(filtrados, colunas), `estoque-${hoje}.csv`)
   }
 
-  const fechar = () => { setEditando(null); setImportando(false) }
-  const salvo = async () => { fechar(); await carregarProdutos() }
+  const fechar = () => {
+    setEditando(null)
+    setImportando(false)
+  }
+  const salvo = async () => {
+    fechar()
+    await carregarProdutos()
+  }
 
   return (
     <section>
       <header className="topo-pagina">
         <div>
           <h1>Peças</h1>
-          <p className="sub-titulo">{filtrados.length} de {plural(produtos.filter((p) => inativos || p.ativo).length, 'peça', 'peças')}</p>
+          <p className="sub-titulo">
+            {filtrados.length} de {plural(produtos.filter((p) => inativos || p.ativo).length, 'peça', 'peças')}
+          </p>
         </div>
         <div className="botoes-topo">
-          <button className="btn" onClick={() => setConsultaPlaca(true)}>Consultar placa</button>
-          <button className="btn" onClick={() => setAssistente(true)}>Perguntar à IA</button>
-          <button className="btn" onClick={() => setEtiquetas(termo.trim() || categoria || soBaixo ? filtrados.slice(0, 30) : [])}>Etiquetas</button>
-          <button className="btn" onClick={exportar}>Exportar CSV</button>
-          {admin && <button className="btn" onClick={() => setImportando(true)}>Importar</button>}
-          {admin && <button className="btn primario" onClick={() => setEditando('novo')}>+ Nova peça</button>}
+          <button className="btn" onClick={() => setConsultaPlaca(true)}>
+            Consultar placa
+          </button>
+          <button className="btn" onClick={() => setAssistente(true)}>
+            Perguntar à IA
+          </button>
+          <button
+            className="btn"
+            onClick={() => setEtiquetas(termo.trim() || categoria || soBaixo ? filtrados.slice(0, 30) : [])}
+          >
+            Etiquetas
+          </button>
+          <button className="btn" onClick={exportar}>
+            Exportar CSV
+          </button>
+          {admin && (
+            <button className="btn" onClick={() => setImportando(true)}>
+              Importar
+            </button>
+          )}
+          {admin && (
+            <button className="btn primario" onClick={() => setEditando('novo')}>
+              + Nova peça
+            </button>
+          )}
         </div>
       </header>
 
@@ -111,12 +154,17 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
           type="search"
           placeholder="Buscar por código, código original, descrição, marca ou veículo…"
           value={busca}
-          onChange={(e) => { setBusca(e.target.value); setLimite(POR_PAGINA) }}
+          onChange={(e) => {
+            setBusca(e.target.value)
+            setLimite(POR_PAGINA)
+          }}
           autoFocus
         />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
           <option value="">Todas as categorias</option>
-          {categorias.map((c) => <option key={c}>{c}</option>)}
+          {categorias.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
         </select>
         <label className="check">
           <input type="checkbox" checked={soBaixo} onChange={(e) => setSoBaixo(e.target.checked)} />
@@ -132,11 +180,17 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
 
       {filtrados.length === 0 ? (
         <div className="vazio">
-          {produtos.length === 0
-            ? admin
-              ? <>Nenhuma peça cadastrada ainda. Clique em <b>+ Nova peça</b> ou <b>Importar</b> uma planilha.</>
-              : 'Nenhuma peça cadastrada ainda.'
-            : 'Nenhuma peça encontrada com esses filtros.'}
+          {produtos.length === 0 ? (
+            admin ? (
+              <>
+                Nenhuma peça cadastrada ainda. Clique em <b>+ Nova peça</b> ou <b>Importar</b> uma planilha.
+              </>
+            ) : (
+              'Nenhuma peça cadastrada ainda.'
+            )
+          ) : (
+            'Nenhuma peça encontrada com esses filtros.'
+          )}
         </div>
       ) : (
         <div className="tabela-rolagem">
@@ -154,43 +208,86 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
               </tr>
             </thead>
             <tbody>
-              {filtrados.slice(0, limite).map((p) => {
-                const baixo = estoqueBaixo(p)
-                const zerado = Number(p.estoque) === 0
+              {filtrados.slice(0, limite).map((produto) => {
+                const baixo = estoqueBaixo(produto)
+                const zerado = Number(produto.estoque) === 0
                 return (
-                  <tr key={p.id} className={!p.ativo ? 'inativo' : ''}>
+                  <tr key={produto.id} className={!produto.ativo ? 'inativo' : ''}>
                     <td data-r="Código" className="col-cod">
-                      {p.foto_path && <img className="mini-foto lista" src={urlFoto(p.foto_path)} alt="" loading="lazy" onClick={() => setHistorico(p)} />}
-                      <span className="codigo">{p.codigo}</span>
-                      {p.codigo_original && <small className="sub mono">OEM {p.codigo_original}</small>}
-                      {p.codigo_fabricante && <small className="sub mono">Fab. {p.codigo_fabricante}</small>}
+                      {produto.foto_path && (
+                        <img
+                          className="mini-foto lista"
+                          src={urlFoto(produto.foto_path)}
+                          alt=""
+                          loading="lazy"
+                          onClick={() => setHistorico(produto)}
+                        />
+                      )}
+                      <span className="codigo">{produto.codigo}</span>
+                      {produto.codigo_original && <small className="sub mono">OEM {produto.codigo_original}</small>}
+                      {produto.codigo_fabricante && (
+                        <small className="sub mono">Fab. {produto.codigo_fabricante}</small>
+                      )}
                     </td>
                     <td data-r="Peça" className="col-desc">
-                      <strong>{p.descricao}</strong>
-                      {p.aplicacao && <small className="sub aplicacao-bloco">{p.aplicacao}</small>}
-                      {p.categoria && <span className="cat">{p.categoria}</span>}
-                      {p.grupo_equivalencia && qtdEquiv[p.grupo_equivalencia] > 1 && (
-                        <span className={'cat equiv' + (viaEquivalencia.has(p.id) ? ' destaque' : '')}>
-                          {viaEquivalencia.has(p.id) ? 'equivalente da busca' : `≡ ${qtdEquiv[p.grupo_equivalencia] - 1} equivalente${qtdEquiv[p.grupo_equivalencia] > 2 ? 's' : ''}`}
+                      <strong>{produto.descricao}</strong>
+                      {produto.aplicacao && <small className="sub aplicacao-bloco">{produto.aplicacao}</small>}
+                      {produto.categoria && <span className="cat">{produto.categoria}</span>}
+                      {produto.grupo_equivalencia && qtdEquiv[produto.grupo_equivalencia] > 1 && (
+                        <span className={'cat equiv' + (viaEquivalencia.has(produto.id) ? ' destaque' : '')}>
+                          {viaEquivalencia.has(produto.id)
+                            ? 'equivalente da busca'
+                            : `≡ ${qtdEquiv[produto.grupo_equivalencia] - 1} equivalente${qtdEquiv[produto.grupo_equivalencia] > 2 ? 's' : ''}`}
                         </span>
                       )}
                     </td>
-                    <td data-r="Marca">{p.marca}</td>
-                    <td data-r="Local" className="mono">{p.localizacao}</td>
+                    <td data-r="Marca">{produto.marca}</td>
+                    <td data-r="Local" className="mono">
+                      {produto.localizacao}
+                    </td>
                     <td data-r="Estoque" className="num">
                       <span className={'saldo' + (zerado ? ' zerado' : baixo ? ' baixo' : '')}>
-                        {qtd(p.estoque)} <small>{p.unidade}</small>
+                        {qtd(produto.estoque)} <small>{produto.unidade}</small>
                       </span>
-                      {Number(p.estoque_minimo) > 0 && <small className="sub">mín. {qtd(p.estoque_minimo)}</small>}
+                      {Number(produto.estoque_minimo) > 0 && (
+                        <small className="sub">mín. {qtd(produto.estoque_minimo)}</small>
+                      )}
                     </td>
-                    {admin && <td data-r="Custo" className="num">{moeda(p.custo)}</td>}
-                    <td data-r="Preço" className="num">{moeda(p.preco_venda)}</td>
-                    <td className="acoes"><div className="acoes-grade">
-                      <button className="btn mini entrada" title="Entrada" onClick={() => abrirMov(p, 'entrada')}>+ Entrada</button>
-                      <button className="btn mini saida" title="Saída" disabled={zerado} onClick={() => abrirMov(p, 'saida')}>− Saída</button>
-                      <button className="btn mini" title="Histórico" onClick={() => setHistorico(p)}>Histórico</button>
-                      {admin && <button className="btn mini" title="Editar" onClick={() => setEditando(p)}>Editar</button>}
-                    </div></td>
+                    {admin && (
+                      <td data-r="Custo" className="num">
+                        {moeda(produto.custo)}
+                      </td>
+                    )}
+                    <td data-r="Preço" className="num">
+                      {moeda(produto.preco_venda)}
+                    </td>
+                    <td className="acoes">
+                      <div className="acoes-grade">
+                        <button
+                          className="btn mini entrada"
+                          title="Entrada"
+                          onClick={() => abrirMov(produto, 'entrada')}
+                        >
+                          + Entrada
+                        </button>
+                        <button
+                          className="btn mini saida"
+                          title="Saída"
+                          disabled={zerado}
+                          onClick={() => abrirMov(produto, 'saida')}
+                        >
+                          − Saída
+                        </button>
+                        <button className="btn mini" title="Histórico" onClick={() => setHistorico(produto)}>
+                          Histórico
+                        </button>
+                        {admin && (
+                          <button className="btn mini" title="Editar" onClick={() => setEditando(produto)}>
+                            Editar
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 )
               })}
@@ -206,7 +303,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
 
       {editando && (
         <ProdutoForm
-          produto={editando === 'novo' ? null : (produtos.find((p) => p.id === editando.id) || editando)}
+          produto={editando === 'novo' ? null : produtos.find((p) => p.id === editando.id) || editando}
           produtos={produtos}
           recarregar={carregarProdutos}
           sugestaoCodigo={sugestaoCodigo}
@@ -215,11 +312,25 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
           aoSalvar={salvo}
         />
       )}
-      {historico && <Historico produto={produtos.find((p) => p.id === historico.id) || historico} produtos={produtos} toasts={toasts} aoFechar={() => setHistorico(null)} />}
+      {historico && (
+        <Historico
+          produto={produtos.find((p) => p.id === historico.id) || historico}
+          produtos={produtos}
+          toasts={toasts}
+          aoFechar={() => setHistorico(null)}
+        />
+      )}
       {assistente && <Assistente produtos={produtos} aoFechar={() => setAssistente(false)} />}
       {consultaPlaca && (
-        <ConsultaPlaca toasts={toasts} aoFechar={() => setConsultaPlaca(false)}
-          aoBuscarPecas={(t) => { setBusca(t); setLimite(POR_PAGINA); setConsultaPlaca(false) }} />
+        <ConsultaPlaca
+          toasts={toasts}
+          aoFechar={() => setConsultaPlaca(false)}
+          aoBuscarPecas={(t) => {
+            setBusca(t)
+            setLimite(POR_PAGINA)
+            setConsultaPlaca(false)
+          }}
+        />
       )}
       {etiquetas && <Etiquetas produtos={produtos} iniciais={etiquetas} aoFechar={() => setEtiquetas(null)} />}
       {importando && <Importar produtos={produtos} toasts={toasts} aoFechar={fechar} aoSalvar={salvo} />}

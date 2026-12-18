@@ -17,7 +17,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import { conversar, prepararConversa, type ChamarIA, type Buscar, type Mensagem } from './logica.ts'
 
-const MODELO = 'claude-haiku-5-5'          // rápido e barato; troque aqui se quiser outro
+const MODELO = 'claude-haiku-5-5' // rápido e barato; troque aqui se quiser outro
 const API = 'https://api.anthropic.com/v1/messages'
 
 const cors = {
@@ -32,7 +32,9 @@ function chaveSecreta(): string {
   try {
     const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
     if (chaves.default) return chaves.default
-  } catch (_) { /* usa a antiga */ }
+  } catch (_) {
+    /* usa a antiga */
+  }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 }
 
@@ -41,7 +43,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return responder(405, { erro: 'Método não permitido.' })
 
   const chaveIA = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!chaveIA) return responder(500, { erro: 'O assistente ainda não foi configurado (falta a chave ANTHROPIC_API_KEY no Supabase).' })
+  if (!chaveIA)
+    return responder(500, {
+      erro: 'O assistente ainda não foi configurado (falta a chave ANTHROPIC_API_KEY no Supabase).',
+    })
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -57,41 +62,57 @@ Deno.serve(async (req) => {
 
   // 2) Pergunta
   let corpo: { mensagens?: Mensagem[] }
-  try { corpo = await req.json() } catch (_) { return responder(400, { erro: 'Dados inválidos.' }) }
+  try {
+    corpo = await req.json()
+  } catch (_) {
+    return responder(400, { erro: 'Dados inválidos.' })
+  }
   const conversa = prepararConversa(corpo.mensagens)
   if (!conversa) return responder(400, { erro: 'Escreva a pergunta.' })
 
   // 3) IA + busca no estoque
   const chamarIA: ChamarIA = async (req) => {
-    const r = await fetch(API, {
+    const resposta = await fetch(API, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': chaveIA, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: MODELO, ...req }),
     })
-    if (!r.ok) {
-      const detalhe = await r.text()
-      console.error('anthropic', r.status, detalhe.slice(0, 500))
-      throw Object.assign(new Error(detalhe), { status: r.status })
+    if (!resposta.ok) {
+      const detalhe = await resposta.text()
+      console.error('anthropic', resposta.status, detalhe.slice(0, 500))
+      throw Object.assign(new Error(detalhe), { status: resposta.status })
     }
-    return r.json()
+    return resposta.json()
   }
   const buscar: Buscar = async (termos) => {
     const { data, error } = await admin.rpc('buscar_pecas', { p_termos: termos, p_limite: 15 })
-    if (error) { console.error('buscar_pecas', error.message); throw error }
-    return (data ?? []).map((p: Record<string, unknown>) => ({
-      id: Number(p.id), codigo: String(p.codigo), codigo_original: p.codigo_original as string, descricao: String(p.descricao),
-      marca: p.marca as string, aplicacao: p.aplicacao as string, localizacao: p.localizacao as string, unidade: p.unidade as string,
-      estoque: Number(p.estoque), preco_venda: Number(p.preco_venda),
+    if (error) {
+      console.error('buscar_pecas', error.message)
+      throw error
+    }
+    return (data ?? []).map((peca: Record<string, unknown>) => ({
+      id: Number(peca.id),
+      codigo: String(peca.codigo),
+      codigo_original: peca.codigo_original as string,
+      descricao: String(peca.descricao),
+      marca: peca.marca as string,
+      aplicacao: peca.aplicacao as string,
+      localizacao: peca.localizacao as string,
+      unidade: peca.unidade as string,
+      estoque: Number(peca.estoque),
+      preco_venda: Number(peca.preco_venda),
     }))
   }
   try {
     return responder(200, await conversar(conversa, chamarIA, buscar))
-  } catch (e) {
-    const status = (e as { status?: number }).status ?? 0
-    const msg = String((e as Error).message ?? '')
+  } catch (erro) {
+    const status = (erro as { status?: number }).status ?? 0
+    const mensagem = String((erro as Error).message ?? '')
     if (status === 401) return responder(502, { erro: 'Chave da IA inválida. Confira o segredo ANTHROPIC_API_KEY.' })
-    if (status === 429 || status === 529) return responder(503, { erro: 'A IA está ocupada agora. Tente de novo em alguns segundos.' })
-    if (/credit|billing|balance/i.test(msg)) return responder(402, { erro: 'Acabou o crédito da API da IA (console da Anthropic).' })
+    if (status === 429 || status === 529)
+      return responder(503, { erro: 'A IA está ocupada agora. Tente de novo em alguns segundos.' })
+    if (/credit|billing|balance/i.test(mensagem))
+      return responder(402, { erro: 'Acabou o crédito da API da IA (console da Anthropic).' })
     return responder(502, { erro: 'A IA não respondeu. Tente de novo.' })
   }
 })

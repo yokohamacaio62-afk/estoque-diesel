@@ -12,25 +12,31 @@ export function useToasts() {
   const [itens, setItens] = useState([])
   const id = useRef(0)
   const remover = useCallback((x) => setItens((l) => l.filter((t) => t.id !== x)), [])
-  const add = useCallback((tipo, texto) => {
-    const novo = { id: ++id.current, tipo, texto }
-    setItens((l) => [...l, novo])
-    setTimeout(() => remover(novo.id), tipo === 'erro' ? 7000 : 3500)
-  }, [remover])
-  const acoes = useMemo(() => ({
-    remover,
-    ok: (t) => add('ok', t),
-    erro: (t) => add('erro', t),
-  }), [remover, add])
+  const add = useCallback(
+    (tipo, texto) => {
+      const novo = { id: ++id.current, tipo, texto }
+      setItens((l) => [...l, novo])
+      setTimeout(() => remover(novo.id), tipo === 'erro' ? 7000 : 3500)
+    },
+    [remover],
+  )
+  const acoes = useMemo(
+    () => ({
+      remover,
+      ok: (t) => add('ok', t),
+      erro: (t) => add('erro', t),
+    }),
+    [remover, add],
+  )
   return [itens, acoes]
 }
 
 export function Toasts({ itens, remover }) {
   return (
     <div className="toasts" aria-live="polite">
-      {itens.map((t) => (
-        <div key={t.id} className={'toast ' + t.tipo} onClick={() => remover(t.id)}>
-          {t.texto}
+      {itens.map((item) => (
+        <div key={item.id} className={'toast ' + item.tipo} onClick={() => remover(item.id)}>
+          {item.texto}
         </div>
       ))}
     </div>

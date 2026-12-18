@@ -12,12 +12,17 @@ export const PAGINA_INICIAL = 'painel'
 
 // "#/balcao" → "balcao"; vazio ou desconhecido → Painel
 export function paginaDoEndereco(hash, ids) {
-  const id = String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0].toLowerCase()
+  const id = String(hash || '')
+    .replace(/^#\/?/, '')
+    .split(/[/?]/)[0]
+    .toLowerCase()
   return ids.includes(id) ? id : PAGINA_INICIAL
 }
 
+// "balcao" → "#/balcao"
 export const enderecoDaPagina = (id) => '#/' + id
 
+/** Gancho do React: a página aberta acompanha o endereço (#/...), inclusive o botão "voltar". Devolve [pagina, irPara]. */
 export function usePaginaNaUrl(ids) {
   const [pagina, setPagina] = useState(() => paginaDoEndereco(window.location.hash, ids))
   useEffect(() => {

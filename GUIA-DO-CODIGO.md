@@ -52,7 +52,12 @@ estoque-diesel/
 │   ├── lib/                  ← LÓGICA (sem tela)
 │   │   ├── config.js         ← ★ dados da loja (nome, CNPJ, endereço, telefone, rodapé)
 │   │   ├── supabase.js       ← conexão com o banco
-│   │   ├── util.js           ← funções de apoio (R$, %, datas, busca, CSV, impressão, placa, WhatsApp)
+│   │   ├── formatos.js       ← R$, quantidade, %, ler número digitado, plural, campo vazio → nulo
+│   │   ├── datas.js          ← hoje, somar dias, data curta (18/12), período, dias de atraso
+│   │   ├── busca.js          ← a busca de peças (ignora acentos, pontos e traços)
+│   │   ├── documentos.js     ← placa, chassi, NCM, CEP e CNPJ (com busca), endereço, link do WhatsApp
+│   │   ├── arquivos.js       ← planilha CSV (gerar e ler), baixar arquivo, imprimir
+│   │   ├── regras.js         ← nomes das formas de pagamento e tipos de movimento, alerta de estoque baixo
 │   │   ├── offline.js        ← modo offline (cópias locais, fila, conexão)
 │   │   ├── sincronizar.js    ← envia a fila quando a internet volta
 │   │   ├── bancos.js         ← lista de bancos e saldos (usado em várias telas)
@@ -86,7 +91,11 @@ estoque-diesel/
         └── assistente/       ← assistente com IA (chave da Anthropic fica no Supabase)
 ```
 
-**Regra da casa:** cada arquivo começa com um comentário dizendo para que serve. Função usada em mais de um lugar vai para `lib/` (lógica) ou `components/` (pedaço de tela); dentro de uma tela grande, o que as partes dividem fica no `comum`.
+**Regras da casa:**
+- Cada arquivo começa com um comentário dizendo para que serve, e cada função da `lib/` tem um comentário logo acima.
+- Função usada em mais de um lugar vai para `lib/` (lógica) ou `components/` (pedaço de tela); dentro de uma tela grande, o que as partes dividem fica no `comum`.
+- **Nomes em português que dizem o que a coisa é:** `pedido`, `formulario`, `resposta`, `totalPagar`. Letra sozinha só em casos de costume: `i` em laço `for`, `x`/`y` em coordenadas de gráfico e PDF, `a`/`b` em `.sort`, e o parâmetro de um `.map(...)` de uma linha só.
+- **Formatação automática (Prettier):** rode `npm run formatar` antes do commit. O `npm run lint` confere (o CI também) e reprova se estiver fora do padrão.
 
 ### Qual tela é qual arquivo
 
@@ -163,7 +172,7 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 
 > **Antes de mexer:** rode `npm run dev:teste` (sistema ligado ao banco de **teste**). Toda alteração em `src/` aparece no navegador assim que você salva o arquivo. Se algo quebrar, desfaça com **Ctrl + Z** no editor e salve de novo.
 > Para editar arquivos, use um editor de código (recomendado: **VS Code**, grátis).
-> **Depois de mexer:** rode `npm run lint`, `npm test` e `npm run test:e2e` (testes das telas). O GitHub roda os três de novo a cada push.
+> **Depois de mexer:** rode `npm run formatar`, `npm run lint`, `npm test` e `npm run test:e2e` (testes das telas). O GitHub roda lint e testes de novo a cada push.
 > Para ver o sistema com dados de exemplo sem banco nenhum: `npm run demo` (entre com qualquer e-mail e senha).
 
 ### Dados da loja (recibo, orçamento, pedido)
@@ -173,7 +182,7 @@ Arquivo `.env` (linhas `VITE_LOJA_…`). Os valores padrão ficam em `src/lib/co
 Arquivo `src/styles.css`, no bloco `:root` do começo. Exemplo: `--ambar: #f2a900;` é o amarelo de destaque. Para mudar as cores dos gráficos, use `COR` em `src/components/Graficos.jsx`.
 
 ### Formas de pagamento
-`FORMAS_PAGAMENTO` em `src/lib/util.js` (muda os nomes que aparecem). Para **criar uma forma nova** (ex.: "Cheque"), é preciso também liberar no banco, numa migração nova (veja "Mudar o banco", abaixo):
+`FORMAS_PAGAMENTO` em `src/lib/regras.js` (muda os nomes que aparecem). Para **criar uma forma nova** (ex.: "Cheque"), é preciso também liberar no banco, numa migração nova (veja "Mudar o banco", abaixo):
 ```sql
 alter table public.vendas drop constraint vendas_forma_pagamento_check;
 alter table public.vendas add constraint vendas_forma_pagamento_check

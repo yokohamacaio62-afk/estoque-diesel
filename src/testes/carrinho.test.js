@@ -2,7 +2,13 @@
 import { describe, it, expect } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import {
-  adicionarItem, itensDaCotacao, calcularCarrinho, situacaoCredito, argumentosVenda, formaExigeCliente, useCarrinho,
+  adicionarItem,
+  itensDaCotacao,
+  calcularCarrinho,
+  situacaoCredito,
+  argumentosVenda,
+  formaExigeCliente,
+  useCarrinho,
 } from '../pages/balcao/carrinho.js'
 
 const filtro = { id: 1, codigo: 'FO-950', descricao: 'Filtro de óleo', preco_venda: 69.9, estoque: 14 }
@@ -14,29 +20,34 @@ describe('adicionar peça', () => {
     expect(adicionarItem([], filtro)).toEqual([{ produto: filtro, quantidade: '1', preco: '69,90' }])
   })
   it('a mesma peça de novo soma 1 na quantidade (leitor de código de barras)', () => {
-    const l = adicionarItem(adicionarItem([], filtro), filtro)
-    expect(l).toHaveLength(1)
-    expect(l[0].quantidade).toBe('2')
+    const lista = adicionarItem(adicionarItem([], filtro), filtro)
+    expect(lista).toHaveLength(1)
+    expect(lista[0].quantidade).toBe('2')
   })
 })
 
 describe('conta do carrinho', () => {
   const porId = { 1: filtro, 2: pastilha }
   it('soma as linhas com quantidade e preço digitados no padrão brasileiro', () => {
-    const c = calcularCarrinho({ itens: [item(filtro, '2', '69,90'), item(pastilha, '1', '1.219,00')], porId })
-    expect(c.subtotal).toBeCloseTo(1358.8)
-    expect(c.total).toBe(1358.8)
-    expect(c.temProblema).toBe(false)
+    const carrinho = calcularCarrinho({ itens: [item(filtro, '2', '69,90'), item(pastilha, '1', '1.219,00')], porId })
+    expect(carrinho.subtotal).toBeCloseTo(1358.8)
+    expect(carrinho.total).toBe(1358.8)
+    expect(carrinho.temProblema).toBe(false)
   })
   it('desconto em R$', () => {
-    const c = calcularCarrinho({ itens: [item(filtro, '1', '100')], porId, descontoTxt: '15,50' })
-    expect(c.desconto).toBe(15.5)
-    expect(c.total).toBe(84.5)
+    const carrinho = calcularCarrinho({ itens: [item(filtro, '1', '100')], porId, descontoTxt: '15,50' })
+    expect(carrinho.desconto).toBe(15.5)
+    expect(carrinho.total).toBe(84.5)
   })
   it('desconto em % e total arredondado nos centavos', () => {
-    const c = calcularCarrinho({ itens: [item(filtro, '3', '69,90')], porId, descontoTxt: '7', descontoPct: true })
-    expect(c.subtotal).toBeCloseTo(209.7)
-    expect(c.total).toBe(195.02) // 209,70 − 7% (14,679) = 195,021 → 195,02
+    const carrinho = calcularCarrinho({
+      itens: [item(filtro, '3', '69,90')],
+      porId,
+      descontoTxt: '7',
+      descontoPct: true,
+    })
+    expect(carrinho.subtotal).toBeCloseTo(209.7)
+    expect(carrinho.total).toBe(195.02) // 209,70 − 7% (14,679) = 195,021 → 195,02
   })
   it('desconto nunca passa do subtotal nem fica negativo', () => {
     expect(calcularCarrinho({ itens: [item(filtro, '1', '50')], porId, descontoTxt: '80' }).total).toBe(0)
@@ -50,13 +61,13 @@ describe('conta do carrinho', () => {
     expect(calcularCarrinho({ ...base, forma: 'dinheiro', recebido: '' }).troco).toBeNull()
   })
   it('acusa falta de estoque usando o estoque atualizado', () => {
-    const c = calcularCarrinho({ itens: [item(pastilha, '3', '219')], porId })
-    expect(c.linhas[0].falta).toBe(true)
-    expect(c.temProblema).toBe(true)
+    const carrinho = calcularCarrinho({ itens: [item(pastilha, '3', '219')], porId })
+    expect(carrinho.linhas[0].falta).toBe(true)
+    expect(carrinho.temProblema).toBe(true)
   })
   it('quantidade zero, vazia ou texto inválido bloqueia a venda', () => {
-    for (const q of ['0', '', 'abc']) {
-      expect(calcularCarrinho({ itens: [item(filtro, q, '69,90')], porId }).temProblema).toBe(true)
+    for (const invalida of ['0', '', 'abc']) {
+      expect(calcularCarrinho({ itens: [item(filtro, invalida, '69,90')], porId }).temProblema).toBe(true)
     }
   })
 })
@@ -70,48 +81,107 @@ describe('venda a prazo: crédito do cliente', () => {
     expect(formaExigeCliente('pix')).toBe(false)
   })
   it('dentro do limite passa; acima do limite bloqueia e mostra o disponível', () => {
-    expect(situacaoCredito({ exigeCliente: true, credito, total: 200, vencimento: '2027-01-10', hoje }).estouraLimite).toBe(false)
-    const s = situacaoCredito({ exigeCliente: true, credito, total: 200.01, vencimento: '2027-01-10', hoje })
-    expect(s.estouraLimite).toBe(true)
-    expect(s.disponivel).toBe(200)
+    expect(
+      situacaoCredito({ exigeCliente: true, credito, total: 200, vencimento: '2027-01-10', hoje }).estouraLimite,
+    ).toBe(false)
+    const situacao = situacaoCredito({ exigeCliente: true, credito, total: 200.01, vencimento: '2027-01-10', hoje })
+    expect(situacao.estouraLimite).toBe(true)
+    expect(situacao.disponivel).toBe(200)
   })
   it('cliente não liberado bloqueia', () => {
-    expect(situacaoCredito({ exigeCliente: true, credito: { ...credito, liberado: false }, total: 10, vencimento: '2027-01-10', hoje }).semLiberacao).toBe(true)
+    expect(
+      situacaoCredito({
+        exigeCliente: true,
+        credito: { ...credito, liberado: false },
+        total: 10,
+        vencimento: '2027-01-10',
+        hoje,
+      }).semLiberacao,
+    ).toBe(true)
   })
   it('sem limite, ou sem internet para conferir o em aberto, não bloqueia pelo limite', () => {
-    expect(situacaoCredito({ exigeCliente: true, credito: { ...credito, limite: null }, total: 99999, vencimento: '2027-01-10', hoje }).estouraLimite).toBe(false)
-    expect(situacaoCredito({ exigeCliente: true, credito: { ...credito, emAberto: null }, total: 99999, vencimento: '2027-01-10', hoje }).estouraLimite).toBe(false)
+    expect(
+      situacaoCredito({
+        exigeCliente: true,
+        credito: { ...credito, limite: null },
+        total: 99999,
+        vencimento: '2027-01-10',
+        hoje,
+      }).estouraLimite,
+    ).toBe(false)
+    expect(
+      situacaoCredito({
+        exigeCliente: true,
+        credito: { ...credito, emAberto: null },
+        total: 99999,
+        vencimento: '2027-01-10',
+        hoje,
+      }).estouraLimite,
+    ).toBe(false)
   })
   it('vencimento vazio ou no passado é inválido; venda à vista não confere nada', () => {
-    expect(situacaoCredito({ exigeCliente: true, credito, total: 10, vencimento: '', hoje }).vencimentoInvalido).toBe(true)
-    expect(situacaoCredito({ exigeCliente: true, credito, total: 10, vencimento: '2026-12-10', hoje }).vencimentoInvalido).toBe(true)
-    expect(situacaoCredito({ exigeCliente: false, credito: null, total: 10, vencimento: '', hoje }))
-      .toEqual({ semLiberacao: false, estouraLimite: false, vencimentoInvalido: false, disponivel: null })
+    expect(situacaoCredito({ exigeCliente: true, credito, total: 10, vencimento: '', hoje }).vencimentoInvalido).toBe(
+      true,
+    )
+    expect(
+      situacaoCredito({ exigeCliente: true, credito, total: 10, vencimento: '2026-12-10', hoje }).vencimentoInvalido,
+    ).toBe(true)
+    expect(situacaoCredito({ exigeCliente: false, credito: null, total: 10, vencimento: '', hoje })).toEqual({
+      semLiberacao: false,
+      estouraLimite: false,
+      vencimentoInvalido: false,
+      disponivel: null,
+    })
   })
 })
 
 describe('orçamento que virou venda', () => {
   it('traz só as peças com cadastro e conta as que ficaram de fora', () => {
-    const cot = { cotacao_itens: [
-      { produto_id: 1, quantidade: 2.5, preco_unitario: 65 },
-      { produto_id: null, descricao: 'Peça sem cadastro', quantidade: 1, preco_unitario: 10 },
-    ] }
-    const r = itensDaCotacao(cot, { 1: filtro })
-    expect(r.fora).toBe(1)
-    expect(r.itens).toEqual([{ produto: filtro, quantidade: '2,5', preco: '65,00' }])
+    const orcamento = {
+      cotacao_itens: [
+        { produto_id: 1, quantidade: 2.5, preco_unitario: 65 },
+        { produto_id: null, descricao: 'Peça sem cadastro', quantidade: 1, preco_unitario: 10 },
+      ],
+    }
+    const itens = itensDaCotacao(orcamento, { 1: filtro })
+    expect(itens.fora).toBe(1)
+    expect(itens.itens).toEqual([{ produto: filtro, quantidade: '2,5', preco: '65,00' }])
   })
 })
 
 describe('o que vai para registrar_venda()', () => {
   it('arredonda nos centavos, manda vencimento só no prazo e banco só no Pix', () => {
     const { linhas } = calcularCarrinho({ itens: [item(filtro, '2', '69,899')], porId: { 1: filtro } })
-    const prazo = argumentosVenda({ linhas, forma: 'prazo', desconto: 10.004, cliente: { id: 7 }, veiculo: null, obs: '  ', vencimento: '2027-01-10', bancoId: '3' })
+    const prazo = argumentosVenda({
+      linhas,
+      forma: 'prazo',
+      desconto: 10.004,
+      cliente: { id: 7 },
+      veiculo: null,
+      obs: '  ',
+      vencimento: '2027-01-10',
+      bancoId: '3',
+    })
     expect(prazo).toEqual({
       p_itens: [{ produto_id: 1, quantidade: 2, preco_unitario: 69.9 }],
-      p_forma_pagamento: 'prazo', p_desconto: 10, p_cliente_id: 7, p_veiculo_id: null,
-      p_observacao: null, p_vencimento: '2027-01-10', p_conta_bancaria_id: null,
+      p_forma_pagamento: 'prazo',
+      p_desconto: 10,
+      p_cliente_id: 7,
+      p_veiculo_id: null,
+      p_observacao: null,
+      p_vencimento: '2027-01-10',
+      p_conta_bancaria_id: null,
     })
-    const pix = argumentosVenda({ linhas, forma: 'pix', desconto: 0, cliente: null, veiculo: null, obs: 'ok', vencimento: '2027-01-10', bancoId: '3' })
+    const pix = argumentosVenda({
+      linhas,
+      forma: 'pix',
+      desconto: 0,
+      cliente: null,
+      veiculo: null,
+      obs: 'ok',
+      vencimento: '2027-01-10',
+      bancoId: '3',
+    })
     expect(pix.p_vencimento).toBeNull()
     expect(pix.p_conta_bancaria_id).toBe(3)
     expect(pix.p_observacao).toBe('ok')
@@ -121,8 +191,15 @@ describe('o que vai para registrar_venda()', () => {
 describe('useCarrinho', () => {
   it('adiciona, altera, remove e limpa', () => {
     const { result } = renderHook(() => useCarrinho([filtro, pastilha]))
-    act(() => { result.current.adicionar(filtro); result.current.adicionar(pastilha); result.current.adicionar(filtro) })
-    expect(result.current.itens.map((i) => [i.produto.id, i.quantidade])).toEqual([[1, '2'], [2, '1']])
+    act(() => {
+      result.current.adicionar(filtro)
+      result.current.adicionar(pastilha)
+      result.current.adicionar(filtro)
+    })
+    expect(result.current.itens.map((i) => [i.produto.id, i.quantidade])).toEqual([
+      [1, '2'],
+      [2, '1'],
+    ])
     act(() => result.current.alterar(2, 'preco', '199,00'))
     expect(result.current.itens[1].preco).toBe('199,00')
     act(() => result.current.remover(1))

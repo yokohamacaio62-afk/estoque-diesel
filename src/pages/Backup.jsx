@@ -7,7 +7,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, mensagemErro } from '../lib/supabase.js'
-import { quando, baixarArquivo } from '../lib/util.js'
+import { quando } from '../lib/datas.js'
+import { baixarArquivo } from '../lib/arquivos.js'
 
 const ORIGEM = { automatico: 'Automático (diário)', manual: 'Manual', instalacao: 'Instalação' }
 
@@ -20,14 +21,17 @@ export default function Backup({ toasts }) {
     if (error) toasts.erro(mensagemErro(error))
     setLista(data || [])
   }, [toasts])
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => {
+    carregar()
+  }, [carregar])
 
   async function baixar(id) {
     setBaixando(id ?? 'agora')
     const { data, error } = await supabase.rpc('baixar_backup', { p_id: id ?? null })
     setBaixando(null)
     if (error) return toasts.erro(mensagemErro(error))
-    const data_ = (id ? lista.find((b) => b.id === id)?.criado_em : new Date().toISOString()) || new Date().toISOString()
+    const data_ =
+      (id ? lista.find((b) => b.id === id)?.criado_em : new Date().toISOString()) || new Date().toISOString()
     const nome = `backup-estoque-${data_.slice(0, 16).replace(/[:T]/g, '-')}.json`
     baixarArquivo(JSON.stringify(data, null, 1), nome, 'application/json')
     toasts.ok('Backup baixado. Guarde esse arquivo num pendrive ou no Google Drive.')
@@ -40,7 +44,10 @@ export default function Backup({ toasts }) {
   return (
     <section>
       <header className="topo-pagina">
-        <div><h1>Backup</h1><p className="sub-titulo">Cópias de segurança de todos os dados</p></div>
+        <div>
+          <h1>Backup</h1>
+          <p className="sub-titulo">Cópias de segurança de todos os dados</p>
+        </div>
         <div className="botoes-topo">
           <button className="btn primario" disabled={!!baixando} onClick={() => baixar(null)}>
             {baixando === 'agora' ? 'Gerando…' : 'Fazer backup agora e baixar'}
@@ -49,9 +56,9 @@ export default function Backup({ toasts }) {
       </header>
 
       <div className="caixa-info">
-        <b>Seus dados ficam na nuvem</b> (Supabase, em São Paulo), não neste computador — se faltar luz ou o PC quebrar, nada se perde.
-        Mesmo assim, o sistema faz <b>uma cópia automática todo dia às 17h</b> (quando a loja fecha) e guarda os últimos <b>30 dias</b>, para o caso de alguém
-        apagar ou alterar algo por engano. <br />
+        <b>Seus dados ficam na nuvem</b> (Supabase, em São Paulo), não neste computador — se faltar luz ou o PC quebrar,
+        nada se perde. Mesmo assim, o sistema faz <b>uma cópia automática todo dia às 17h</b> (quando a loja fecha) e
+        guarda os últimos <b>30 dias</b>, para o caso de alguém apagar ou alterar algo por engano. <br />
         Recomendado: <b>uma vez por semana</b>, clique em “Fazer backup agora e baixar” e guarde o arquivo fora daqui
         (pendrive, Google Drive, e-mail). Para restaurar algo de um backup, fale com quem dá suporte ao sistema.
       </div>
@@ -64,19 +71,32 @@ export default function Backup({ toasts }) {
         </p>
       )}
 
-      {!lista ? <p>Carregando…</p> : lista.length === 0 ? <div className="vazio">Nenhum backup ainda.</div> : (
+      {!lista ? (
+        <p>Carregando…</p>
+      ) : lista.length === 0 ? (
+        <div className="vazio">Nenhum backup ainda.</div>
+      ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Data</th><th>Tipo</th><th className="num">Tamanho</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th className="num">Tamanho</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
-              {lista.map((b) => (
-                <tr key={b.id}>
-                  <td data-r="Data">{quando(b.criado_em)}</td>
-                  <td data-r="Tipo">{ORIGEM[b.origem] || b.origem}</td>
-                  <td data-r="Tamanho" className="num">{b.tamanho_kb < 1 ? '< 1' : b.tamanho_kb} KB</td>
+              {lista.map((item) => (
+                <tr key={item.id}>
+                  <td data-r="Data">{quando(item.criado_em)}</td>
+                  <td data-r="Tipo">{ORIGEM[item.origem] || item.origem}</td>
+                  <td data-r="Tamanho" className="num">
+                    {item.tamanho_kb < 1 ? '< 1' : item.tamanho_kb} KB
+                  </td>
                   <td className="acoes">
-                    <button className="btn mini" disabled={!!baixando} onClick={() => baixar(b.id)}>
-                      {baixando === b.id ? 'Baixando…' : 'Baixar'}
+                    <button className="btn mini" disabled={!!baixando} onClick={() => baixar(item.id)}>
+                      {baixando === item.id ? 'Baixando…' : 'Baixar'}
                     </button>
                   </td>
                 </tr>

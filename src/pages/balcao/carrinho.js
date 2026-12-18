@@ -10,16 +10,18 @@
  * Os números digitados chegam como texto ("1.234,56"); a leitura é sempre por lerNumero().
  */
 import { useCallback, useMemo, useState } from 'react'
-import { lerNumero } from '../../lib/util.js'
+import { lerNumero } from '../../lib/formatos.js'
 
 const texto2 = (v) => Number(v).toFixed(2).replace('.', ',')
 const centavos = (v) => Math.round(v * 100) / 100
 
 // Põe a peça no carrinho; se já estiver, soma 1 na quantidade.
 export function adicionarItem(itens, produto) {
-  const i = itens.findIndex((x) => x.produto.id === produto.id)
-  if (i >= 0) {
-    const n = [...itens]; n[i] = { ...n[i], quantidade: String(lerNumero(n[i].quantidade) + 1) }; return n
+  const posicao = itens.findIndex((x) => x.produto.id === produto.id)
+  if (posicao >= 0) {
+    const novos = [...itens]
+    novos[posicao] = { ...novos[posicao], quantidade: String(lerNumero(novos[posicao].quantidade) + 1) }
+    return novos
   }
   return [...itens, { produto, quantidade: '1', preco: texto2(produto.preco_venda) }]
 }
@@ -38,12 +40,27 @@ export function itensDaCotacao(cotacao, porId) {
 }
 
 // Tudo que a tela mostra a partir do que foi digitado.
-export function calcularCarrinho({ itens, porId = {}, descontoTxt = '', descontoPct = false, forma = 'dinheiro', recebido = '' }) {
-  const linhas = itens.map((x) => {
-    const q = lerNumero(x.quantidade)
-    const pr = lerNumero(x.preco)
-    const estoque = Number(porId[x.produto.id]?.estoque ?? x.produto.estoque)
-    return { ...x, q, pr, total: q * pr, estoque, falta: q > estoque, invalido: !(q > 0) || !(pr >= 0) }
+export function calcularCarrinho({
+  itens,
+  porId = {},
+  descontoTxt = '',
+  descontoPct = false,
+  forma = 'dinheiro',
+  recebido = '',
+}) {
+  const linhas = itens.map((item) => {
+    const quantidade = lerNumero(item.quantidade)
+    const precoNum = lerNumero(item.preco)
+    const estoque = Number(porId[item.produto.id]?.estoque ?? item.produto.estoque)
+    return {
+      ...item,
+      q: quantidade,
+      pr: precoNum,
+      total: quantidade * precoNum,
+      estoque,
+      falta: quantidade > estoque,
+      invalido: !(quantidade > 0) || !(precoNum >= 0),
+    }
   })
   const subtotal = linhas.reduce((s, l) => s + (Number.isFinite(l.total) ? l.total : 0), 0)
   const descNum = lerNumero(descontoTxt) || 0
@@ -66,6 +83,7 @@ export function situacaoCredito({ exigeCliente, credito, total, vencimento, hoje
   return { semLiberacao, estouraLimite, vencimentoInvalido, disponivel }
 }
 
+// A prazo e boleto precisam de cliente cadastrado (e liberado para comprar a prazo)
 export const formaExigeCliente = (forma) => forma === 'prazo' || forma === 'boleto'
 
 // Argumentos da função do banco registrar_venda() (preços e desconto arredondados em centavos).
@@ -87,8 +105,10 @@ export function useCarrinho(produtos) {
   const [itens, setItens] = useState([]) // { produto, quantidade, preco } — quantidade e preço como texto digitado
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
   const adicionar = useCallback((p) => setItens((l) => adicionarItem(l, p)), [])
-  const alterar = useCallback((id, campo, valor) =>
-    setItens((l) => l.map((x) => (x.produto.id === id ? { ...x, [campo]: valor } : x))), [])
+  const alterar = useCallback(
+    (id, campo, valor) => setItens((l) => l.map((x) => (x.produto.id === id ? { ...x, [campo]: valor } : x))),
+    [],
+  )
   const remover = useCallback((id) => setItens((l) => l.filter((x) => x.produto.id !== id)), [])
   const limpar = useCallback(() => setItens([]), [])
   return { itens, setItens, porId, adicionar, alterar, remover, limpar }

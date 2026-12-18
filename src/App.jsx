@@ -58,16 +58,38 @@ const Bancos = lazy(CARREGAR.bancos)
 const Alteracoes = lazy(CARREGAR.alteracoes)
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/Toasts.jsx'
-import { estoqueBaixo } from './lib/util.js'
-import { comCache, guardarCache, limparCache, iniciarOffline, depoisDeSincronizar, estaOnline, useConexao, listarFila } from './lib/offline.js'
+import { estoqueBaixo } from './lib/regras.js'
+import {
+  comCache,
+  guardarCache,
+  limparCache,
+  iniciarOffline,
+  depoisDeSincronizar,
+  estaOnline,
+  useConexao,
+  listarFila,
+} from './lib/offline.js'
 import './lib/sincronizar.js'
 import { identificarUsuario } from './lib/monitoramento.js'
 import { SeloConexao, FaixaOffline, PrecisaInternet, TELAS_OFFLINE } from './components/StatusConexao.jsx'
 import { LOJA } from './lib/config.js'
 import { usePaginaNaUrl, PAGINA_INICIAL } from './lib/rota.js'
 import {
-  LayoutDashboard, ShoppingCart, FileText, Users, HandCoins, Package, ArrowLeftRight, ClipboardList,
-  Truck, ChartLine, Landmark, ChartColumn, UserCog, History, DatabaseBackup,
+  LayoutDashboard,
+  ShoppingCart,
+  FileText,
+  Users,
+  HandCoins,
+  Package,
+  ArrowLeftRight,
+  ClipboardList,
+  Truck,
+  ChartLine,
+  Landmark,
+  ChartColumn,
+  UserCog,
+  History,
+  DatabaseBackup,
 } from 'lucide-react'
 
 // Itens do menu lateral, na ordem em que aparecem.
@@ -94,13 +116,13 @@ const PAGINAS = [
 const IDS_PAGINAS = PAGINAS.map((p) => p.id)
 
 export default function App() {
-  const [sessao, setSessao] = useState(undefined)       // undefined = ainda verificando; null = não logado
+  const [sessao, setSessao] = useState(undefined) // undefined = ainda verificando; null = não logado
   const [perfil, setPerfil] = useState(null)
-  const [produtos, setProdutos] = useState([])          // todas as peças (usadas em quase todas as telas)
+  const [produtos, setProdutos] = useState([]) // todas as peças (usadas em quase todas as telas)
   const [carregando, setCarregando] = useState(false)
   const [pagina, setPagina] = usePaginaNaUrl(IDS_PAGINAS) // a tela fica no endereço (#/balcao): F5 e "voltar" funcionam
-  const [mov, setMov] = useState(null) // janela de entrada/saída aberta: { produto, tipo }
-  const [versaoMov, setVersaoMov] = useState(0)         // muda a cada movimentação → telas recarregam
+  const [janelaMovimento, setJanelaMovimento] = useState(null) // janela de entrada/saída aberta: { produto, tipo }
+  const [versaoMov, setVersaoMov] = useState(0) // muda a cada movimentação → telas recarregam
   const [cotacaoEmVenda, setCotacaoEmVenda] = useState(null)
   const [avisos, toasts] = useToasts()
 
@@ -110,70 +132,100 @@ export default function App() {
     // sem internet o login não consegue ser renovado: usa o último login guardado neste computador
     // (sem internet, o Supabase fica tentando renovar o login por até 30 s: depois de 4 s usa o guardado)
     let pronto = false
-    supabase.auth.getSession().then(({ data }) => { pronto = true; setSessao(data.session || sessaoGuardada()) })
-    const espera = setTimeout(() => { if (!pronto) { const s = sessaoGuardada(true); if (s) setSessao(s) } }, estaOnline() ? 4000 : 300)
-    const { data } = supabase.auth.onAuthStateChange((evento, s) => setSessao(s || (evento === 'SIGNED_OUT' ? null : sessaoGuardada())))
-    return () => { clearTimeout(espera); data.subscription.unsubscribe() }
+    supabase.auth.getSession().then(({ data }) => {
+      pronto = true
+      setSessao(data.session || sessaoGuardada())
+    })
+    const espera = setTimeout(
+      () => {
+        if (!pronto) {
+          const sessaoSalva = sessaoGuardada(true)
+          if (sessaoSalva) setSessao(sessaoSalva)
+        }
+      },
+      estaOnline() ? 4000 : 300,
+    )
+    const { data } = supabase.auth.onAuthStateChange((evento, s) =>
+      setSessao(s || (evento === 'SIGNED_OUT' ? null : sessaoGuardada())),
+    )
+    return () => {
+      clearTimeout(espera)
+      data.subscription.unsubscribe()
+    }
   }, [])
 
   const carregarProdutos = useCallback(async () => {
     try {
-      const lista = await comCache('produtos', () => buscarTudo(() =>
-        supabase.from('produtos').select('*').order('descricao', { ascending: true })
-      ))
+      const lista = await comCache('produtos', () =>
+        buscarTudo(() => supabase.from('produtos').select('*').order('descricao', { ascending: true })),
+      )
       setProdutos(lista)
-    } catch (e) {
-      toasts.erro(mensagemErro(e))
+    } catch (erro) {
+      toasts.erro(mensagemErro(erro))
     }
   }, [toasts])
 
   const userId = sessao?.user?.id
   useEffect(() => {
-    if (!userId) { setPerfil(null); setProdutos([]); return }
+    if (!userId) {
+      setPerfil(null)
+      setProdutos([])
+      return
+    }
     let ativo = true
     setCarregando(true)
     ;(async () => {
       let data = null
       try {
         data = await comCache('perfil:' + userId, async () => {
-          const r = await supabase.from('perfis').select('*').eq('id', userId).maybeSingle()
-          if (r.error) throw r.error
-          return r.data
+          const resposta = await supabase.from('perfis').select('*').eq('id', userId).maybeSingle()
+          if (resposta.error) throw resposta.error
+          return resposta.data
         })
-      } catch (e) { toasts.erro(mensagemErro(e)) }
+      } catch (erro) {
+        toasts.erro(mensagemErro(erro))
+      }
       if (!ativo) return
       setPerfil(data || { ativo: false })
       identificarUsuario(data)
       if (data?.ativo) await carregarProdutos()
       setCarregando(false)
     })()
-    return () => { ativo = false }
+    return () => {
+      ativo = false
+    }
   }, [userId, carregarProdutos, toasts])
 
   // venda feita sem internet: tira do estoque na cópia local até a venda subir para o servidor
   const baixarEstoqueLocal = useCallback((itens) => {
-    setProdutos((ps) => {
+    setProdutos((produtosAtuais) => {
       const tirar = Object.fromEntries(itens.map((i) => [i.produto_id, Number(i.quantidade)]))
-      const novo = ps.map((p) => (tirar[p.id] ? { ...p, estoque: Number(p.estoque) - tirar[p.id] } : p))
+      const novo = produtosAtuais.map((p) => (tirar[p.id] ? { ...p, estoque: Number(p.estoque) - tirar[p.id] } : p))
       guardarCache('produtos', novo)
       return novo
     })
   }, [])
 
   // quando a fila do modo offline sobe: recarrega peças e avisa as telas
-  useEffect(() => depoisDeSincronizar(async (n) => {
-    toasts.ok(`${n} ${n === 1 ? 'item feito sem internet foi enviado' : 'itens feitos sem internet foram enviados'} para o sistema.`)
-    await carregarProdutos()
-    setVersaoMov((v) => v + 1)
-  }), [toasts, carregarProdutos])
+  useEffect(
+    () =>
+      depoisDeSincronizar(async (enviadas) => {
+        toasts.ok(
+          `${enviadas} ${enviadas === 1 ? 'item feito sem internet foi enviado' : 'itens feitos sem internet foram enviados'} para o sistema.`,
+        )
+        await carregarProdutos()
+        setVersaoMov((v) => v + 1)
+      }),
+    [toasts, carregarProdutos],
+  )
 
   const conexao = useConexao()
 
   // depois do login, baixa as outras telas em segundo plano (ficam guardadas pelo modo offline)
   useEffect(() => {
     if (!perfil?.ativo || !estaOnline()) return
-    const t = setTimeout(() => Object.values(CARREGAR).forEach((f) => f().catch(() => {})), 4000)
-    return () => clearTimeout(t)
+    const temporizador = setTimeout(() => Object.values(CARREGAR).forEach((f) => f().catch(() => {})), 4000)
+    return () => clearTimeout(temporizador)
   }, [perfil?.ativo])
 
   // Endereço de tela só de administrador aberto por funcionário: volta para o Painel.
@@ -182,12 +234,20 @@ export default function App() {
   useEffect(() => {
     if (perfil && perfil.papel !== 'admin' && infoPagina?.soAdmin) setPagina(PAGINA_INICIAL)
   }, [perfil, infoPagina, setPagina])
-  useEffect(() => { document.title = `${infoPagina?.titulo || 'Painel'} · ${LOJA.nome}` }, [infoPagina])
+  useEffect(() => {
+    document.title = `${infoPagina?.titulo || 'Painel'} · ${LOJA.nome}`
+  }, [infoPagina])
 
   async function sair() {
     const fila = await listarFila()
-    if (fila.length && !confirm(`Há ${fila.length} item(ns) feitos sem internet que ainda não subiram.\n` +
-      'Se sair, eles continuam guardados e serão enviados no nome de quem entrar depois neste computador. Sair mesmo assim?')) return
+    if (
+      fila.length &&
+      !confirm(
+        `Há ${fila.length} item(ns) feitos sem internet que ainda não subiram.\n` +
+          'Se sair, eles continuam guardados e serão enviados no nome de quem entrar depois neste computador. Sair mesmo assim?',
+      )
+    )
+      return
     await limparCache()
     if (estaOnline()) await supabase.auth.signOut()
     else await supabase.auth.signOut({ scope: 'local' })
@@ -195,7 +255,13 @@ export default function App() {
 
   if (!configurado) return <NaoConfigurado />
   if (sessao === undefined) return <div className="tela-cheia">Carregando…</div>
-  if (!sessao) return <><Login toasts={toasts} /><Toasts itens={avisos} remover={toasts.remover} /></>
+  if (!sessao)
+    return (
+      <>
+        <Login toasts={toasts} />
+        <Toasts itens={avisos} remover={toasts.remover} />
+      </>
+    )
   if (carregando || !perfil) return <div className="tela-cheia">Carregando estoque…</div>
   if (!perfil.ativo) {
     return (
@@ -203,7 +269,9 @@ export default function App() {
         <div className="caixa-aviso">
           <h2>Acesso desativado</h2>
           <p>Seu usuário está inativo. Fale com o administrador da loja.</p>
-          <button className="btn" onClick={sair}>Sair</button>
+          <button className="btn" onClick={sair}>
+            Sair
+          </button>
         </div>
       </div>
     )
@@ -212,17 +280,30 @@ export default function App() {
   const admin = perfil.papel === 'admin'
   const qtdBaixo = produtos.filter((p) => p.ativo && estoqueBaixo(p)).length
 
-  const abrirMov = (produto, tipo) => setMov({ produto, tipo })
+  const abrirMov = (produto, tipo) => setJanelaMovimento({ produto, tipo })
   const aoSalvarMov = async () => {
-    setMov(null)
+    setJanelaMovimento(null)
     await carregarProdutos()
     setVersaoMov((v) => v + 1)
   }
 
-  const venderCotacao = (c) => { setCotacaoEmVenda(c); setPagina('balcao') }
+  const venderCotacao = (c) => {
+    setCotacaoEmVenda(c)
+    setPagina('balcao')
+  }
   const props = {
-    perfil, admin, produtos, carregarProdutos, abrirMov, toasts, versaoMov, irPara: setPagina, baixarEstoqueLocal,
-    venderCotacao, cotacaoEmVenda, limparCotacaoEmVenda: () => setCotacaoEmVenda(null),
+    perfil,
+    admin,
+    produtos,
+    carregarProdutos,
+    abrirMov,
+    toasts,
+    versaoMov,
+    irPara: setPagina,
+    baixarEstoqueLocal,
+    venderCotacao,
+    cotacaoEmVenda,
+    limparCotacaoEmVenda: () => setCotacaoEmVenda(null),
   }
 
   return (
@@ -236,62 +317,78 @@ export default function App() {
           </div>
         </div>
         <nav>
-          {PAGINAS.filter((p) => !p.soAdmin || admin).map((p, i, visiveis) => [
-            p.grupo && p.grupo !== visiveis[i - 1]?.grupo && <span key={'g' + p.id} className="nav-grupo">{p.grupo}</span>,
+          {PAGINAS.filter((p) => !p.soAdmin || admin).map((paginaDoMenu, i, visiveis) => [
+            paginaDoMenu.grupo && paginaDoMenu.grupo !== visiveis[i - 1]?.grupo && (
+              <span key={'g' + paginaDoMenu.id} className="nav-grupo">
+                {paginaDoMenu.grupo}
+              </span>
+            ),
             <button
-              key={p.id}
-              className={'nav-item' + (pagina === p.id ? ' ativo' : '')}
-              onClick={() => setPagina(p.id)}
+              key={paginaDoMenu.id}
+              className={'nav-item' + (pagina === paginaDoMenu.id ? ' ativo' : '')}
+              onClick={() => setPagina(paginaDoMenu.id)}
             >
-              <span className="nav-icone"><p.icone size={18} strokeWidth={1.9} aria-hidden="true" /></span>
-              <span>{p.titulo}</span>
-              {p.id === 'pecas' && qtdBaixo > 0 && <span className="selo">{qtdBaixo}</span>}
+              <span className="nav-icone">
+                <paginaDoMenu.icone size={18} strokeWidth={1.9} aria-hidden="true" />
+              </span>
+              <span>{paginaDoMenu.titulo}</span>
+              {paginaDoMenu.id === 'pecas' && qtdBaixo > 0 && <span className="selo">{qtdBaixo}</span>}
             </button>,
           ])}
         </nav>
         <div className="usuario">
           <div>
             <strong>{perfil.nome || perfil.email}</strong>
-            <small>{admin ? 'Administrador' : 'Funcionário'} · <span title="Versão do sistema">v{__VERSAO__}</span></small>
+            <small>
+              {admin ? 'Administrador' : 'Funcionário'} · <span title="Versão do sistema">v{__VERSAO__}</span>
+            </small>
           </div>
-          <button className="btn-link" onClick={sair}>Sair</button>
+          <button className="btn-link" onClick={sair}>
+            Sair
+          </button>
         </div>
         <SeloConexao />
       </aside>
 
       <main className="conteudo">
         {import.meta.env.MODE === 'teste' && (
-          <div className="faixa-teste" role="note"><b>AMBIENTE DE TESTE</b> — banco separado, pode testar à vontade. Nada aqui mexe nos dados da loja.</div>
+          <div className="faixa-teste" role="note">
+            <b>AMBIENTE DE TESTE</b> — banco separado, pode testar à vontade. Nada aqui mexe nos dados da loja.
+          </div>
         )}
         <FaixaOffline />
-        {!conexao.online && !TELAS_OFFLINE.includes(pagina) ? <PrecisaInternet irPara={setPagina} /> : <>
-        <Suspense fallback={<p className="carregando-tela">Carregando…</p>}>
-        {pagina === 'painel' && <Painel {...props} />}
-        {pagina === 'pecas' && <Pecas {...props} />}
-        {pagina === 'movimentacoes' && <Movimentacoes {...props} />}
-        {pagina === 'balcao' && <Balcao {...props} />}
-        {pagina === 'cotacoes' && <Cotacoes {...props} />}
-        {pagina === 'clientes' && <Clientes {...props} />}
-        {pagina === 'receber' && <ContasReceber {...props} />}
-        {pagina === 'bancos' && admin && <Bancos {...props} />}
-        {pagina === 'pedidos' && admin && <Pedidos {...props} />}
-        {pagina === 'fornecedores' && admin && <Fornecedores {...props} />}
-        {pagina === 'relatorios' && admin && <Relatorios {...props} />}
-        {pagina === 'financeiro' && admin && <Financeiro {...props} />}
-        {pagina === 'usuarios' && admin && <Usuarios {...props} />}
-        {pagina === 'backup' && admin && <Backup {...props} />}
-        {pagina === 'alteracoes' && admin && <Alteracoes {...props} />}
-        </Suspense>
-        </>}
+        {!conexao.online && !TELAS_OFFLINE.includes(pagina) ? (
+          <PrecisaInternet irPara={setPagina} />
+        ) : (
+          <>
+            <Suspense fallback={<p className="carregando-tela">Carregando…</p>}>
+              {pagina === 'painel' && <Painel {...props} />}
+              {pagina === 'pecas' && <Pecas {...props} />}
+              {pagina === 'movimentacoes' && <Movimentacoes {...props} />}
+              {pagina === 'balcao' && <Balcao {...props} />}
+              {pagina === 'cotacoes' && <Cotacoes {...props} />}
+              {pagina === 'clientes' && <Clientes {...props} />}
+              {pagina === 'receber' && <ContasReceber {...props} />}
+              {pagina === 'bancos' && admin && <Bancos {...props} />}
+              {pagina === 'pedidos' && admin && <Pedidos {...props} />}
+              {pagina === 'fornecedores' && admin && <Fornecedores {...props} />}
+              {pagina === 'relatorios' && admin && <Relatorios {...props} />}
+              {pagina === 'financeiro' && admin && <Financeiro {...props} />}
+              {pagina === 'usuarios' && admin && <Usuarios {...props} />}
+              {pagina === 'backup' && admin && <Backup {...props} />}
+              {pagina === 'alteracoes' && admin && <Alteracoes {...props} />}
+            </Suspense>
+          </>
+        )}
       </main>
 
-      {mov && (
+      {janelaMovimento && (
         <MovForm
-          produto={mov.produto}
-          tipoInicial={mov.tipo}
+          produto={janelaMovimento.produto}
+          tipoInicial={janelaMovimento.tipo}
           admin={admin}
           toasts={toasts}
-          aoFechar={() => setMov(null)}
+          aoFechar={() => setJanelaMovimento(null)}
           aoSalvar={aoSalvarMov}
         />
       )}
@@ -304,9 +401,11 @@ export default function App() {
 function sessaoGuardada(forcar = false) {
   if (estaOnline() && !forcar) return null
   try {
-    const j = JSON.parse(localStorage.getItem(supabase.auth.storageKey) || 'null')
-    return j?.user ? { user: j.user, offline: true } : null
-  } catch (_) { return null }
+    const guardado = JSON.parse(localStorage.getItem(supabase.auth.storageKey) || 'null')
+    return guardado?.user ? { user: guardado.user, offline: true } : null
+  } catch (_) {
+    return null
+  }
 }
 
 function NaoConfigurado() {
@@ -315,11 +414,12 @@ function NaoConfigurado() {
       <div className="caixa-aviso">
         <h2>Falta configurar o Supabase</h2>
         <p>
-          Crie o arquivo <code>.env</code> na pasta do sistema (copie o <code>.env.example</code>) e
-          preencha <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_KEY</code>. Depois reinicie com{' '}
-          <code>npm run dev</code>.
+          Crie o arquivo <code>.env</code> na pasta do sistema (copie o <code>.env.example</code>) e preencha{' '}
+          <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_KEY</code>. Depois reinicie com <code>npm run dev</code>.
         </p>
-        <p>O passo a passo completo está no arquivo <code>LEIA-ME.md</code>.</p>
+        <p>
+          O passo a passo completo está no arquivo <code>LEIA-ME.md</code>.
+        </p>
       </div>
     </div>
   )

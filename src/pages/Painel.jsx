@@ -8,7 +8,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, mensagemErro } from '../lib/supabase.js'
 import ResumoFinanceiro from '../components/ResumoFinanceiro.jsx'
 import PosicaoContas from '../components/PosicaoContas.jsx'
-import { estoqueBaixo, moeda, qtd, quando, NOME_TIPO, plural } from '../lib/util.js'
+import { estoqueBaixo, NOME_TIPO } from '../lib/regras.js'
+import { moeda, qtd, plural } from '../lib/formatos.js'
+import { quando } from '../lib/datas.js'
 
 export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, irPara }) {
   const [ultimas, setUltimas] = useState(null)
@@ -25,15 +27,19 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
         if (error) toasts.erro(mensagemErro(error))
         setUltimas(data || [])
       })
-    const inicio = new Date(); inicio.setHours(0, 0, 0, 0)
+    const inicio = new Date()
+    inicio.setHours(0, 0, 0, 0)
     supabase
       .from('movimentacoes')
       .select('tipo')
       .gte('criado_em', inicio.toISOString())
       .in('tipo', ['entrada', 'saida'])
       .then(({ data }) => {
-        const l = data || []
-        setHoje({ entradas: l.filter((m) => m.tipo === 'entrada').length, saidas: l.filter((m) => m.tipo === 'saida').length })
+        const movimentosHoje = data || []
+        setHoje({
+          entradas: movimentosHoje.filter((m) => m.tipo === 'entrada').length,
+          saidas: movimentosHoje.filter((m) => m.tipo === 'saida').length,
+        })
       })
     supabase
       .from('vendas')
@@ -41,12 +47,12 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
       .eq('status', 'concluida')
       .gte('criado_em', inicio.toISOString())
       .then(({ data }) => {
-        const l = data || []
-        setVendasHoje({ n: l.length, total: l.reduce((s, v) => s + Number(v.total), 0) })
+        const ultimos = data || []
+        setVendasHoje({ n: ultimos.length, total: ultimos.reduce((s, v) => s + Number(v.total), 0) })
       })
   }, [toasts, versaoMov])
 
-  const n = useMemo(() => {
+  const numeros = useMemo(() => {
     const ativos = produtos.filter((p) => p.ativo)
     const baixos = ativos.filter(estoqueBaixo).sort((a, b) => Number(a.estoque) - Number(b.estoque))
     return {
@@ -63,7 +69,9 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
       <header className="topo-pagina">
         <div>
           <h1>Painel</h1>
-          <p className="sub-titulo">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="sub-titulo">
+            {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
         </div>
       </header>
 
@@ -73,19 +81,19 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
       <div className="cards">
         <div className="card">
           <small>Peças cadastradas</small>
-          <strong>{qtd(n.pecas)}</strong>
-          <span>{n.zerados} sem estoque</span>
+          <strong>{qtd(numeros.pecas)}</strong>
+          <span>{numeros.zerados} sem estoque</span>
         </div>
-        <button className={'card clicavel' + (n.baixos.length ? ' alerta' : '')} onClick={() => irPara('pecas')}>
+        <button className={'card clicavel' + (numeros.baixos.length ? ' alerta' : '')} onClick={() => irPara('pecas')}>
           <small>Abaixo do mínimo</small>
-          <strong>{n.baixos.length}</strong>
+          <strong>{numeros.baixos.length}</strong>
           <span>precisam de reposição</span>
         </button>
         {admin && (
           <div className="card">
             <small>Valor em estoque (custo)</small>
-            <strong>{moeda(n.valorCusto)}</strong>
-            <span>venda: {moeda(n.valorVenda)}</span>
+            <strong>{moeda(numeros.valorCusto)}</strong>
+            <span>venda: {moeda(numeros.valorVenda)}</span>
           </div>
         )}
         <button className="card clicavel destaque" onClick={() => irPara('balcao')}>
@@ -96,27 +104,31 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
         <div className="card">
           <small>Movimentos hoje</small>
           <strong>{hoje.entradas + hoje.saidas}</strong>
-          <span>{plural(hoje.entradas, 'entrada', 'entradas')} · {plural(hoje.saidas, 'saída', 'saídas')}</span>
+          <span>
+            {plural(hoje.entradas, 'entrada', 'entradas')} · {plural(hoje.saidas, 'saída', 'saídas')}
+          </span>
         </div>
       </div>
 
       <div className="duas-colunas">
         <div className="bloco">
           <h2>Repor estoque</h2>
-          {n.baixos.length === 0 ? (
+          {numeros.baixos.length === 0 ? (
             <p className="vazio">Tudo acima do mínimo. 👍</p>
           ) : (
             <ul className="lista">
-              {n.baixos.slice(0, 15).map((p) => (
-                <li key={p.id}>
+              {numeros.baixos.slice(0, 15).map((produto) => (
+                <li key={produto.id}>
                   <div>
-                    <span className="codigo">{p.codigo}</span> {p.descricao}
-                    <small className="sub">{p.aplicacao}</small>
+                    <span className="codigo">{produto.codigo}</span> {produto.descricao}
+                    <small className="sub">{produto.aplicacao}</small>
                   </div>
-                  <span className={'saldo ' + (Number(p.estoque) === 0 ? 'zerado' : 'baixo')}>
-                    {qtd(p.estoque)}/{qtd(p.estoque_minimo)}
+                  <span className={'saldo ' + (Number(produto.estoque) === 0 ? 'zerado' : 'baixo')}>
+                    {qtd(produto.estoque)}/{qtd(produto.estoque_minimo)}
                   </span>
-                  <button className="btn mini entrada" onClick={() => abrirMov(p, 'entrada')}>+ Entrada</button>
+                  <button className="btn mini entrada" onClick={() => abrirMov(produto, 'entrada')}>
+                    + Entrada
+                  </button>
                 </li>
               ))}
             </ul>
@@ -125,18 +137,26 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
 
         <div className="bloco">
           <h2>Últimas movimentações</h2>
-          {!ultimas ? <p>Carregando…</p> : ultimas.length === 0 ? (
+          {!ultimas ? (
+            <p>Carregando…</p>
+          ) : ultimas.length === 0 ? (
             <p className="vazio">Nenhuma movimentação ainda.</p>
           ) : (
             <ul className="lista">
-              {ultimas.map((m) => (
-                <li key={m.id}>
-                  <span className={'tag ' + m.tipo}>{NOME_TIPO[m.tipo]}</span>
+              {ultimas.map((movimento) => (
+                <li key={movimento.id}>
+                  <span className={'tag ' + movimento.tipo}>{NOME_TIPO[movimento.tipo]}</span>
                   <div>
-                    <span className="codigo">{m.produtos?.codigo}</span> {m.produtos?.descricao}
-                    <small className="sub">{quando(m.criado_em)} · {m.perfis?.nome || '—'}{m.cliente_fornecedor ? ' · ' + m.cliente_fornecedor : ''}</small>
+                    <span className="codigo">{movimento.produtos?.codigo}</span> {movimento.produtos?.descricao}
+                    <small className="sub">
+                      {quando(movimento.criado_em)} · {movimento.perfis?.nome || '—'}
+                      {movimento.cliente_fornecedor ? ' · ' + movimento.cliente_fornecedor : ''}
+                    </small>
                   </div>
-                  <b className="mono">{m.tipo === 'saida' ? '−' : m.tipo === 'entrada' ? '+' : '='}{qtd(m.quantidade)}</b>
+                  <b className="mono">
+                    {movimento.tipo === 'saida' ? '−' : movimento.tipo === 'entrada' ? '+' : '='}
+                    {qtd(movimento.quantidade)}
+                  </b>
                 </li>
               ))}
             </ul>

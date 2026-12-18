@@ -14,23 +14,40 @@ Regras:
 - Se nada for encontrado, diga isso claramente e sugira como procurar (código original, outro nome da peça).
 - Não responda assuntos que não sejam peças e o estoque da loja.`
 
-export const FERRAMENTAS = [{
-  name: 'buscar_pecas',
-  description: 'Procura peças ativas no estoque da loja. Combina as palavras/códigos com descrição, marca, categoria, aplicação (veículos) e códigos (interno, original/OEM e do fabricante), ignorando acentos. Devolve até 15 peças, as que combinam com mais termos primeiro, com estoque e preço de venda.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      termos: {
-        type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 6,
-        description: 'Palavras-chave ou códigos, ex.: ["filtro", "oleo", "sprinter 311"] ou ["A6511800109"]',
+export const FERRAMENTAS = [
+  {
+    name: 'buscar_pecas',
+    description:
+      'Procura peças ativas no estoque da loja. Combina as palavras/códigos com descrição, marca, categoria, aplicação (veículos) e códigos (interno, original/OEM e do fabricante), ignorando acentos. Devolve até 15 peças, as que combinam com mais termos primeiro, com estoque e preço de venda.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        termos: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: 6,
+          description: 'Palavras-chave ou códigos, ex.: ["filtro", "oleo", "sprinter 311"] ou ["A6511800109"]',
+        },
       },
+      required: ['termos'],
     },
-    required: ['termos'],
   },
-}]
+]
 
 type Bloco = { type: string; text?: string; id?: string; name?: string; input?: { termos?: string[] } }
-export type Peca = { id: number; codigo: string; descricao: string; marca?: string; aplicacao?: string; localizacao?: string; unidade?: string; estoque: number; preco_venda: number; codigo_original?: string }
+export type Peca = {
+  id: number
+  codigo: string
+  descricao: string
+  marca?: string
+  aplicacao?: string
+  localizacao?: string
+  unidade?: string
+  estoque: number
+  preco_venda: number
+  codigo_original?: string
+}
 export type Mensagem = { papel: string; texto: string }
 // chamarIA recebe o corpo da requisição (sem o modelo) e devolve a resposta da API da Anthropic
 // deno-lint-ignore no-explicit-any
@@ -39,7 +56,8 @@ export type Buscar = (termos: string[]) => Promise<Peca[]>
 
 // Prepara a conversa: só texto, últimas 6 mensagens, até 600 letras cada, começando e terminando no usuário
 export function prepararConversa(lista: Mensagem[] | undefined) {
-  const conversa = (lista ?? []).slice(-6)
+  const conversa = (lista ?? [])
+    .slice(-6)
     .filter((m) => (m.papel === 'usuario' || m.papel === 'assistente') && typeof m.texto === 'string' && m.texto.trim())
     .map((m) => ({ role: m.papel === 'usuario' ? 'user' : 'assistant', content: m.texto.slice(0, 600) }))
   while (conversa.length && conversa[0].role !== 'user') conversa.shift()
@@ -53,30 +71,52 @@ export async function conversar(conversa: { role: string; content: string }[], c
   const mensagens: any[] = [...conversa]
   const pecas = new Map<number, Peca>()
   for (let rodada = 0; rodada < 4; rodada++) {
-    const ultima = rodada === 3               // na última rodada a IA tem que responder, sem buscar mais
+    const ultima = rodada === 3 // na última rodada a IA tem que responder, sem buscar mais
     const resposta = await chamarIA({
-      max_tokens: 700, system: INSTRUCOES, messages: mensagens,
-      tools: FERRAMENTAS, tool_choice: ultima ? { type: 'none' } : { type: 'auto' },
+      max_tokens: 700,
+      system: INSTRUCOES,
+      messages: mensagens,
+      tools: FERRAMENTAS,
+      tool_choice: ultima ? { type: 'none' } : { type: 'auto' },
     })
     const blocos = resposta.content ?? []
     if (resposta.stop_reason !== 'tool_use') {
-      const texto = blocos.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim()
-      return { resposta: texto || 'Não consegui responder. Tente perguntar de outro jeito.', pecas: [...pecas.values()].slice(0, 15) }
+      const texto = blocos
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('\n')
+        .trim()
+      return {
+        resposta: texto || 'Não consegui responder. Tente perguntar de outro jeito.',
+        pecas: [...pecas.values()].slice(0, 15),
+      }
     }
     mensagens.push({ role: 'assistant', content: blocos })
     const resultados = []
-    for (const b of blocos.filter((x) => x.type === 'tool_use')) {
-      const termos = (b.input?.termos ?? []).map(String).slice(0, 6)
+    for (const bloco of blocos.filter((x) => x.type === 'tool_use')) {
+      const termos = (bloco.input?.termos ?? []).map(String).slice(0, 6)
       let lista: Peca[] = []
       let falhou = false
-      try { lista = await buscar(termos) } catch (_) { falhou = true }
+      try {
+        lista = await buscar(termos)
+      } catch (_) {
+        falhou = true
+      }
       lista.forEach((p) => pecas.set(p.id, p))
       resultados.push({
-        type: 'tool_result', tool_use_id: b.id,
-        content: falhou ? 'Erro ao buscar no estoque.' : lista.length ? JSON.stringify(lista) : 'Nenhuma peça encontrada com esses termos.',
+        type: 'tool_result',
+        tool_use_id: bloco.id,
+        content: falhou
+          ? 'Erro ao buscar no estoque.'
+          : lista.length
+            ? JSON.stringify(lista)
+            : 'Nenhuma peça encontrada com esses termos.',
       })
     }
     mensagens.push({ role: 'user', content: resultados })
   }
-  return { resposta: 'Não consegui concluir a busca. Tente ser mais específico (peça + veículo).', pecas: [...pecas.values()].slice(0, 15) }
+  return {
+    resposta: 'Não consegui concluir a busca. Tente ser mais específico (peça + veículo).',
+    pecas: [...pecas.values()].slice(0, 15),
+  }
 }

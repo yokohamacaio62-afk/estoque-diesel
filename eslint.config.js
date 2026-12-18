@@ -5,7 +5,16 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'supabase/functions/**', 'public/sw.js'] },
+  {
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'playwright-report/**',
+      'test-results/**',
+      'supabase/functions/**',
+      'public/sw.js',
+    ],
+  },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],
@@ -24,5 +33,8 @@ export default [
     },
   },
   { files: ['public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
-  { files: ['src/testes/**', 'e2e/**', 'scripts/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
+  {
+    files: ['src/testes/**', 'e2e/**', 'scripts/**', '*.config.js'],
+    languageOptions: { globals: { ...globals.node } },
+  },
 ]
