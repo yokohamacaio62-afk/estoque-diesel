@@ -135,7 +135,7 @@ Crie o primeiro usuário em *Authentication › Users › Add user* no Supabase:
 | `npm run build` | Gera a versão de produção na pasta `dist` |
 | `npx supabase migration list --remote=ID` | Mostra quais versões do banco já foram aplicadas |
 
-Os testes do banco (`supabase/tests`) rodam no CI, num PostgreSQL 16 criado a cada push.
+Os testes do banco (`supabase/tests`) rodam no CI, num PostgreSQL 16 criado a cada push. O último (`90-seguranca.sql`) reprova o CI se alguma tabela ficar sem RLS, se uma view passar por cima do RLS ou se uma função puder ser chamada sem login.
 
 ## 🗺️ Roadmap
 

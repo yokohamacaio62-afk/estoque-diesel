@@ -294,7 +294,7 @@ Arquivos: `src/lib/offline.js` (cópia, fila, conexão), `src/lib/sincronizar.js
 
 ### 1. Testes automáticos
 - **`npm test`** roda os testes do site (pasta `src/testes`): dinheiro, busca de peças, datas, CEP/NCM/placa, CSV, valor de pedido, semana do relatório, modo offline (cópia, fila, envio, erro de estoque, internet caindo no meio) e as telas de conexão e de erro. Tem que terminar com tudo verde.
-- **Testes do banco** (pasta `supabase/tests`): sobem um PostgreSQL vazio, aplicam todas as migrações (`supabase/migrations`) e conferem as regras: estoque não fica negativo, cancelamento devolve estoque, prazo/limite de crédito, recebimento parcial e estorno, Pix no banco, pagamento de pedido e saldo, venda offline sem duplicar, e o que o funcionário **não** pode fazer. Rodam no GitHub (passo 2). `supabase/tests/00-supabase-falso.sql` é só para teste: **nunca** rode no Supabase.
+- **Testes do banco** (pasta `supabase/tests`): sobem um PostgreSQL vazio, aplicam todas as migrações (`supabase/migrations`) e conferem as regras: estoque não fica negativo, cancelamento devolve estoque, prazo/limite de crédito, recebimento parcial e estorno, Pix no banco, pagamento de pedido e saldo, venda offline sem duplicar, e o que o funcionário **não** pode fazer. Por último, `90-seguranca.sql` confere o banco inteiro: **RLS ligado em todas as tabelas**, views que respeitam o RLS, nenhuma função chamável sem login, funções de poder total conferindo admin/ativo e `search_path` fixo. Se uma tabela nova for criada sem RLS, o CI fica vermelho e diz qual é. Rodam no GitHub (passo 2). `supabase/tests/00-supabase-falso.sql` é só para teste: **nunca** rode no Supabase.
 - **Regra de ouro:** mudou uma regra? Atualize o teste junto.
 
 ### 2. CI no GitHub (GitHub Actions)
