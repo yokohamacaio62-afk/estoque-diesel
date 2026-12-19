@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import Modal from './Modal.jsx'
+import EscolhaPeriodo from './EscolhaPeriodo.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { moeda, plural } from '../lib/formatos.js'
 import { dataCurta, hojeISO, somarDias } from '../lib/datas.js'
@@ -73,45 +74,16 @@ export default function CalendarioContas({ toasts, aoFechar }) {
 
   return (
     <Modal titulo="Calendário de contas" aoFechar={aoFechar} largo>
-      <div className="abas">
-        {ATALHOS.map(([chave, rotulo, periodo]) => (
-          <button
-            type="button"
-            key={chave}
-            className={'aba' + (atalho === chave ? ' ativa' : '')}
-            onClick={() => {
-              setAtalho(chave)
-              setPeriodoEscolhido(periodo)
-            }}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      <div className="linha-form form">
-        <label>
-          De
-          <input
-            type="date"
-            value={periodoEscolhido.de}
-            onChange={(e) => {
-              setAtalho('')
-              setPeriodoEscolhido({ ...periodoEscolhido, de: e.target.value })
-            }}
-          />
-        </label>
-        <label>
-          Até
-          <input
-            type="date"
-            value={periodoEscolhido.ate}
-            onChange={(e) => {
-              setAtalho('')
-              setPeriodoEscolhido({ ...periodoEscolhido, ate: e.target.value })
-            }}
-          />
-        </label>
-      </div>
+      <EscolhaPeriodo
+        atalhos={ATALHOS}
+        atalho={atalho}
+        periodo={periodoEscolhido}
+        aoMudar={(chave, periodo) => {
+          setAtalho(chave)
+          setPeriodoEscolhido(periodo)
+        }}
+        dentroDeForm={false}
+      />
       {!valido && <p className="txt-erro">Confira as datas: o início tem que ser antes do fim.</p>}
       {valido && (carregando || !agendaDoPeriodo) && (
         <p className="dica">{agenda === false ? 'Não foi possível carregar.' : 'Carregando…'}</p>

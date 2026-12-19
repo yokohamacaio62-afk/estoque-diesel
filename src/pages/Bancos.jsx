@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
 import { carregarSaldos } from '../lib/bancos.js'
-import { moeda, lerNumero } from '../lib/formatos.js'
+import { moeda, lerNumero, lerDinheiro } from '../lib/formatos.js'
 import { hojeISO, dataCurta } from '../lib/datas.js'
 
 export const TIPOS_BANCO = { banco: 'Banco', carteira: 'Carteira digital', maquininha: 'Maquininha', outro: 'Outro' }
@@ -430,7 +430,7 @@ function Lancamento({ banco, toasts, aoFechar, aoSalvar }) {
 
   async function salvar(evento) {
     evento.preventDefault()
-    const valor = Math.round(lerNumero(formulario.valor) * 100) / 100
+    const valor = lerDinheiro(formulario.valor)
     if (!(valor > 0)) return toasts.erro('Informe o valor.')
     if (!formulario.descricao.trim()) return toasts.erro('Descreva o lançamento (ex.: tarifa, depósito).')
     setSalvando(true)

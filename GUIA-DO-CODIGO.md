@@ -52,7 +52,7 @@ estoque-diesel/
 │   ├── lib/                  ← LÓGICA (sem tela)
 │   │   ├── config.js         ← ★ dados da loja (nome, CNPJ, endereço, telefone, rodapé)
 │   │   ├── supabase.js       ← conexão com o banco
-│   │   ├── formatos.js       ← R$, quantidade, %, ler número digitado, plural, campo vazio → nulo
+│   │   ├── formatos.js       ← R$, quantidade, %, ler número/valor em R$ digitado, plural, campo vazio → nulo
 │   │   ├── datas.js          ← hoje, somar dias, data curta (18/12), período, dias de atraso
 │   │   ├── busca.js          ← a busca de peças (ignora acentos, pontos e traços)
 │   │   ├── documentos.js     ← placa, chassi, NCM, CEP e CNPJ (com busca), endereço, link do WhatsApp
@@ -60,7 +60,7 @@ estoque-diesel/
 │   │   ├── regras.js         ← nomes das formas de pagamento e tipos de movimento, alerta de estoque baixo
 │   │   ├── offline.js        ← modo offline (cópias locais, fila, conexão)
 │   │   ├── sincronizar.js    ← envia a fila quando a internet volta
-│   │   ├── bancos.js         ← lista de bancos e saldos (usado em várias telas)
+│   │   ├── bancos.js         ← lista de bancos, saldos e escolha do banco nos pagamentos
 │   │   ├── rota.js           ← endereço por tela (#/balcao): F5 e "voltar" funcionam
 │   │   ├── contas.js         ← contas a pagar × a receber e o calendário de contas (por dia)
 │   │   ├── despesas.js       ← pagar despesa (banco, data, juros) e "Paguei hoje"
@@ -78,7 +78,7 @@ estoque-diesel/
 │   │   ├── financeiro/       ← Financeiro.jsx · DespesaForm.jsx · DespesasFixas.jsx · Categorias.jsx
 │   │   └── Painel.jsx  Pecas.jsx  Clientes.jsx  ContasReceber.jsx  Movimentacoes.jsx  Bancos.jsx
 │   │       Fornecedores.jsx  Relatorios.jsx  Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
-│   ├── components/           ← peças reutilizáveis (janelas, formulários, busca, gráficos, assistente, CampoCNPJ, CamposEndereco…)
+│   ├── components/           ← peças reutilizáveis (janelas, formulários, busca, gráficos, assistente, CampoCNPJ, CamposEndereco, EscolhaPeriodo, OpcoesBancos…)
 │   └── testes/               ← testes automáticos (npm test)
 │
 └── supabase/                 ← O BANCO DE DADOS
@@ -86,6 +86,7 @@ estoque-diesel/
     ├── migrations/           ← todas as versões do banco, em ordem (v1 → v23). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
+        ├── _shared/          ← partes comuns: login, CORS e chave do servidor (não é uma função)
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha
         ├── consulta-placa/   ← consulta de placa (chave da API fica no Supabase)
         └── assistente/       ← assistente com IA (chave da Anthropic fica no Supabase)
@@ -266,6 +267,7 @@ Cada publicação gasta créditos do Netlify: junte as mudanças e publique uma 
 
 ### Atualizar uma função do servidor (Edge Function)
 `npx supabase functions deploy NOME --no-verify-jwt --use-api --remote=ID_DA_LOJA` (ex.: `assistente`, `consulta-placa`, `gerenciar-equipe`).
+O CLI junta a pasta `_shared` em cada função. Mudou algo em `_shared/servidor.ts`? Publique as três de novo. Não use o "Via Editor" do Supabase (ele não enxerga a `_shared`).
 
 ### Renovar a chave da consulta de placa (vence em 365 dias)
 1. Em consultadeplaca.net › Chaves de API, gere uma chave nova.

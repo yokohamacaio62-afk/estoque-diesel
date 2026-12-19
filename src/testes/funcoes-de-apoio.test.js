@@ -1,6 +1,6 @@
 // Testes das funções de apoio de src/lib: formatos.js (dinheiro), busca.js, datas.js, documentos.js (CEP, NCM, placas) e arquivos.js (CSV)
 import { describe, it, expect } from 'vitest'
-import { moeda, lerNumero, plural } from '../lib/formatos.js'
+import { moeda, lerNumero, lerDinheiro, plural } from '../lib/formatos.js'
 import { combinaBusca } from '../lib/busca.js'
 import { estoqueBaixo, nomePagamento } from '../lib/regras.js'
 import { lerCSV, gerarCSV } from '../lib/arquivos.js'
@@ -25,6 +25,9 @@ describe('dinheiro e números', () => {
   it('lê números escritos do jeito brasileiro ou americano', () => {
     expect(lerNumero('1.234,56')).toBe(1234.56)
     expect(lerNumero('1234,5')).toBe(1234.5)
+    expect(lerDinheiro('10,555')).toBe(10.56)
+    expect(lerDinheiro('')).toBe(0)
+    expect(lerDinheiro('abc')).toBeNaN()
     expect(lerNumero('1234.56')).toBe(1234.56)
     expect(lerNumero('R$ 90,00')).toBe(90)
     expect(lerNumero('')).toBe(0)

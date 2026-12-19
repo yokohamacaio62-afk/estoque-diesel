@@ -10,37 +10,19 @@
 //  - Limites para não gastar à toa: pergunta até 600 letras, últimas 6 mensagens,
 //    no máximo 3 buscas por pergunta e resposta curta.
 //
-//  Publicar (precisa do Supabase CLI, veja o LEIA-ME V16):
+//  Publicar (precisa do Supabase CLI, veja o LEIA-ME V16; ele junta também a pasta ../_shared):
 //    npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --remote=SEU_PROJETO
 //    npx supabase functions deploy assistente --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
+import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
 import { conversar, prepararConversa, type ChamarIA, type Buscar, type Mensagem } from './logica.ts'
 
 const MODELO = 'claude-haiku-5-5' // rápido e barato; troque aqui se quiser outro
 const API = 'https://api.anthropic.com/v1/messages'
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-const responder = (status: number, corpo: unknown) =>
-  new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
-
-function chaveSecreta(): string {
-  try {
-    const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
-    if (chaves.default) return chaves.default
-  } catch (_) {
-    /* usa a antiga */
-  }
-  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-}
-
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  if (req.method !== 'POST') return responder(405, { erro: 'Método não permitido.' })
+  const recusa = conferirMetodo(req)
+  if (recusa) return recusa
 
   const chaveIA = Deno.env.get('ANTHROPIC_API_KEY')
   if (!chaveIA)
@@ -48,17 +30,11 @@ Deno.serve(async (req) => {
       erro: 'O assistente ainda não foi configurado (falta a chave ANTHROPIC_API_KEY no Supabase).',
     })
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  const admin = clienteAdmin()
 
   // 1) Usuário logado e ativo?
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (!token) return responder(401, { erro: 'Você precisa estar logado.' })
-  const { data: quem, error: erroQuem } = await admin.auth.getUser(token)
-  if (erroQuem || !quem?.user) return responder(401, { erro: 'Sessão expirada. Saia e entre de novo no sistema.' })
-  const { data: perfil } = await admin.from('perfis').select('ativo').eq('id', quem.user.id).maybeSingle()
-  if (!perfil?.ativo) return responder(403, { erro: 'Usuário sem acesso.' })
+  const usuario = await conferirUsuario(req, admin)
+  if (usuario instanceof Response) return usuario
 
   // 2) Pergunta
   let corpo: { mensagens?: Mensagem[] }

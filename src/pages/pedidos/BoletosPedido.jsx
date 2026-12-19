@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import { supabase, mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/Modal.jsx'
-import { moeda, lerNumero } from '../../lib/formatos.js'
+import { moeda, lerNumero, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, somarDias, dataCurta } from '../../lib/datas.js'
 import { nomeBoleto, dividirBoletos } from './comum.js'
 import PagarPedido from './PagarPedido.jsx'
@@ -208,7 +208,7 @@ function LancarBoletos({ pedido, boletos, valorSugerido, toasts, aoFechar, aoSal
 
   async function salvar(evento) {
     evento.preventDefault()
-    const lista = linhas.map((l) => ({ vencimento: l.vencimento, valor: Math.round(lerNumero(l.valor) * 100) / 100 }))
+    const lista = linhas.map((l) => ({ vencimento: l.vencimento, valor: lerDinheiro(l.valor) }))
     if (lista.some((l) => !l.vencimento)) return toasts.erro('Informe o vencimento de todos os boletos.')
     if (lista.some((l) => !(l.valor > 0))) return toasts.erro('Informe o valor de todos os boletos.')
     setSalvando(true)

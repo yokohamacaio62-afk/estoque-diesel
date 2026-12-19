@@ -3,59 +3,22 @@
 //  Permite que o ADMIN crie funcionários e troque senhas direto pelo
 //  sistema (tela "Equipe"). A chave secreta fica só aqui no servidor.
 //
-//  Publicar: Supabase > Edge Functions > Deploy a new function > Via Editor
-//  Nome da função: gerenciar-equipe   (cole este arquivo inteiro)
+//  Publicar (Supabase CLI; ele junta também a pasta ../_shared):
+//    npx supabase functions deploy gerenciar-equipe --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
-
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-const responder = (status: number, corpo: unknown) =>
-  new Response(JSON.stringify(corpo), {
-    status,
-    headers: { ...cors, 'Content-Type': 'application/json' },
-  })
-
-// Usa a chave secreta nova (sb_secret_...) ou, se não houver, a antiga service_role.
-function chaveSecreta(): string {
-  try {
-    const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
-    if (chaves.default) return chaves.default
-  } catch (_) {
-    /* segue para a chave antiga */
-  }
-  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-}
+import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
 
 const emailValido = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  if (req.method !== 'POST') return responder(405, { erro: 'Método não permitido.' })
+  const recusa = conferirMetodo(req)
+  if (recusa) return recusa
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  const admin = clienteAdmin()
 
-  // 1) Quem está chamando? (confere o login no servidor de autenticação)
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (!token) return responder(401, { erro: 'Você precisa estar logado.' })
-  const { data: quem, error: erroQuem } = await admin.auth.getUser(token)
-  if (erroQuem || !quem?.user) return responder(401, { erro: 'Sessão expirada. Saia e entre de novo no sistema.' })
-
-  // 2) É administrador ativo?
-  const { data: perfil, error: erroPerfil } = await admin
-    .from('perfis')
-    .select('papel, ativo')
-    .eq('id', quem.user.id)
-    .maybeSingle()
-  if (erroPerfil) return responder(500, { erro: 'Erro ao conferir permissão: ' + erroPerfil.message })
-  if (!perfil || !perfil.ativo || perfil.papel !== 'admin')
-    return responder(403, { erro: 'Só administradores podem fazer isso.' })
+  // 1) Quem está chamando? Tem que ser administrador ativo.
+  const usuario = await conferirUsuario(req, admin, { soAdmin: true })
+  if (usuario instanceof Response) return usuario
 
   let corpo: Record<string, unknown>
   try {
@@ -64,7 +27,7 @@ Deno.serve(async (req) => {
     return responder(400, { erro: 'Dados inválidos.' })
   }
 
-  // 3) Criar funcionário
+  // 2) Criar funcionário
   if (corpo.acao === 'criar') {
     const email = String(corpo.email ?? '')
       .trim()
@@ -101,7 +64,7 @@ Deno.serve(async (req) => {
     return responder(200, { ok: true, id: novo.user.id })
   }
 
-  // 4) Trocar a senha de alguém da equipe
+  // 3) Trocar a senha de alguém da equipe
   if (corpo.acao === 'senha') {
     const id = String(corpo.id ?? '')
     const senha = String(corpo.senha ?? '')

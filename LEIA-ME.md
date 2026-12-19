@@ -72,9 +72,11 @@ VITE_SUPABASE_KEY=sb_publishable_xxxxxxxx
 
 Para cadastrar funcionários e trocar senhas direto no sistema:
 
-1. No Supabase, vá em **Edge Functions** › **Deploy a new function** › **Via Editor**.
-2. Dê o nome **`gerenciar-equipe`** (exatamente assim), apague o código de exemplo e cole todo o conteúdo de `supabase/functions/gerenciar-equipe/index.ts`. Clique em **Deploy**.
-3. Nos detalhes da função, **desligue "Verify JWT"**. O próprio código confere se quem chamou é um administrador.
+1. Publique a função pelo Supabase CLI (veja V16 › "Supabase CLI e migrações" para instalar e entrar):
+   `npx supabase functions deploy gerenciar-equipe --no-verify-jwt --use-api --remote=ID_DA_LOJA`
+2. O `--no-verify-jwt` é de propósito: o próprio código confere se quem chamou é um administrador.
+
+> As funções usam a pasta `supabase/functions/_shared` (partes comuns). Por isso **não dá mais para colar o `index.ts` no editor do Supabase** ("Via Editor"): publique sempre pelo CLI, que junta os arquivos sozinho.
 
 ## Passo 5: rodar no computador
 
@@ -164,7 +166,7 @@ Com a placa, o sistema mostra marca, modelo, versão, ano, cor, combustível, ci
 1. Supabase › SQL Editor: rode `supabase/v3-consulta-placa.sql`.
 2. Crie uma conta em consultadeplaca.net/desenvolvedores, aceite os termos da API e gere uma chave no painel.
 3. Supabase › Edge Functions › Secrets: crie o segredo `CONSULTA_PLACA_API_KEY` com essa chave.
-4. Supabase › Edge Functions › Deploy a new function › Via Editor: nome `consulta-placa`, arquivo `index.ts` com o conteúdo de `supabase/functions/consulta-placa/index.ts`. Depois desligue "Verify JWT with legacy secret".
+4. Publique a função pelo Supabase CLI: `npx supabase functions deploy consulta-placa --no-verify-jwt --use-api --remote=ID_DA_LOJA`.
 5. Para testar sem gastar, use as placas TST0001 (encontra um veículo), TST0002 (não encontra) e TST0003 (simula o serviço fora do ar).
 
 ## Atualização V4: cotações
@@ -509,6 +511,14 @@ Também sem mudar nada no funcionamento (as 19 telas e janelas foram fotografada
 - **`util.js` separado por assunto:** `formatos.js` (R$, %, números), `datas.js`, `busca.js`, `documentos.js` (placa, CEP, CNPJ, NCM, WhatsApp), `arquivos.js` (CSV e impressão) e `regras.js` (formas de pagamento, estoque baixo).
 - **Toda função da `lib/` tem um comentário** dizendo o que recebe e o que devolve.
 - **Prettier** formata o código sozinho (linhas até 120 caracteres, uma instrução por linha). `npm run formatar` arruma tudo; `npm run lint` (e o CI) reprova código fora do padrão.
+
+### Faxina 3 (dez/2026): código repetido
+
+Também sem mudar nada no funcionamento (as telas e janelas foram fotografadas antes e depois, e só mudou a hora dos dados de exemplo). O código repetido caiu de 1,37% para 0,93% (medido com o `jscpd`):
+- **Funções do servidor:** a conferência de login (logado, ativo e, na Equipe, administrador), a chave do servidor e o CORS estavam copiados nas três funções. Agora ficam em `supabase/functions/_shared/servidor.ts`. Publicar continua igual pelo CLI; **não use mais o "Via Editor"** do Supabase.
+- **`components/EscolhaPeriodo.jsx`:** atalhos de período + campos De / Até (Relatório PDF e Calendário de contas).
+- **Gráficos:** as linhas de fundo e a coluna do mês (fundo que acende e nome do mês) viraram `LinhasGuia` e `ColunaDoMes`, usadas pelos dois gráficos do Financeiro.
+- **Pagamentos:** `useEscolhaDeBanco()` e `aceitaSaldoNegativo()` em `lib/bancos.js` (Pagar despesa e Pagar pedido/boleto), `lerDinheiro()` em `lib/formatos.js` e `components/OpcoesBancos.jsx` (lista de bancos com "(padrão)", em 4 telas).
 
 ## Estrutura dos arquivos
 

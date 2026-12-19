@@ -30,6 +30,9 @@ export function lerNumero(digitado) {
   return Number.isFinite(numero) ? numero : NaN
 }
 
+/** Lê um valor em R$ digitado (como lerNumero) e arredonda para centavos: "10,555" → 10.56. */
+export const lerDinheiro = (digitado) => Math.round(lerNumero(digitado) * 100) / 100
+
 /**
  * Porcentagem: 0,253 → "25,3%". Valor inválido (divisão por zero) mostra `vazio`.
  * No PDF use pct(valor, '-'): a fonte do PDF não tem o traço "—".

@@ -5,31 +5,12 @@
 //  A chave da API fica só aqui no servidor (segredo CONSULTA_PLACA_API_KEY).
 //  Placas já consultadas ficam guardadas no banco: consultar de novo é grátis.
 //
-//  Publicar: Supabase > Edge Functions > Deploy a new function > Via Editor
-//  Nome: consulta-placa   (arquivo index.ts, cole este conteúdo)
-//  Depois: desligue "Verify JWT with legacy secret" (o código confere o login).
+//  Publicar (Supabase CLI; ele junta também a pasta ../_shared):
+//    npx supabase functions deploy consulta-placa --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
+import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
 
 const API = 'https://consultadeplaca.net/api/v1/lookups'
-
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-const responder = (status: number, corpo: unknown) =>
-  new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
-
-function chaveSecreta(): string {
-  try {
-    const chaves = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
-    if (chaves.default) return chaves.default
-  } catch (_) {
-    /* usa a antiga */
-  }
-  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-}
 
 // Placa antiga (ABC1234) ou Mercosul (ABC1D23)
 const placaValida = (p: string) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(p)
@@ -55,20 +36,14 @@ function normalizar(valor: any) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  if (req.method !== 'POST') return responder(405, { erro: 'Método não permitido.' })
+  const recusa = conferirMetodo(req)
+  if (recusa) return recusa
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, chaveSecreta(), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  const admin = clienteAdmin()
 
   // 1) Usuário logado e ativo?
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (!token) return responder(401, { erro: 'Você precisa estar logado.' })
-  const { data: quem, error: erroQuem } = await admin.auth.getUser(token)
-  if (erroQuem || !quem?.user) return responder(401, { erro: 'Sessão expirada. Saia e entre de novo no sistema.' })
-  const { data: perfil } = await admin.from('perfis').select('ativo').eq('id', quem.user.id).maybeSingle()
-  if (!perfil?.ativo) return responder(403, { erro: 'Usuário sem acesso.' })
+  const usuario = await conferirUsuario(req, admin)
+  if (usuario instanceof Response) return usuario
 
   // 2) Placa
   let corpo: Record<string, unknown>
@@ -139,7 +114,7 @@ Deno.serve(async (req) => {
       resultado: encontrado ? 'found' : 'not_found',
       dados: veiculo,
       consultado_em: new Date().toISOString(),
-      usuario_id: quem.user.id,
+      usuario_id: usuario.id,
     })
     return responder(200, { encontrado, cache: false, consultado_em: new Date().toISOString(), veiculo })
   }

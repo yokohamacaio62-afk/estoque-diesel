@@ -14,6 +14,7 @@ import { supabase, mensagemErro } from '../../lib/supabase.js'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
 import Modal from '../../components/Modal.jsx'
+import OpcoesBancos from '../../components/OpcoesBancos.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import Assistente from '../../components/Assistente.jsx'
 import { moeda, qtd, plural } from '../../lib/formatos.js'
@@ -449,12 +450,7 @@ export function NovaVenda({
             <label className="banco-pix">
               Banco que recebeu o Pix
               <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-                {bancos.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.nome}
-                    {b.padrao ? ' (padrão)' : ''}
-                  </option>
-                ))}
+                <OpcoesBancos bancos={bancos} />
               </select>
             </label>
           )}

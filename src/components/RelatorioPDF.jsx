@@ -7,6 +7,7 @@
  */
 import { useState } from 'react'
 import Modal from './Modal.jsx'
+import EscolhaPeriodo from './EscolhaPeriodo.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { hojeISO, somarDias } from '../lib/datas.js'
 import { semanaDe } from '../lib/contas.js'
@@ -50,9 +51,9 @@ export default function RelatorioPDF({ toasts, aoFechar, mes }) {
   const [periodoEscolhido, setPeriodoEscolhido] = useState(ATALHOS[0][2])
   const [gerando, setGerando] = useState(false)
 
-  function escolher([k, , p]) {
-    setAtalho(k)
-    setPeriodoEscolhido(p)
+  function mudarPeriodo(chave, periodo) {
+    setAtalho(chave)
+    setPeriodoEscolhido(periodo)
   }
   async function gerar(evento) {
     evento.preventDefault()
@@ -67,42 +68,7 @@ export default function RelatorioPDF({ toasts, aoFechar, mes }) {
   return (
     <Modal titulo="Relatório em PDF" aoFechar={aoFechar}>
       <form className="form" onSubmit={gerar}>
-        <div className="abas">
-          {ATALHOS.map((opcao) => (
-            <button
-              type="button"
-              key={opcao[0]}
-              className={'aba' + (atalho === opcao[0] ? ' ativa' : '')}
-              onClick={() => escolher(opcao)}
-            >
-              {opcao[1]}
-            </button>
-          ))}
-        </div>
-        <div className="linha-form">
-          <label>
-            De
-            <input
-              type="date"
-              value={periodoEscolhido.de}
-              onChange={(e) => {
-                setAtalho('')
-                setPeriodoEscolhido({ ...periodoEscolhido, de: e.target.value })
-              }}
-            />
-          </label>
-          <label>
-            Até
-            <input
-              type="date"
-              value={periodoEscolhido.ate}
-              onChange={(e) => {
-                setAtalho('')
-                setPeriodoEscolhido({ ...periodoEscolhido, ate: e.target.value })
-              }}
-            />
-          </label>
-        </div>
+        <EscolhaPeriodo atalhos={ATALHOS} atalho={atalho} periodo={periodoEscolhido} aoMudar={mudarPeriodo} />
         <p className="dica">
           O PDF traz: resumo (vendas, custo das peças, despesas e lucro), cada venda com as peças e preços, cada
           despesa, pagamentos a fornecedores, recebimentos e a situação das contas a pagar e a receber hoje.

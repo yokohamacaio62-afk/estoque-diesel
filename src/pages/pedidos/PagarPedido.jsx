@@ -6,35 +6,26 @@
  * - Com "boleto" (v21): paga só aquele boleto (função pagar_parcela). Quando é o último, o pedido fica pago.
  *   Boleto vencido: campo JUROS / MULTA (v22) — valor pago = boleto + juros; o juros aparece no boleto e no extrato.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { supabase, mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/Modal.jsx'
-import { moeda, lerNumero } from '../../lib/formatos.js'
+import OpcoesBancos from '../../components/OpcoesBancos.jsx'
+import { moeda, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, dataCurta, diasEntre } from '../../lib/datas.js'
-import { useBancos, carregarSaldos } from '../../lib/bancos.js'
+import { useEscolhaDeBanco, aceitaSaldoNegativo } from '../../lib/bancos.js'
 import { nomeBoleto } from './comum.js'
 
 export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoFechar, aoSalvar }) {
-  const bancos = useBancos()
-  const [bancoId, setBancoId] = useState('')
+  const { bancos, bancoId, setBancoId, saldos } = useEscolhaDeBanco()
   const [valor, setValor] = useState(valorSugerido > 0 ? valorSugerido.toFixed(2).replace('.', ',') : '')
   const [data, setData] = useState(hojeISO())
   const [juros, setJuros] = useState('')
-  const [saldos, setSaldos] = useState({})
   const [salvando, setSalvando] = useState(false)
-  useEffect(() => {
-    if (!bancoId && bancos.length) setBancoId(String(bancos[0].id))
-  }, [bancos, bancoId])
-  useEffect(() => {
-    carregarSaldos()
-      .then(setSaldos)
-      .catch(() => {})
-  }, [])
 
-  const valorJuros = Math.round(lerNumero(juros || '0') * 100) / 100
+  const valorJuros = lerDinheiro(juros)
   const valorPago = boleto
     ? Math.round((Number(boleto.valor) + Math.max(0, valorJuros)) * 100) / 100
-    : Math.round(lerNumero(valor) * 100) / 100
+    : lerDinheiro(valor)
   const atraso = boleto && data > boleto.vencimento ? diasEntre(boleto.vencimento, data) : 0
   const saldo = saldos[bancoId] ?? null
   const fica = saldo !== null && valorPago > 0 ? saldo - valorPago : null
@@ -44,8 +35,7 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
     if (!bancoId) return toasts.erro(bancos.length ? 'Escolha o banco.' : 'Cadastre um banco primeiro (menu Bancos).')
     if (!(valorPago > 0)) return toasts.erro('Informe o valor pago.')
     if (boleto && !(valorJuros >= 0)) return toasts.erro('Juros inválido.')
-    if (fica !== null && fica < 0 && !confirm(`O saldo do banco vai ficar negativo (${moeda(fica)}). Continuar?`))
-      return
+    if (!aceitaSaldoNegativo(fica)) return
     setSalvando(true)
     const { error } = boleto
       ? await supabase.rpc('pagar_parcela', {
@@ -79,12 +69,7 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
           <label>
             Banco (de onde sai o dinheiro)
             <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-              {bancos.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nome}
-                  {b.padrao ? ' (padrão)' : ''}
-                </option>
-              ))}
+              <OpcoesBancos bancos={bancos} />
             </select>
           </label>
           {boleto ? (

@@ -4,10 +4,13 @@
  * Ajudantes dos BANCOS usados em mais de uma tela (a tela de bancos fica em pages/Bancos.jsx).
  * - useBancos(): bancos ativos para escolher no Pix (Balcão, Contas a receber, Pedidos)
  * - carregarSaldos(): saldo atual de cada banco (saldo inicial + extrato depois da data do saldo inicial)
+ * - useEscolhaDeBanco(): para as janelas de pagamento (despesa, pedido, boleto): bancos, banco escolhido e saldos
+ * - aceitaSaldoNegativo(): pergunta antes de deixar o saldo de um banco negativo
  */
 import { useEffect, useState } from 'react'
 import { supabase, buscarTudo } from './supabase.js'
 import { comCache } from './offline.js'
+import { moeda } from './formatos.js'
 
 // Lista de bancos ativos para escolher no Pix (padrão primeiro). Usado no Balcão e em Contas a receber.
 export function useBancos() {
@@ -44,4 +47,30 @@ export async function carregarSaldos() {
     if (lancamento.data >= (inicio[lancamento.conta_bancaria_id] || ''))
       saldos[lancamento.conta_bancaria_id] = (saldos[lancamento.conta_bancaria_id] || 0) + Number(lancamento.valor)
   return saldos
+}
+
+/**
+ * Banco de onde sai um pagamento (janelas Pagar despesa e Pagar pedido/boleto).
+ * Começa com `bancoInicial` ou, se vazio, com o primeiro da lista (o padrão). Carrega os saldos
+ * para a janela mostrar como o banco fica depois. Devolve { bancos, bancoId, setBancoId, saldos }.
+ */
+export function useEscolhaDeBanco(bancoInicial = '') {
+  const bancos = useBancos()
+  const [bancoId, setBancoId] = useState(bancoInicial)
+  const [saldos, setSaldos] = useState({})
+  useEffect(() => {
+    if (!bancoId && bancos.length) setBancoId(String(bancos[0].id))
+  }, [bancos, bancoId])
+  useEffect(() => {
+    carregarSaldos()
+      .then(setSaldos)
+      .catch(() => {}) // sem saldo, a janela só não mostra a previsão
+  }, [])
+  return { bancos, bancoId, setBancoId, saldos }
+}
+
+/** Saldo que fica no banco depois do pagamento: se for negativo, pergunta antes. true = pode seguir. */
+export function aceitaSaldoNegativo(saldoDepois) {
+  if (saldoDepois === null || saldoDepois >= 0) return true
+  return confirm(`O saldo do banco vai ficar negativo (${moeda(saldoDepois)}). Continuar?`)
 }

@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/Modal.jsx'
+import OpcoesBancos from '../components/OpcoesBancos.jsx'
 import { LOJA } from '../lib/config.js'
 import { useBancos } from '../lib/bancos.js'
-import { moeda, lerNumero, plural } from '../lib/formatos.js'
+import { moeda, lerDinheiro, plural } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { hojeISO, somarDias, dataCurta, diasEntre } from '../lib/datas.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
@@ -328,7 +329,7 @@ function Receber({ conta, toasts, aoFechar, aoSalvar }) {
 
   async function salvar(evento) {
     evento.preventDefault()
-    const valorNum = Math.round(lerNumero(valor) * 100) / 100
+    const valorNum = lerDinheiro(valor)
     if (!(valorNum > 0)) return toasts.erro('Informe o valor recebido.')
     if (valorNum > aberto + 0.001) return toasts.erro(`O valor é maior que o saldo (${moeda(aberto)}).`)
     if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
@@ -382,12 +383,7 @@ function Receber({ conta, toasts, aoFechar, aoSalvar }) {
           <label className="estreito">
             Banco que recebeu o Pix
             <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-              {bancos.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nome}
-                  {b.padrao ? ' (padrão)' : ''}
-                </option>
-              ))}
+              <OpcoesBancos bancos={bancos} />
             </select>
           </label>
         )}
