@@ -2,7 +2,7 @@
  * main.jsx
  * ========
  * Ponto de entrada do sistema.
- * Liga o React na <div id="root"> do index.html e carrega o estilo (styles.css).
+ * Liga o React na <div id="root"> do index.html e carrega as fontes (Inter e JetBrains Mono) e o estilo (styles.css).
  * Também liga o "service worker" (public/sw.js), que guarda o site para abrir sem internet,
  * o registro de erros (lib/monitoramento.js, só se houver VITE_SENTRY_DSN) e a tela de erro (ErroTela).
  * Normalmente você NÃO precisa mexer aqui.
@@ -12,6 +12,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import ErroTela from './components/ErroTela.jsx'
 import { iniciarMonitoramento } from './lib/monitoramento.js'
+// fontes guardadas no próprio site (pacotes @fontsource): não dependem do Google e funcionam sem internet
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/inter/latin-700.css'
+import '@fontsource/jetbrains-mono/latin-500.css'
+import '@fontsource/jetbrains-mono/latin-600.css'
 import './styles.css'
 
 // MODO OFFLINE: guarda os arquivos do site no navegador (só no site publicado, não no npm run dev)

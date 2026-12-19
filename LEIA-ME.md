@@ -520,6 +520,18 @@ Também sem mudar nada no funcionamento (as telas e janelas foram fotografadas a
 - **Gráficos:** as linhas de fundo e a coluna do mês (fundo que acende e nome do mês) viraram `LinhasGuia` e `ColunaDoMes`, usadas pelos dois gráficos do Financeiro.
 - **Pagamentos:** `useEscolhaDeBanco()` e `aceitaSaldoNegativo()` em `lib/bancos.js` (Pagar despesa e Pagar pedido/boleto), `lerDinheiro()` em `lib/formatos.js` e `components/OpcoesBancos.jsx` (lista de bancos com "(padrão)", em 4 telas).
 
+## Visual novo e tema escuro (dez/2026)
+
+O visual foi escolhido entre 3 propostas desenhadas antes (a "A · Clara e leve", com a "B · Escura" como tema escuro).
+- **Visual:** fonte Inter (números alinhados nas colunas de valor), cantos mais arredondados, menu claro com o item aberto em âmbar, estoque e situação como etiquetas coloridas, janelas com topo claro.
+- **Tema escuro:** botão **Tema escuro / Tema claro** no menu, logo acima do seu nome. A escolha fica salva **naquele computador** (o balcão pode ficar no escuro e o escritório no claro). Sem escolha, segue o modo escuro do Windows ou do celular.
+- **Impressão, recibo, etiquetas e PDFs continuam brancos** nos dois temas.
+- **Fontes dentro do site** (pacotes `@fontsource`): não dependem mais do Google Fonts e funcionam sem internet. Rode **`npm install`** uma vez.
+- **Celular:** o menu volta a aparecer, numa linha que rola para o lado, embaixo da marca (antes ficava escondido).
+- Cores: `src/styles.css` (`:root` = claro, `:root[data-tema='escuro']` = escuro). Lógica do botão: `src/lib/tema.js` (testes em `src/testes/tema.test.js`).
+
+Não tem SQL. Para aparecer na loja precisa **publicar** (uma versão nova).
+
 ## Estrutura dos arquivos
 
 O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-CODIGO.md`**.

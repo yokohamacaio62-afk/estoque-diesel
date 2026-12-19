@@ -180,7 +180,10 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 Arquivo `.env` (linhas `VITE_LOJA_…`). Os valores padrão ficam em `src/lib/config.js`.
 
 ### Cores
-Arquivo `src/styles.css`, no bloco `:root` do começo. Exemplo: `--ambar: #f2a900;` é o amarelo de destaque. Para mudar as cores dos gráficos, use `COR` em `src/components/Graficos.jsx`.
+Arquivo `src/styles.css`, no começo: `:root` é o **tema claro** e `:root[data-tema='escuro']` é o **tema escuro**. Exemplo: `--ambar: #f2a900;` é o amarelo de destaque. Mudou uma cor? Mude nos dois blocos. No resto do arquivo use sempre as variáveis (`var(--superficie)`, `var(--texto-2)`…), nunca um `#...` solto, senão aquela parte fica igual nos dois temas. As cores das barras dos gráficos ficam em `COR`, em `src/components/Graficos.jsx`. Quem escolhe o tema (botão sol/lua, padrão do sistema) é `src/lib/tema.js`.
+
+### Fontes
+Inter (texto) e JetBrains Mono (códigos), dos pacotes `@fontsource` importados no `src/main.jsx`: ficam dentro do site, então funcionam sem internet.
 
 ### Formas de pagamento
 `FORMAS_PAGAMENTO` em `src/lib/regras.js` (muda os nomes que aparecem). Para **criar uma forma nova** (ex.: "Cheque"), é preciso também liberar no banco, numa migração nova (veja "Mudar o banco", abaixo):

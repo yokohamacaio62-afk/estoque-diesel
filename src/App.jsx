@@ -14,6 +14,7 @@
  *   e compartilhada com todas as telas) e a cotação que está sendo transformada em venda.
  * - props: tudo que é passado para as telas (perfil, admin, produtos, toasts, irPara…).
  * - A tela aberta fica no endereço (#/balcao, #/financeiro…), em lib/rota.js.
+ * - Tema claro / escuro: botão sol/lua no menu (lib/tema.js; as cores ficam no styles.css).
  *
  * MODO OFFLINE (lib/offline.js): sem internet, a sessão, o perfil e as peças vêm da cópia guardada
  * no computador; só as telas de TELAS_OFFLINE abrem; a faixa amarela avisa; vendas feitas offline
@@ -90,7 +91,10 @@ import {
   UserCog,
   History,
   DatabaseBackup,
+  Moon,
+  Sun,
 } from 'lucide-react'
+import { useTema } from './lib/tema.js'
 
 // Itens do menu lateral, na ordem em que aparecem.
 // id = nome interno da tela · titulo = texto do menu · icone = símbolo à esquerda
@@ -120,6 +124,7 @@ export default function App() {
   const [perfil, setPerfil] = useState(null)
   const [produtos, setProdutos] = useState([]) // todas as peças (usadas em quase todas as telas)
   const [carregando, setCarregando] = useState(false)
+  const [tema, alternarTema] = useTema() // claro / escuro: botão sol/lua no menu (lib/tema.js)
   const [pagina, setPagina] = usePaginaNaUrl(IDS_PAGINAS) // a tela fica no endereço (#/balcao): F5 e "voltar" funcionam
   const [janelaMovimento, setJanelaMovimento] = useState(null) // janela de entrada/saída aberta: { produto, tipo }
   const [versaoMov, setVersaoMov] = useState(0) // muda a cada movimentação → telas recarregam
@@ -336,6 +341,21 @@ export default function App() {
             </button>,
           ])}
         </nav>
+        <button
+          type="button"
+          className="nav-item botao-tema"
+          onClick={alternarTema}
+          title={tema === 'escuro' ? 'Usar o tema claro' : 'Usar o tema escuro'}
+        >
+          <span className="nav-icone">
+            {tema === 'escuro' ? (
+              <Sun size={18} strokeWidth={1.9} aria-hidden="true" />
+            ) : (
+              <Moon size={18} strokeWidth={1.9} aria-hidden="true" />
+            )}
+          </span>
+          <span>{tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}</span>
+        </button>
         <div className="usuario">
           <div>
             <strong>{perfil.nome || perfil.email}</strong>

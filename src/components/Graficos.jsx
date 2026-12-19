@@ -10,15 +10,13 @@
 import { useState } from 'react'
 import { moeda } from '../lib/formatos.js'
 
-// Cores validadas (daltonismo / contraste) — ver skill de visualização
+// Cores das barras (testadas para daltonismo e contraste; funcionam no tema claro e no escuro).
+// As linhas de fundo, o eixo e o destaque do mês vêm do tema (styles.css: --graf-grade, --graf-eixo, --graf-foco).
 export const COR = {
   vendas: '#257de0', // azul
   gastos: '#f47230', // laranja
   positivo: '#257de0', // lucro (polo azul)
   negativo: '#ec4647', // prejuízo (polo vermelho)
-  grade: '#ece8e1',
-  eixo: '#8a867e',
-  texto: '#1d1f23',
 }
 
 const curto = (valor) => {
@@ -66,7 +64,7 @@ function LinhasGuia({ ticks, posicaoY, medida, destacarZero = false }) {
         x2={largura - margemDir}
         y1={posicaoY(linhaGuia)}
         y2={posicaoY(linhaGuia)}
-        stroke={destacarZero && linhaGuia === 0 ? COR.eixo : COR.grade}
+        className={'linha-guia' + (destacarZero && linhaGuia === 0 ? ' zero' : '')}
       />
       <text x={margemEsq - 8} y={posicaoY(linhaGuia) + 4} textAnchor="end" className="eixo-txt">
         {curto(linhaGuia)}
@@ -85,7 +83,7 @@ function ColunaDoMes({ indice, registro, medida, foco, setFoco, children }) {
         y={margemTopo}
         width={larguraGrupo}
         height={alturaUtil}
-        fill={foco === indice ? '#f6f3ee' : 'transparent'}
+        className={'coluna-foco' + (foco === indice ? ' ativa' : '')}
       />
       {children}
       <text
@@ -158,7 +156,7 @@ export function BarrasAgrupadas({ dados, series, altura = 240 }) {
           x2={largura - margemDir}
           y1={margemTopo + alturaUtil}
           y2={margemTopo + alturaUtil}
-          stroke={COR.eixo}
+          className="linha-eixo"
         />
       </svg>
       {foco !== null && (
