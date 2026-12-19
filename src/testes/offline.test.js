@@ -1,6 +1,6 @@
 // Testes do MODO OFFLINE (src/lib/offline.js): cópia guardada, fila e envio quando a internet volta.
 // Cada teste começa com um banco IndexedDB vazio e o módulo carregado do zero.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 
 let off
@@ -59,6 +59,10 @@ describe('cópia guardada (comCache)', () => {
 
 describe('fila e envio', () => {
   it('envia na ordem e troca o número provisório do cliente pelo número real', async () => {
+    // relógio de mentira só para o setTimeout: o envio automático (300 ms depois de enfileirar)
+    // roda na hora, sem o teste esperar de verdade
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    onTestFinished(() => vi.useRealTimers())
     const enviados = []
     off.registrarExecutores({
       cliente: async (d) => {
@@ -77,7 +81,8 @@ describe('fila e envio', () => {
     )
     await off.enfileirar('venda', { id_offline: 'v1', args: { p_cliente_id: 'off:c1' } }, { titulo: 'Venda' })
     await off.sincronizar()
-    await new Promise((r) => setTimeout(r, 400)) // o envio automático (300 ms) não pode duplicar
+    await vi.advanceTimersByTimeAsync(300) // dispara o envio automático: ele não pode duplicar
+    await off.sincronizar() // espera esse envio automático terminar
     expect(enviados).toEqual([
       ['cliente', 'Oficina do Zé'],
       ['venda', 51],
