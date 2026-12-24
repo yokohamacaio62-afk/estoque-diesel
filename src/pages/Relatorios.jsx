@@ -6,12 +6,14 @@
  * Conta só as vendas feitas pelo Balcão (tabela vendas). Para despesas e lucro líquido, veja Financeiro.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { moeda, qtd, plural, pct } from '../lib/formatos.js'
 import { quando, hojeISO, diasAtrasISO, periodoISO } from '../lib/datas.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { FORMAS_PAGAMENTO } from '../lib/regras.js'
 import { baixarRelatorio } from '../components/RelatorioPDF.jsx'
+import { saidasDesde } from '../lib/api/movimentacoes.js'
+import { vendasParaRelatorio } from '../lib/api/vendas.js'
 
 const ATALHOS = [
   ['Hoje', 0],
@@ -39,17 +41,7 @@ export default function Relatorios({ produtos, toasts }) {
     let ativo = true
     setVendas(null)
     const [inicio, fim] = periodoISO(de, ate)
-    buscarTudo(() =>
-      supabase
-        .from('vendas')
-        .select(
-          'id, criado_em, subtotal, desconto, total, forma_pagamento, vendedor:perfis!vendas_usuario_id_fkey(nome), venda_itens(produto_id, quantidade, preco_unitario, custo_unitario)',
-        )
-        .eq('status', 'concluida')
-        .gte('criado_em', inicio)
-        .lt('criado_em', fim)
-        .order('criado_em'),
-    )
+    vendasParaRelatorio(inicio, fim)
       .then((d) => ativo && setVendas(d))
       .catch((e) => {
         toasts.erro(mensagemErro(e))
@@ -63,14 +55,7 @@ export default function Relatorios({ produtos, toasts }) {
   // Para "peças paradas": última saída (venda ou baixa) de cada peça nos últimos 2 anos.
   useEffect(() => {
     if (aba !== 'paradas' || ultimasSaidas) return
-    buscarTudo(() =>
-      supabase
-        .from('movimentacoes')
-        .select('produto_id, criado_em')
-        .eq('tipo', 'saida')
-        .gte('criado_em', new Date(Date.now() - 730 * 864e5).toISOString())
-        .order('criado_em', { ascending: false }),
-    )
+    saidasDesde(new Date(Date.now() - 730 * 864e5).toISOString())
       .then((lista) => {
         const porDia = {}
         lista.forEach((x) => {

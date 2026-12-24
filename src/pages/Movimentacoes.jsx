@@ -6,12 +6,13 @@
  * movimentações (regra do banco) — para corrigir, faça uma movimentação contrária ou um ajuste.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { qtd, moeda, plural } from '../lib/formatos.js'
 import { quando } from '../lib/datas.js'
 import { normalizar } from '../lib/busca.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { NOME_TIPO } from '../lib/regras.js'
+import { listarMovimentacoes } from '../lib/api/movimentacoes.js'
 
 const diaISO = (dataHora) => {
   const data = new Date(dataHora)
@@ -32,16 +33,7 @@ export default function Movimentacoes({ admin, toasts, versaoMov }) {
     const inicio = new Date(de + 'T00:00:00')
     const fim = new Date(ate + 'T00:00:00')
     fim.setDate(fim.getDate() + 1)
-    buscarTudo(() => {
-      let resposta = supabase
-        .from('movimentacoes')
-        .select('*, produtos(codigo, descricao, unidade, preco_venda), perfis(nome)')
-        .gte('criado_em', inicio.toISOString())
-        .lt('criado_em', fim.toISOString())
-        .order('criado_em', { ascending: false })
-      if (tipo) resposta = resposta.eq('tipo', tipo)
-      return resposta
-    })
+    listarMovimentacoes({ inicioISO: inicio.toISOString(), fimISO: fim.toISOString(), tipo })
       .then((d) => ativo && setLinhas(d))
       .catch((e) => {
         toasts.erro(mensagemErro(e))

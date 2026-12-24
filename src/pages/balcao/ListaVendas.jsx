@@ -5,14 +5,15 @@
  * abre o detalhe (components/DetalheVenda.jsx) para reimprimir ou cancelar.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
+import { mensagemErro } from '../../lib/supabase.js'
 import { moeda, qtd } from '../../lib/formatos.js'
 import { quando, hojeISO, diasAtrasISO, periodoISO } from '../../lib/datas.js'
 import { normalizar } from '../../lib/busca.js'
 import { FORMAS_PAGAMENTO, nomePagamento } from '../../lib/regras.js'
 import { gerarCSV, baixarArquivo } from '../../lib/arquivos.js'
 import { useConexao, estaOnline } from '../../lib/offline.js'
-import { SELECT_VENDA, DetalheVenda } from '../../components/DetalheVenda.jsx'
+import { DetalheVenda } from '../../components/DetalheVenda.jsx'
+import { listarVendas } from '../../lib/api/vendas.js'
 
 export function ListaVendas({ admin, toasts, carregarProdutos }) {
   const [de, setDe] = useState(() => diasAtrasISO(7))
@@ -31,16 +32,7 @@ export function ListaVendas({ admin, toasts, carregarProdutos }) {
     setVendas(null)
     const [inicio, fim] = periodoISO(de, ate)
     try {
-      const lista = await buscarTudo(() => {
-        let resposta = supabase
-          .from('vendas')
-          .select(SELECT_VENDA)
-          .gte('criado_em', inicio)
-          .lt('criado_em', fim)
-          .order('criado_em', { ascending: false })
-        if (status) resposta = resposta.eq('status', status)
-        return resposta
-      })
+      const lista = await listarVendas({ inicioISO: inicio, fimISO: fim, status })
       setVendas(lista)
     } catch (erro) {
       toasts.erro(mensagemErro(erro))

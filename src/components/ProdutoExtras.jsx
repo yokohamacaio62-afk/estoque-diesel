@@ -8,10 +8,20 @@
  *   e qual é o preferencial — usado no “Gerar pedidos do estoque baixo”).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import BuscaPeca from './BuscaPeca.jsx'
 import FotoPeca from './FotoPeca.jsx'
 import { moeda, qtd, lerNumero } from '../lib/formatos.js'
+import { nomesDosFornecedoresAtivos } from '../lib/api/fornecedores.js'
+import {
+  definirGrupoEquivalencia,
+  listarFornecedoresDaPeca,
+  marcarPreferencial,
+  removerFornecedorDaPeca,
+  salvarFornecedorDaPeca,
+  tirarPreferencial,
+  trocarGrupoEquivalencia,
+} from '../lib/api/pecas.js'
 
 const novoGrupo = () =>
   crypto.randomUUID?.() ||
@@ -51,17 +61,11 @@ function Equivalentes({ produto, produtos, admin, toasts, recarregar }) {
       // se as duas peças já tinham grupos diferentes, junta tudo num grupo só
       for (const grupoAntigo of [produto.grupo_equivalencia, outro.grupo_equivalencia]) {
         if (grupoAntigo && grupoAntigo !== grupo) {
-          const respostaGrupo = await supabase
-            .from('produtos')
-            .update({ grupo_equivalencia: grupo })
-            .eq('grupo_equivalencia', grupoAntigo)
+          const respostaGrupo = await trocarGrupoEquivalencia(grupoAntigo, grupo)
           if (respostaGrupo.error) throw respostaGrupo.error
         }
       }
-      const resposta = await supabase
-        .from('produtos')
-        .update({ grupo_equivalencia: grupo })
-        .in('id', [produto.id, outro.id])
+      const resposta = await definirGrupoEquivalencia([produto.id, outro.id], grupo)
       if (resposta.error) throw resposta.error
       toasts.ok(`${outro.codigo} agora é equivalente a ${produto.codigo}.`)
       recarregar()
@@ -71,9 +75,9 @@ function Equivalentes({ produto, produtos, admin, toasts, recarregar }) {
   }
 
   async function desligar(outro) {
-    const resposta = await supabase.from('produtos').update({ grupo_equivalencia: null }).eq('id', outro.id)
+    const resposta = await definirGrupoEquivalencia([outro.id], null)
     if (resposta.error) return toasts.erro(mensagemErro(resposta.error))
-    if (lista.length === 1) await supabase.from('produtos').update({ grupo_equivalencia: null }).eq('id', produto.id)
+    if (lista.length === 1) await definirGrupoEquivalencia([produto.id], null)
     toasts.ok('Equivalência removida.')
     recarregar()
   }
@@ -125,8 +129,8 @@ function FornecedoresDaPeca({ produto, admin, toasts }) {
 
   const carregar = useCallback(async () => {
     const [vinculosResp, fornecedoresResp] = await Promise.all([
-      supabase.from('produto_fornecedores').select('*, fornecedores(nome)').eq('produto_id', produto.id),
-      supabase.from('fornecedores').select('id, nome').eq('ativo', true).order('nome'),
+      listarFornecedoresDaPeca(produto.id),
+      nomesDosFornecedoresAtivos(),
     ])
     if (vinculosResp.error) toasts.erro(mensagemErro(vinculosResp.error))
     setVinculos(vinculosResp.data || [])
@@ -140,9 +144,8 @@ function FornecedoresDaPeca({ produto, admin, toasts }) {
     if (!novo.fornecedor_id) return toasts.erro('Escolha o fornecedor.')
     const custo = novo.custo.trim() ? lerNumero(novo.custo) : null
     if (custo !== null && !(custo >= 0)) return toasts.erro('Custo inválido.')
-    if (novo.preferencial)
-      await supabase.from('produto_fornecedores').update({ preferencial: false }).eq('produto_id', produto.id)
-    const { error } = await supabase.from('produto_fornecedores').upsert({
+    if (novo.preferencial) await tirarPreferencial(produto.id)
+    const { error } = await salvarFornecedorDaPeca({
       produto_id: produto.id,
       fornecedor_id: Number(novo.fornecedor_id),
       codigo_fornecedor: novo.codigo_fornecedor.trim() || null,
@@ -154,21 +157,13 @@ function FornecedoresDaPeca({ produto, admin, toasts }) {
     carregar()
   }
   async function remover(vinculo) {
-    const { error } = await supabase
-      .from('produto_fornecedores')
-      .delete()
-      .eq('produto_id', produto.id)
-      .eq('fornecedor_id', vinculo.fornecedor_id)
+    const { error } = await removerFornecedorDaPeca(produto.id, vinculo.fornecedor_id)
     if (error) return toasts.erro(mensagemErro(error))
     carregar()
   }
   async function tornarPreferencial(vinculo) {
-    await supabase.from('produto_fornecedores').update({ preferencial: false }).eq('produto_id', produto.id)
-    const { error } = await supabase
-      .from('produto_fornecedores')
-      .update({ preferencial: true })
-      .eq('produto_id', produto.id)
-      .eq('fornecedor_id', vinculo.fornecedor_id)
+    await tirarPreferencial(produto.id)
+    const { error } = await marcarPreferencial(produto.id, vinculo.fornecedor_id)
     if (error) return toasts.erro(mensagemErro(error))
     carregar()
   }

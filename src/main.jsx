@@ -2,7 +2,7 @@
  * main.jsx
  * ========
  * Ponto de entrada do sistema.
- * Liga o React na <div id="root"> do index.html e carrega as fontes (Inter e JetBrains Mono) e o estilo (styles.css).
+ * Liga o React na <div id="root"> do index.html e carrega as fontes (Inter e JetBrains Mono) e o estilo (pasta styles/).
  * Também liga o "service worker" (public/sw.js), que guarda o site para abrir sem internet,
  * o registro de erros (lib/monitoramento.js, só se houver VITE_SENTRY_DSN) e a tela de erro (ErroTela).
  * Normalmente você NÃO precisa mexer aqui.
@@ -19,7 +19,7 @@ import '@fontsource/inter/latin-600.css'
 import '@fontsource/inter/latin-700.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
-import './styles.css'
+import './styles/index.css'
 
 // MODO OFFLINE: guarda os arquivos do site no navegador (só no site publicado, não no npm run dev)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

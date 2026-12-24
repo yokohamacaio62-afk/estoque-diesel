@@ -10,12 +10,13 @@
  * - Cada boleto aparece no CALENDÁRIO DE CONTAS (Financeiro) no dia do vencimento.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import { moeda, lerNumero, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, somarDias, dataCurta } from '../../lib/datas.js'
 import { nomeBoleto, dividirBoletos } from './comum.js'
 import PagarPedido from './PagarPedido.jsx'
+import { desfazerPagamentoBoleto, salvarBoletos } from '../../lib/api/pedidos.js'
 
 export default function BoletosPedido({ pedido, valorSugerido, toasts, aoMudar }) {
   const [lancando, setLancando] = useState(false)
@@ -34,7 +35,7 @@ export default function BoletosPedido({ pedido, valorSugerido, toasts, aoMudar }
       )
     )
       return
-    const { error } = await supabase.rpc('desfazer_pagamento_parcela', { p_parcela_id: boleto.id })
+    const { error } = await desfazerPagamentoBoleto(boleto.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Pagamento do boleto desfeito.')
     aoMudar(true)
@@ -212,11 +213,7 @@ function LancarBoletos({ pedido, boletos, valorSugerido, toasts, aoFechar, aoSal
     if (lista.some((l) => !l.vencimento)) return toasts.erro('Informe o vencimento de todos os boletos.')
     if (lista.some((l) => !(l.valor > 0))) return toasts.erro('Informe o valor de todos os boletos.')
     setSalvando(true)
-    const { error } = await supabase.rpc('salvar_parcelas', {
-      p_pedido_id: pedido.id,
-      p_numero_nota: nota,
-      p_parcelas: lista,
-    })
+    const { error } = await salvarBoletos(pedido.id, nota, lista)
     setSalvando(false)
     if (error)
       return toasts.erro(
@@ -231,11 +228,7 @@ function LancarBoletos({ pedido, boletos, valorSugerido, toasts, aoFechar, aoSal
   async function tirar() {
     if (!confirm('Tirar todos os boletos deste pedido? (O pedido volta a ser pago de uma vez só.)')) return
     setSalvando(true)
-    const { error } = await supabase.rpc('salvar_parcelas', {
-      p_pedido_id: pedido.id,
-      p_numero_nota: nota,
-      p_parcelas: [],
-    })
+    const { error } = await salvarBoletos(pedido.id, nota, [])
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Boletos retirados.')

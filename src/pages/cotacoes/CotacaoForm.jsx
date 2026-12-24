@@ -6,14 +6,15 @@
  * Sem internet, o orçamento entra na fila do modo offline.
  */
 import { useMemo, useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import { estaOnline, enfileirar, novoId, ehProvisorio, numeroProvisorio } from '../../lib/offline.js'
 import { moeda, qtd, lerNumero, pct } from '../../lib/formatos.js'
 import { Margem } from './comum.jsx'
+import { alterarCotacao, apagarItensDaCotacao, criarCotacao, inserirItensDaCotacao } from '../../lib/api/cotacoes.js'
 
 export function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar, aoSalvar }) {
   const [itens, setItens] = useState(() =>
@@ -144,16 +145,16 @@ export function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar
     try {
       let id = cotacao?.id
       if (id) {
-        const atualizado = await supabase.from('cotacoes').update(dados).eq('id', id)
+        const atualizado = await alterarCotacao(id, dados)
         if (atualizado.error) throw atualizado.error
-        const resposta = await supabase.from('cotacao_itens').delete().eq('cotacao_id', id)
+        const resposta = await apagarItensDaCotacao(id)
         if (resposta.error) throw resposta.error
       } else {
-        const resposta = await supabase.from('cotacoes').insert(dados).select('id').single()
+        const resposta = await criarCotacao(dados)
         if (resposta.error) throw resposta.error
         id = resposta.data.id
       }
-      const inseridos = await supabase.from('cotacao_itens').insert(itensDb.map((i) => ({ ...i, cotacao_id: id })))
+      const inseridos = await inserirItensDaCotacao(itensDb.map((i) => ({ ...i, cotacao_id: id })))
       if (inseridos.error) throw inseridos.error
       toasts.ok(`Orçamento #${id} salvo.`)
       aoSalvar(id)

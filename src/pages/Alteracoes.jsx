@@ -8,11 +8,13 @@
  * não dá para apagar nem editar o histórico pelo sistema.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { quando, diasAtrasISO, hojeISO, periodoISO, dataCurta } from '../lib/datas.js'
 import { moeda, plural } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
+import { listarNomesDaEquipe } from '../lib/api/equipe.js'
+import { listarAlteracoes } from '../lib/api/sistema.js'
 
 export const TABELAS = {
   produtos: 'Peça',
@@ -73,26 +75,14 @@ export default function Alteracoes({ toasts }) {
   const [nomes, setNomes] = useState({}) // id do usuário → nome (para "Vendedor")
 
   useEffect(() => {
-    supabase
-      .from('perfis')
-      .select('id, nome')
-      .then(({ data }) => setNomes(Object.fromEntries((data || []).map((p) => [p.id, p.nome]))))
+    listarNomesDaEquipe().then(({ data }) => setNomes(Object.fromEntries((data || []).map((p) => [p.id, p.nome]))))
   }, [])
 
   useEffect(() => {
     let ativo = true
     setLinhas(null)
     const [inicio, fim] = periodoISO(de, ate)
-    buscarTudo(() => {
-      let resposta = supabase
-        .from('auditoria')
-        .select('*, usuario:perfis(nome)')
-        .gte('em', inicio)
-        .lt('em', fim)
-        .order('em', { ascending: false })
-      if (tabela) resposta = resposta.eq('tabela', tabela)
-      return resposta
-    })
+    listarAlteracoes({ inicioISO: inicio, fimISO: fim, tabela })
       .then((d) => ativo && setLinhas(d))
       .catch((e) => {
         toasts.erro(mensagemErro(e))

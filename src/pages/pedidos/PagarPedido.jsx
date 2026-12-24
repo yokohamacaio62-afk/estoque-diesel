@@ -7,13 +7,14 @@
  *   Boleto vencido: campo JUROS / MULTA (v22) — valor pago = boleto + juros; o juros aparece no boleto e no extrato.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import OpcoesBancos from '../../components/OpcoesBancos.jsx'
 import { moeda, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, dataCurta, diasEntre } from '../../lib/datas.js'
 import { useEscolhaDeBanco, aceitaSaldoNegativo } from '../../lib/bancos.js'
 import { nomeBoleto } from './comum.js'
+import { pagarBoleto, pagarPedido } from '../../lib/api/pedidos.js'
 
 export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoFechar, aoSalvar }) {
   const { bancos, bancoId, setBancoId, saldos } = useEscolhaDeBanco()
@@ -38,13 +39,13 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
     if (!aceitaSaldoNegativo(fica)) return
     setSalvando(true)
     const { error } = boleto
-      ? await supabase.rpc('pagar_parcela', {
+      ? await pagarBoleto({
           p_parcela_id: boleto.id,
           p_conta_bancaria_id: Number(bancoId),
           p_valor: valorPago,
           p_data: data,
         })
-      : await supabase.rpc('pagar_pedido', {
+      : await pagarPedido({
           p_pedido_id: pedido.id,
           p_conta_bancaria_id: Number(bancoId),
           p_valor: valorPago,

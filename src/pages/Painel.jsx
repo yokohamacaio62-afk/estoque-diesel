@@ -5,12 +5,14 @@
  * e últimas movimentações.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import ResumoFinanceiro from '../components/ResumoFinanceiro.jsx'
 import PosicaoContas from '../components/PosicaoContas.jsx'
 import { estoqueBaixo, NOME_TIPO } from '../lib/regras.js'
 import { moeda, qtd, plural } from '../lib/formatos.js'
 import { quando } from '../lib/datas.js'
+import { entradasESaidasDesde, ultimasMovimentacoes } from '../lib/api/movimentacoes.js'
+import { vendasConcluidasDesde } from '../lib/api/vendas.js'
 
 export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, irPara }) {
   const [ultimas, setUltimas] = useState(null)
@@ -18,38 +20,23 @@ export default function Painel({ admin, produtos, abrirMov, toasts, versaoMov, i
   const [vendasHoje, setVendasHoje] = useState({ n: 0, total: 0 })
 
   useEffect(() => {
-    supabase
-      .from('movimentacoes')
-      .select('*, produtos(codigo, descricao, unidade), perfis(nome)')
-      .order('criado_em', { ascending: false })
-      .limit(12)
-      .then(({ data, error }) => {
-        if (error) toasts.erro(mensagemErro(error))
-        setUltimas(data || [])
-      })
+    ultimasMovimentacoes(12).then(({ data, error }) => {
+      if (error) toasts.erro(mensagemErro(error))
+      setUltimas(data || [])
+    })
     const inicio = new Date()
     inicio.setHours(0, 0, 0, 0)
-    supabase
-      .from('movimentacoes')
-      .select('tipo')
-      .gte('criado_em', inicio.toISOString())
-      .in('tipo', ['entrada', 'saida'])
-      .then(({ data }) => {
-        const movimentosHoje = data || []
-        setHoje({
-          entradas: movimentosHoje.filter((m) => m.tipo === 'entrada').length,
-          saidas: movimentosHoje.filter((m) => m.tipo === 'saida').length,
-        })
+    entradasESaidasDesde(inicio.toISOString()).then(({ data }) => {
+      const movimentosHoje = data || []
+      setHoje({
+        entradas: movimentosHoje.filter((m) => m.tipo === 'entrada').length,
+        saidas: movimentosHoje.filter((m) => m.tipo === 'saida').length,
       })
-    supabase
-      .from('vendas')
-      .select('total')
-      .eq('status', 'concluida')
-      .gte('criado_em', inicio.toISOString())
-      .then(({ data }) => {
-        const ultimos = data || []
-        setVendasHoje({ n: ultimos.length, total: ultimos.reduce((s, v) => s + Number(v.total), 0) })
-      })
+    })
+    vendasConcluidasDesde(inicio.toISOString()).then(({ data }) => {
+      const ultimos = data || []
+      setVendasHoje({ n: ultimos.length, total: ultimos.reduce((s, v) => s + Number(v.total), 0) })
+    })
   }, [toasts, versaoMov])
 
   const numeros = useMemo(() => {

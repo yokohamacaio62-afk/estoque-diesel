@@ -8,12 +8,16 @@
  * - "relatório da semana (PDF)": baixa na hora o PDF de segunda a domingo desta semana.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { moeda } from '../lib/formatos.js'
 import { hojeISO, diaMes } from '../lib/datas.js'
 import { baixarRelatorio } from './RelatorioPDF.jsx'
 import { semanaDe } from '../lib/contas.js'
 import { totalDespesa, pagarDespesaHoje } from '../lib/despesas.js'
+import { totaisDasCotacoesAbertas } from '../lib/api/cotacoes.js'
+import { contasAReceberAte, despesasAPagarAte, despesasDoPeriodo } from '../lib/api/financeiro.js'
+import { boletosAPagarAte } from '../lib/api/pedidos.js'
+import { vendasComCusto } from '../lib/api/vendas.js'
 
 const MESES = [
   'janeiro',
@@ -47,41 +51,14 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
     const mesISO = hoje.slice(0, 7)
     try {
       const [vendas, despMes, contasDesp, orcamentos, receber, boletos] = await Promise.all([
-        buscarTudo(() =>
-          supabase
-            .from('vendas')
-            .select('total, venda_itens(quantidade, custo_unitario)')
-            .eq('status', 'concluida')
-            .gte('criado_em', inicioDoMes.toISOString()),
-        ),
-        buscarTudo(() =>
-          supabase
-            .from('despesas')
-            .select('*')
-            .gte('data', mesISO + '-01')
-            .lt('data', somaMesISO(mesISO) + '-01'),
-        ),
-        supabase
-          .from('despesas')
-          .select('id, descricao, valor, data')
-          .eq('pago', false)
-          .lte('data', somaDias(hoje, 7))
-          .order('data'),
-        supabase.from('cotacoes').select('total').eq('status', 'aberta'),
+        vendasComCusto({ inicioISO: inicioDoMes.toISOString() }),
+        despesasDoPeriodo(mesISO + '-01', somaMesISO(mesISO) + '-01'),
+        despesasAPagarAte(somaDias(hoje, 7)),
+        totaisDasCotacoesAbertas(),
         // contas a receber vencidas ou vencendo nos próximos 7 dias (v8); se não existir, fica vazio
-        supabase
-          .from('contas_receber')
-          .select('id, venda_id, valor, valor_pago, vencimento, clientes(nome)')
-          .eq('status', 'aberta')
-          .lte('vencimento', somaDias(hoje, 7))
-          .order('vencimento'),
+        contasAReceberAte(somaDias(hoje, 7)),
         // boletos de fornecedor vencidos ou vencendo nos próximos 7 dias (v21); se não existir, fica vazio
-        supabase
-          .from('pedido_parcelas')
-          .select('id, numero, vencimento, valor, pedidos_compra(id, status, numero_nota, fornecedores(nome))')
-          .is('pago_em', null)
-          .lte('vencimento', somaDias(hoje, 7))
-          .order('vencimento'),
+        boletosAPagarAte(somaDias(hoje, 7)),
       ])
       if (contasDesp.error) throw contasDesp.error
       const contas = {

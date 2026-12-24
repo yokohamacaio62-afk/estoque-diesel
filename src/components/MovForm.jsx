@@ -8,9 +8,10 @@
  * - Para VENDA use o Balcão (registra preço, cliente e pagamento); aqui é para o resto.
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import Modal from './ui/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
 import { lerNumero, qtd, moeda } from '../lib/formatos.js'
+import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 
 const TIPOS = {
   entrada: { titulo: 'Entrada', verbo: 'Registrar entrada', dica: 'Compra, devolução de cliente, troca de garantia…' },
@@ -45,7 +46,7 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
     if (custoNum !== null && (!Number.isFinite(custoNum) || custoNum < 0))
       return toasts.erro('Custo unitário inválido.')
     setSalvando(true)
-    const { error } = await supabase.from('movimentacoes').insert({
+    const { error } = await registrarMovimentacao({
       produto_id: produto.id,
       tipo,
       quantidade: quantidadeNum,

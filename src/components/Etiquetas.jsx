@@ -7,7 +7,7 @@
  * - O código de barras usa o CÓDIGO INTERNO da peça (lib/code128.js).
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import BuscaPeca from './BuscaPeca.jsx'
 import { svgCode128, limparCodigo } from '../lib/code128.js'
 import { escHTML, imprimirHTML } from '../lib/arquivos.js'

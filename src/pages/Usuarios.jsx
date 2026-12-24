@@ -6,30 +6,12 @@
  * (supabase/functions/gerenciar-equipe), porque precisam da chave secreta.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
-import Modal from '../components/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
+import Modal from '../components/ui/Modal.jsx'
 import { quando } from '../lib/datas.js'
-
-// Chama a função do servidor (Edge Function) que cria usuários e troca senhas.
-async function chamarEquipe(corpo) {
-  const { data, error } = await supabase.functions.invoke('gerenciar-equipe', { body: corpo })
-  if (!error) return data
-  let mensagem = error.message
-  try {
-    const detalhes = await error.context?.json?.()
-    if (detalhes?.erro) mensagem = detalhes.erro
-    else if (detalhes?.msg || detalhes?.message) mensagem = detalhes.msg || detalhes.message
-  } catch (_) {
-    /* mantém a mensagem original */
-  }
-  if (/Failed to send a request|Failed to fetch|not found|404/i.test(mensagem))
-    mensagem =
-      'A função "gerenciar-equipe" não foi encontrada no Supabase. Confira se ela foi publicada (veja o LEIA-ME).'
-  if (/Invalid JWT|JWT/i.test(mensagem))
-    mensagem =
-      'O Supabase recusou o login na função. Desligue "Verify JWT" nas configurações da função gerenciar-equipe.'
-  throw new Error(mensagem)
-}
+import { alterarPerfil, gerenciarEquipe, listarPerfis } from '../lib/api/equipe.js'
+// a mesma regra de senha que a função do servidor confere (um lugar só)
+import { problemaNaSenha } from '../../supabase/functions/_shared/regras.ts'
 
 export default function Usuarios({ perfil, toasts }) {
   const [lista, setLista] = useState(null)
@@ -37,7 +19,7 @@ export default function Usuarios({ perfil, toasts }) {
   const [trocandoSenha, setTrocandoSenha] = useState(null)
 
   const carregar = useCallback(async () => {
-    const { data, error } = await supabase.from('perfis').select('*').order('nome')
+    const { data, error } = await listarPerfis()
     if (error) toasts.erro(mensagemErro(error))
     setLista(data || [])
   }, [toasts])
@@ -47,7 +29,7 @@ export default function Usuarios({ perfil, toasts }) {
   }, [carregar])
 
   async function alterar(usuario, mudanca) {
-    const { error } = await supabase.from('perfis').update(mudanca).eq('id', usuario.id)
+    const { error } = await alterarPerfil(usuario.id, mudanca)
     if (error) toasts.erro(mensagemErro(error))
     else toasts.ok('Usuário atualizado.')
     carregar()
@@ -155,10 +137,11 @@ function NovoFuncionario({ toasts, aoFechar, aoSalvar }) {
 
   async function salvar(evento) {
     evento.preventDefault()
-    if (senha.length < 6) return toasts.erro('A senha precisa ter pelo menos 6 caracteres.')
+    const problema = problemaNaSenha(senha)
+    if (problema) return toasts.erro(problema)
     setSalvando(true)
     try {
-      await chamarEquipe({ acao: 'criar', nome: nome.trim(), email: email.trim(), senha, papel })
+      await gerenciarEquipe({ acao: 'criar', nome: nome.trim(), email: email.trim(), senha, papel })
       toasts.ok(`${nome.trim() || email} cadastrado. Já pode entrar no sistema.`)
       aoSalvar()
     } catch (erro) {
@@ -180,7 +163,7 @@ function NovoFuncionario({ toasts, aoFechar, aoSalvar }) {
         </label>
         <div className="linha-form">
           <label>
-            Senha inicial (mín. 6 caracteres)
+            Senha inicial (mín. 8, com letras e números)
             <input
               type="text"
               value={senha}
@@ -217,10 +200,11 @@ function TrocarSenha({ usuario, toasts, aoFechar }) {
 
   async function salvar(evento) {
     evento.preventDefault()
-    if (senha.length < 6) return toasts.erro('A senha precisa ter pelo menos 6 caracteres.')
+    const problema = problemaNaSenha(senha)
+    if (problema) return toasts.erro(problema)
     setSalvando(true)
     try {
-      await chamarEquipe({ acao: 'senha', id: usuario.id, senha })
+      await gerenciarEquipe({ acao: 'senha', id: usuario.id, senha })
       toasts.ok(`Senha de ${usuario.nome || usuario.email} alterada.`)
       aoFechar()
     } catch (erro) {
@@ -233,7 +217,7 @@ function TrocarSenha({ usuario, toasts, aoFechar }) {
     <Modal titulo={`Trocar senha · ${usuario.nome || usuario.email}`} aoFechar={aoFechar}>
       <form className="form" onSubmit={salvar}>
         <label>
-          Nova senha (mín. 6 caracteres)
+          Nova senha (mín. 8, com letras e números)
           <input
             type="text"
             value={senha}

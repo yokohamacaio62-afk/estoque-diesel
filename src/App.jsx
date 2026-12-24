@@ -14,7 +14,7 @@
  *   e compartilhada com todas as telas) e a cotação que está sendo transformada em venda.
  * - props: tudo que é passado para as telas (perfil, admin, produtos, toasts, irPara…).
  * - A tela aberta fica no endereço (#/balcao, #/financeiro…), em lib/rota.js.
- * - Tema claro / escuro: botão sol/lua no menu (lib/tema.js; as cores ficam no styles.css).
+ * - Tema claro / escuro: botão sol/lua no menu (lib/tema.js; as cores ficam em styles/tema.css).
  *
  * MODO OFFLINE (lib/offline.js): sem internet, a sessão, o perfil e as peças vêm da cópia guardada
  * no computador; só as telas de TELAS_OFFLINE abrem; a faixa amarela avisa; vendas feitas offline
@@ -24,12 +24,12 @@
  * regras do banco (RLS), nas migrações em supabase/migrations/.
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { supabase, configurado, buscarTudo, mensagemErro } from './lib/supabase.js'
+import { configurado, mensagemErro } from './lib/supabase.js'
 import Login from './pages/Login.jsx'
 import Painel from './pages/Painel.jsx'
 import Pecas from './pages/Pecas.jsx'
 import Balcao from './pages/balcao/Balcao.jsx'
-import Clientes from './pages/Clientes.jsx'
+import Clientes from './pages/clientes/Clientes.jsx'
 import Cotacoes from './pages/cotacoes/Cotacoes.jsx'
 
 // SITE MAIS LEVE: as telas abaixo só são baixadas quando alguém abre (ou, depois do login,
@@ -43,8 +43,8 @@ const CARREGAR = {
   relatorios: () => import('./pages/Relatorios.jsx'),
   backup: () => import('./pages/Backup.jsx'),
   financeiro: () => import('./pages/financeiro/Financeiro.jsx'),
-  receber: () => import('./pages/ContasReceber.jsx'),
-  bancos: () => import('./pages/Bancos.jsx'),
+  receber: () => import('./pages/contas-receber/ContasReceber.jsx'),
+  bancos: () => import('./pages/bancos/Bancos.jsx'),
   alteracoes: () => import('./pages/Alteracoes.jsx'),
 }
 const Movimentacoes = lazy(CARREGAR.movimentacoes)
@@ -58,7 +58,7 @@ const ContasReceber = lazy(CARREGAR.receber)
 const Bancos = lazy(CARREGAR.bancos)
 const Alteracoes = lazy(CARREGAR.alteracoes)
 import MovForm from './components/MovForm.jsx'
-import { Toasts, useToasts } from './components/Toasts.jsx'
+import { Toasts, useToasts } from './components/ui/Toasts.jsx'
 import { estoqueBaixo } from './lib/regras.js'
 import {
   comCache,
@@ -95,6 +95,9 @@ import {
   Sun,
 } from 'lucide-react'
 import { useTema } from './lib/tema.js'
+import { buscarPerfil } from './lib/api/equipe.js'
+import { listarPecas } from './lib/api/pecas.js'
+import { aoMudarSessao, obterSessao, sairDaConta, sessaoSalvaNoNavegador } from './lib/api/sessao.js'
 
 // Itens do menu lateral, na ordem em que aparecem.
 // id = nome interno da tela · titulo = texto do menu · icone = símbolo à esquerda
@@ -137,7 +140,7 @@ export default function App() {
     // sem internet o login não consegue ser renovado: usa o último login guardado neste computador
     // (sem internet, o Supabase fica tentando renovar o login por até 30 s: depois de 4 s usa o guardado)
     let pronto = false
-    supabase.auth.getSession().then(({ data }) => {
+    obterSessao().then(({ data }) => {
       pronto = true
       setSessao(data.session || sessaoGuardada())
     })
@@ -150,9 +153,7 @@ export default function App() {
       },
       estaOnline() ? 4000 : 300,
     )
-    const { data } = supabase.auth.onAuthStateChange((evento, s) =>
-      setSessao(s || (evento === 'SIGNED_OUT' ? null : sessaoGuardada())),
-    )
+    const { data } = aoMudarSessao((evento, s) => setSessao(s || (evento === 'SIGNED_OUT' ? null : sessaoGuardada())))
     return () => {
       clearTimeout(espera)
       data.subscription.unsubscribe()
@@ -161,9 +162,7 @@ export default function App() {
 
   const carregarProdutos = useCallback(async () => {
     try {
-      const lista = await comCache('produtos', () =>
-        buscarTudo(() => supabase.from('produtos').select('*').order('descricao', { ascending: true })),
-      )
+      const lista = await comCache('produtos', listarPecas)
       setProdutos(lista)
     } catch (erro) {
       toasts.erro(mensagemErro(erro))
@@ -183,7 +182,7 @@ export default function App() {
       let data = null
       try {
         data = await comCache('perfil:' + userId, async () => {
-          const resposta = await supabase.from('perfis').select('*').eq('id', userId).maybeSingle()
+          const resposta = await buscarPerfil(userId)
           if (resposta.error) throw resposta.error
           return resposta.data
         })
@@ -254,8 +253,7 @@ export default function App() {
     )
       return
     await limparCache()
-    if (estaOnline()) await supabase.auth.signOut()
-    else await supabase.auth.signOut({ scope: 'local' })
+    await sairDaConta(!estaOnline())
   }
 
   if (!configurado) return <NaoConfigurado />
@@ -421,7 +419,7 @@ export default function App() {
 function sessaoGuardada(forcar = false) {
   if (estaOnline() && !forcar) return null
   try {
-    const guardado = JSON.parse(localStorage.getItem(supabase.auth.storageKey) || 'null')
+    const guardado = sessaoSalvaNoNavegador()
     return guardado?.user ? { user: guardado.user, offline: true } : null
   } catch (_) {
     return null

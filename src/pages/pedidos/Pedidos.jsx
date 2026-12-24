@@ -8,11 +8,11 @@
  * - comum.js: situações, consulta, sugestaoQtd() e o texto do pedido.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
+import { mensagemErro } from '../../lib/supabase.js'
 import { moeda, plural } from '../../lib/formatos.js'
 import { quando, diaMes } from '../../lib/datas.js'
 import { estoqueBaixo } from '../../lib/regras.js'
-import { STATUS, MARCADORES, SELECT_PEDIDO, sugestaoQtd, textoMarcador } from './comum.js'
+import { STATUS, MARCADORES, sugestaoQtd, textoMarcador } from './comum.js'
 import { valorPedido, boletosAbertos } from '../../lib/contas.js'
 
 // "a pagar" ou, com boletos, "2 boletos a pagar · próximo 04/01"
@@ -23,6 +23,9 @@ function textoAPagar(pedido) {
 }
 import { PedidoForm } from './PedidoForm.jsx'
 import { DetalhePedido } from './DetalhePedido.jsx'
+import { listarFornecedores } from '../../lib/api/fornecedores.js'
+import { listarVinculosPecaFornecedor } from '../../lib/api/pecas.js'
+import { criarPedido, inserirItensDoPedido, listarPedidos } from '../../lib/api/pedidos.js'
 
 export default function Pedidos({ produtos, carregarProdutos, toasts }) {
   const [pedidos, setPedidos] = useState(null)
@@ -36,11 +39,9 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
   const carregar = useCallback(async () => {
     try {
       const [pedidosLista, fornecedoresLista, vinculosLista] = await Promise.all([
-        buscarTudo(() =>
-          supabase.from('pedidos_compra').select(SELECT_PEDIDO).order('criado_em', { ascending: false }),
-        ),
-        buscarTudo(() => supabase.from('fornecedores').select('*').eq('ativo', true).order('nome')),
-        buscarTudo(() => supabase.from('produto_fornecedores').select('*')),
+        listarPedidos(),
+        listarFornecedores({ soAtivos: true }),
+        listarVinculosPecaFornecedor(),
       ])
       setPedidos(pedidosLista)
       setFornecedores(fornecedoresLista)
@@ -98,13 +99,9 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
     setGerando(true)
     try {
       for (const idFornecedor of ids) {
-        const { data: pedidoCriado, error } = await supabase
-          .from('pedidos_compra')
-          .insert({ fornecedor_id: Number(idFornecedor) })
-          .select('id')
-          .single()
+        const { data: pedidoCriado, error } = await criarPedido({ fornecedor_id: Number(idFornecedor) })
         if (error) throw error
-        const resposta = await supabase.from('pedido_itens').insert(
+        const resposta = await inserirItensDoPedido(
           porForn[idFornecedor].map(({ produto, custo }) => ({
             pedido_id: pedidoCriado.id,
             produto_id: produto.id,

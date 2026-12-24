@@ -1,0 +1,10 @@
+/* base.css — o básico da página: caixa, fundo, fonte, títulos e código. */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: var(--fonte); font-size: 14.5px; color: var(--texto); background: var(--fundo); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2 { font-family: var(--titulo); font-weight: 700; letter-spacing: -0.015em; margin: 0; }
+h1 { font-size: 26px; line-height: 1.15; }
+h2 { font-size: 16px; font-weight: 600; }
+code { font-family: var(--mono); font-size: .9em; background: var(--superficie-3); padding: 1px 5px; border-radius: 3px; }
+.mono { font-family: var(--mono); font-size: .92em; }

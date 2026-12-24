@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { mensagemErro } from '../lib/supabase.js'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import { carregarPosicao } from '../lib/contas.js'
 import { pagarDespesaHoje } from '../lib/despesas.js'
 import { moeda, plural } from '../lib/formatos.js'

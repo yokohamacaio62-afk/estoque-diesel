@@ -481,6 +481,28 @@ npx supabase db push --remote=ID_DA_LOJA
 ```
 Sem a v23, salvar o fornecedor avisa que falta aplicar a atualização.
 
+## Atualização V24: segurança (conferência dos "20 jeitos de um app ser hackeado")
+
+O que mudou:
+- **Senha da equipe:** agora no mínimo **8 caracteres, com letras e números** (tela Equipe e função `gerenciar-equipe`). Quem já tem senha mais curta continua entrando; a regra vale ao criar ou trocar.
+- **Limite de uso das funções pagas:** cada usuário pode fazer até **20 consultas de placa por hora / 100 por dia** (placa já guardada não conta) e **40 perguntas à IA por hora / 200 por dia**. Se uma senha vazar, ninguém consegue gastar os créditos da loja. Para mudar, troque o `LIMITE` no começo de `consulta-placa/index.ts` e `assistente/index.ts`.
+- **CORS:** as funções do servidor só aceitam chamadas do site da loja (`yokohama-pecas.netlify.app`), das versões de teste do Netlify e do `localhost`. Para liberar outro endereço, crie o segredo `ORIGENS_PERMITIDAS` no Supabase (endereços separados por vírgula).
+- **Erro técnico não aparece mais na tela:** erro inesperado do banco mostra "Não foi possível concluir…" e o detalhe vai para o Sentry. As funções do servidor também não devolvem mais o texto técnico (fica no log do Supabase). Cadastro repetido agora diz o que repetiu (peça, placa, banco, categoria…).
+- **Tamanho máximo dos textos:** campos curtos (nome, código, telefone…) até 300 letras; observação, descrição e aplicação até 5000. O teste de segurança do CI reprova campo de texto novo sem limite.
+
+**Ordem para colocar no ar** (primeiro no teste, depois na loja):
+1. Banco: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA`.
+2. Funções (as três, porque a `_shared` mudou):
+```
+npx supabase functions deploy gerenciar-equipe --no-verify-jwt --use-api --remote=ID
+npx supabase functions deploy consulta-placa --no-verify-jwt --use-api --remote=ID
+npx supabase functions deploy assistente --no-verify-jwt --use-api --remote=ID
+```
+3. Painel do Supabase da loja, em **Authentication**: desligar **Allow new users to sign up** (em *Sign In / Providers*); e, onde ficam as regras de senha do e-mail, **Minimum password length = 8** e **Password requirements = letras e números** (*Letters and digits*).
+4. Site: vai junto na próxima publicação.
+
+Sem o passo 1, a consulta de placa e a IA avisam "Falta atualizar o banco (migração V24)".
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):
@@ -516,7 +538,7 @@ Também sem mudar nada no funcionamento (as 19 telas e janelas foram fotografada
 
 Também sem mudar nada no funcionamento (as telas e janelas foram fotografadas antes e depois, e só mudou a hora dos dados de exemplo). O código repetido caiu de 1,37% para 0,93% (medido com o `jscpd`):
 - **Funções do servidor:** a conferência de login (logado, ativo e, na Equipe, administrador), a chave do servidor e o CORS estavam copiados nas três funções. Agora ficam em `supabase/functions/_shared/servidor.ts`. Publicar continua igual pelo CLI; **não use mais o "Via Editor"** do Supabase.
-- **`components/EscolhaPeriodo.jsx`:** atalhos de período + campos De / Até (Relatório PDF e Calendário de contas).
+- **`components/ui/EscolhaPeriodo.jsx`:** atalhos de período + campos De / Até (Relatório PDF e Calendário de contas).
 - **Gráficos:** as linhas de fundo e a coluna do mês (fundo que acende e nome do mês) viraram `LinhasGuia` e `ColunaDoMes`, usadas pelos dois gráficos do Financeiro.
 - **Pagamentos:** `useEscolhaDeBanco()` e `aceitaSaldoNegativo()` em `lib/bancos.js` (Pagar despesa e Pagar pedido/boleto), `lerDinheiro()` em `lib/formatos.js` e `components/OpcoesBancos.jsx` (lista de bancos com "(padrão)", em 4 telas).
 
@@ -528,9 +550,17 @@ O visual foi escolhido entre 3 propostas desenhadas antes (a "A · Clara e leve"
 - **Impressão, recibo, etiquetas e PDFs continuam brancos** nos dois temas.
 - **Fontes dentro do site** (pacotes `@fontsource`): não dependem mais do Google Fonts e funcionam sem internet. Rode **`npm install`** uma vez.
 - **Celular:** o menu volta a aparecer, numa linha que rola para o lado, embaixo da marca (antes ficava escondido).
-- Cores: `src/styles.css` (`:root` = claro, `:root[data-tema='escuro']` = escuro). Lógica do botão: `src/lib/tema.js` (testes em `src/testes/tema.test.js`).
+- Cores: `src/styles/tema.css` (`:root` = claro, `:root[data-tema='escuro']` = escuro). Lógica do botão: `src/lib/tema.js` (testes em `src/testes/tema.test.js`).
 
 Não tem SQL. Para aparecer na loja precisa **publicar** (uma versão nova).
+
+### Faxina 4 (dez/2026): consultas num lugar só, telas menores e estilo separado
+
+Também sem mudar nada no funcionamento (as telas foram fotografadas antes e depois; as consultas que o sistema faz ao banco foram gravadas antes e depois e são as mesmas):
+- **`src/lib/api/`:** as ~90 consultas que estavam espalhadas em 30 telas e componentes viraram funções com nome (`listarClientes()`, `pagarBoleto()`, `extratoDoBanco()`…), um arquivo por assunto. O `npm run lint` não deixa mais uma tela usar o `supabase` direto.
+- **Telas grandes divididas:** Nova venda, Formulário de cliente, Detalhe do pedido, Clientes, Financeiro, Contas a receber e Bancos ganharam partes em arquivos próprios (Clientes, Contas a receber e Bancos agora têm pasta).
+- **Estilo separado:** o `styles.css` virou a pasta `src/styles/` (tema, base, layout, componentes, celular, telas). O CSS final é o mesmo, byte a byte.
+- **`components/ui/`:** Modal, Toasts, EscolhaPeriodo e Graficos (peças genéricas).
 
 ## Estrutura dos arquivos
 
@@ -540,9 +570,11 @@ O mapa completo, com o que tem em cada pasta e onde mexer, está no **`GUIA-DO-C
 supabase/migrations/   → banco de dados, uma versão por arquivo (v1 → v23)
 supabase/functions/    → funções do servidor (equipe, placa, assistente com IA)
 src/App.jsx            → menu, login e troca de telas
-src/lib/               → lógica: conexão, dados da loja, util, modo offline, PDF, bancos
-src/pages/             → as telas (as grandes em pastas: balcao/, cotacoes/, pedidos/, financeiro/)
-src/components/        → pedaços de tela reaproveitados (formulários, busca, gráficos, assistente…)
+src/lib/               → lógica: conexão, dados da loja, formatos, modo offline, PDF, bancos, tema
+src/lib/api/           → todas as consultas ao banco, uma função por consulta (um arquivo por assunto)
+src/pages/             → as telas (as grandes em pastas: balcao/, cotacoes/, pedidos/, financeiro/, clientes/…)
+src/components/        → pedaços de tela reaproveitados (formulários, busca, assistente…); ui/ = janela, avisos, gráficos
+src/styles/            → aparência: tema.css (cores claro/escuro), componentes, telas…
 src/testes/            → testes automáticos (npm test)
 e2e/                   → testes das telas e o Supabase de mentira (npm run test:e2e, npm run demo)
 ```

@@ -26,10 +26,6 @@ export const textoMarcador = (pedido) =>
     ? MARCADORES[pedido.marcador].rotulo + (pedido.marcador_data ? ' · ' + diaMes(pedido.marcador_data) : '')
     : ''
 
-export const SELECT_PEDIDO =
-  '*, fornecedores(nome, whatsapp, email, contato), banco_pago:contas_bancarias(nome), ' +
-  'pedido_itens(*, produtos(codigo, descricao, unidade, codigo_original, codigo_fabricante, ncm)), pedido_parcelas(*, banco:contas_bancarias(nome))'
-
 // Boleto "46190/1" (nota/parcela); sem nº da nota: "parcela 1"
 export const nomeBoleto = (numeroNota, numero) => (numeroNota ? `${numeroNota}/${numero}` : `parcela ${numero}`)
 

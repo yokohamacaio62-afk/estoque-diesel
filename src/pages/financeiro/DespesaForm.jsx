@@ -5,9 +5,10 @@
  * SeletorCategoria: a lista de categorias (também usada nas despesas fixas).
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import { lerNumero } from '../../lib/formatos.js'
+import { alterarDespesa, criarDespesa, excluirDespesa } from '../../lib/api/financeiro.js'
 
 export function SeletorCategoria({ valor, aoMudar, categorias }) {
   return (
@@ -55,9 +56,7 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
       observacao: formulario.observacao.trim() || null,
       // o pagamento (banco, data e juros) é feito pelos botões "Paguei hoje" / "Pagar…" da lista
     }
-    const { error } = despesa
-      ? await supabase.from('despesas').update(dados).eq('id', despesa.id)
-      : await supabase.from('despesas').insert(dados)
+    const { error } = despesa ? await alterarDespesa(despesa.id, dados) : await criarDespesa(dados)
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(despesa ? 'Despesa atualizada.' : 'Despesa lançada.')
@@ -65,7 +64,7 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
   }
   async function excluir() {
     if (!confirm(`Excluir a despesa “${despesa.descricao}”?`)) return
-    const { error } = await supabase.from('despesas').delete().eq('id', despesa.id)
+    const { error } = await excluirDespesa(despesa.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Despesa excluída.')
     aoSalvar()

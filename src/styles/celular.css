@@ -1,0 +1,43 @@
+/* celular.css — ajustes para tablet (até 900 px) e celular (até 720 px): menu em linha, tabelas viram cartões. */
+/* ---------- celular / tablet ---------- */
+@media (max-width: 900px) {
+  .duas-colunas { grid-template-columns: 1fr; }
+  .linha-form.tres, .linha-form.quatro { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 720px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .filtros > * { flex: 1 1 100%; }
+  .filtros .check { flex: 0 1 auto; }
+  .lateral { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 6px; }
+  .marca { border: 0; padding: 0; margin: 0; }
+  .marca div, .usuario div { display: none; }
+  nav { flex-direction: row; overflow-x: auto; overflow-y: visible; gap: 2px; min-width: 0; }
+  .nav-item { padding: 8px 10px; font-size: 14px; white-space: nowrap; }
+  .nav-icone { display: none; }
+  .usuario { border: 0; padding: 0; }
+  .lateral { flex-wrap: wrap; row-gap: 8px; }
+  nav { order: 10; flex: 1 1 100%; } /* no celular o menu vira uma linha que rola para o lado, embaixo da marca */
+  .selo-conexao { width: auto; margin: 0 0 0 auto; }
+  .botao-tema { margin: 0; flex: none; }
+  .botao-tema .nav-icone { display: inline-flex; }
+  .botao-tema span:last-child { display: none; }
+  .conteudo { padding: 18px 12px 60px; }
+  h1 { font-size: 28px; }
+  .linha-form, .linha-form.tres, .linha-form.quatro { grid-template-columns: 1fr; }
+  /* tabelas viram cartões */
+  .tabela thead { display: none; }
+  .tabela, .tabela tbody, .tabela tr, .tabela td { display: block; width: 100%; }
+  .tabela tr { border-bottom: 6px solid var(--fundo); padding: 10px 12px; }
+  .tabela td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; gap: 10px; text-align: right; }
+  .tabela td[data-r]::before { content: attr(data-r); font-size: 12px; font-weight: 600; color: var(--texto-2); text-align: left; flex-shrink: 0; }
+  .tabela td.col-desc, .tabela td.col-cod { display: block; text-align: left; min-width: 0; }
+  .tabela td.col-desc::before, .tabela td.col-cod::before { display: none; }
+  .tabela td.col-cod .sub { display: inline; margin-left: 8px; }
+  .tabela td.num .sub { display: inline; margin-left: 8px; }
+  .tabela td .sub { margin-top: 0; }
+  .tabela td.acoes { width: 100%; padding-top: 8px; }
+  .acoes-grade { grid-template-columns: repeat(4, auto); justify-content: start; gap: 6px; }
+  .acoes-grade .btn { padding: 8px 12px; }
+  .tabela-rolagem { background: none; border: 0; }
+  .tabela tr { background: var(--superficie); border-radius: var(--raio-grande); border: 1px solid var(--linha); margin-bottom: 8px; }
+}

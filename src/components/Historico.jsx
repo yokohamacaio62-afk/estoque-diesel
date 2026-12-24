@@ -4,29 +4,24 @@
  * Janela "Histórico" de uma peça: foto, dados, equivalentes e as últimas 200 movimentações.
  */
 import { useEffect, useState } from 'react'
-import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import Modal from './ui/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
 import { qtd, moeda } from '../lib/formatos.js'
 import { quando } from '../lib/datas.js'
 import { NOME_TIPO } from '../lib/regras.js'
 import FotoPeca from './FotoPeca.jsx'
 import { equivalentesDe } from './ProdutoExtras.jsx'
+import { historicoDaPeca } from '../lib/api/movimentacoes.js'
 
 export default function Historico({ produto, produtos = [], toasts, aoFechar }) {
   const equivalentes = equivalentesDe(produto, produtos)
   const [linhas, setLinhas] = useState(null)
 
   useEffect(() => {
-    supabase
-      .from('movimentacoes')
-      .select('*, perfis(nome)')
-      .eq('produto_id', produto.id)
-      .order('criado_em', { ascending: false })
-      .limit(200)
-      .then(({ data, error }) => {
-        if (error) toasts.erro(mensagemErro(error))
-        setLinhas(data || [])
-      })
+    historicoDaPeca(produto.id).then(({ data, error }) => {
+      if (error) toasts.erro(mensagemErro(error))
+      setLinhas(data || [])
+    })
   }, [produto.id, toasts])
 
   return (

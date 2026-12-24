@@ -9,11 +9,13 @@
  * - Na edição, mostra embaixo as seções extras (foto, equivalentes, fornecedores).
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import Modal from './ui/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
 import { lerNumero } from '../lib/formatos.js'
 import { limparNCM, formatarNCM } from '../lib/documentos.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
+import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
+import { alterarPeca, criarPeca, excluirPeca } from '../lib/api/pecas.js'
 
 // 12,5 → "12,5" · 80 → "80" (até 2 casas, com vírgula)
 const formatarPct = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',')
@@ -178,13 +180,13 @@ export default function ProdutoForm({
 
     setSalvando(true)
     if (novo) {
-      const { data, error } = await supabase.from('produtos').insert(dados).select('id').single()
+      const { data, error } = await criarPeca(dados)
       if (error) {
         setSalvando(false)
         return toasts.erro(mensagemErro(error))
       }
       if (estoqueInicialNum > 0) {
-        const resposta = await supabase.from('movimentacoes').insert({
+        const resposta = await registrarMovimentacao({
           produto_id: data.id,
           tipo: 'entrada',
           quantidade: estoqueInicialNum,
@@ -194,7 +196,7 @@ export default function ProdutoForm({
       }
       toasts.ok('Peça cadastrada.')
     } else {
-      const { error } = await supabase.from('produtos').update(dados).eq('id', produto.id)
+      const { error } = await alterarPeca(produto.id, dados)
       if (error) {
         setSalvando(false)
         return toasts.erro(mensagemErro(error))
@@ -207,7 +209,7 @@ export default function ProdutoForm({
 
   async function excluir() {
     if (!confirm(`Excluir a peça ${produto.codigo}? Isso não pode ser desfeito.`)) return
-    const { error } = await supabase.from('produtos').delete().eq('id', produto.id)
+    const { error } = await excluirPeca(produto.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Peça excluída.')
     aoSalvar()

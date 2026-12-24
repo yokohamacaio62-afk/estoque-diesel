@@ -7,15 +7,16 @@
  * - comum.jsx: o que as três usam (consulta, motivos de perda, textos e impressão).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
+import { mensagemErro } from '../../lib/supabase.js'
 import { comCache, useConexao, orcamentosPendentes, ehProvisorio, numeroProvisorio } from '../../lib/offline.js'
 import { moeda, qtd } from '../../lib/formatos.js'
 import { quando, hojeISO, diasAtrasISO, periodoISO } from '../../lib/datas.js'
 import { normalizar } from '../../lib/busca.js'
 import { gerarCSV, baixarArquivo } from '../../lib/arquivos.js'
-import { SELECT_COTACAO, nomeCliente, Situacao } from './comum.jsx'
+import { nomeCliente, Situacao } from './comum.jsx'
 import { CotacaoForm } from './CotacaoForm.jsx'
 import { DetalheCotacao } from './DetalheCotacao.jsx'
+import { buscarCotacao, listarCotacoes } from '../../lib/api/cotacoes.js'
 
 export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotacao }) {
   const [de, setDe] = useState(() => diasAtrasISO(30))
@@ -38,17 +39,7 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
     try {
       // As cotações EM ABERTO aparecem sempre, de qualquer data; as fechadas, só as do período.
       // sem internet: mostra a última lista guardada neste computador
-      setLista(
-        await comCache('cotacoes', () =>
-          buscarTudo(() =>
-            supabase
-              .from('cotacoes')
-              .select(SELECT_COTACAO)
-              .or(`status.eq.aberta,and(criado_em.gte.${inicio},criado_em.lt.${fim})`)
-              .order('criado_em', { ascending: false }),
-          ),
-        ),
-      )
+      setLista(await comCache('cotacoes', () => listarCotacoes(inicio, fim)))
     } catch (erro) {
       toasts.erro(mensagemErro(erro))
       setLista([])
@@ -297,7 +288,7 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
               return
             } // feito sem internet: abre da fila
             await carregar()
-            const { data } = await supabase.from('cotacoes').select(SELECT_COTACAO).eq('id', id).single()
+            const { data } = await buscarCotacao(id)
             if (data) setAberta(data)
           }}
         />

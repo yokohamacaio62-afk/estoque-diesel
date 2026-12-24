@@ -1,22 +1,24 @@
 /*
  * ClienteForm.jsx
  * ===============
- * Formulários de CLIENTE (com o 1º veículo opcional) e de VEÍCULO.
- * O botão "Consultar placa" preenche marca, modelo, versão, ano, cor e combustível
- * usando a função do servidor "consulta-placa".
+ * Formulário de CLIENTE (com o 1º veículo opcional). O de veículo fica em VeiculoForm.jsx.
+ * O botão "Consultar placa" (BotaoPlaca.jsx) preenche marca, modelo, versão, ano, cor e combustível.
  * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP). O CNPJ (14 números) preenche
  * razão social, telefone, e-mail e endereço pela Receita (components/CampoCNPJ.jsx).
  * Venda a prazo (liberação, prazo e limite de crédito): só administrador altera
  * (o banco também bloqueia, ver migração supabase/migrations/20261108000000_v8_cliente_prazo_receber.sql).
  */
 import { useEffect, useState } from 'react'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import CamposEndereco from './CamposEndereco.jsx'
 import CampoCNPJ from './CampoCNPJ.jsx'
-import { supabase, mensagemErro, chamarFuncao } from '../lib/supabase.js'
+import { BotaoPlaca, mensagemPlaca } from './BotaoPlaca.jsx'
+import { mensagemErro } from '../lib/supabase.js'
 import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
-import { limparPlaca, placaValida, limparCEP, formatarCEP, limparChassi } from '../lib/documentos.js'
+import { limparCEP, formatarCEP, limparChassi } from '../lib/documentos.js'
 import { lerNumero, textoOuNulo } from '../lib/formatos.js'
+import { alterarCliente, criarCliente, criarVeiculo, excluirCliente } from '../lib/api/clientes.js'
+import { listarEquipe } from '../lib/api/equipe.js'
 
 // Preenche o cliente com o cadastro da Receita: nome, telefone e e-mail só se estiverem vazios; endereço inteiro.
 export const preencherPeloCNPJ = (atual, empresa) => ({
@@ -33,54 +35,6 @@ export const preencherPeloCNPJ = (atual, empresa) => ({
   uf: empresa.uf || atual.uf,
 })
 
-// Busca os dados do veículo pela placa e devolve os campos do cadastro.
-async function dadosDaPlaca(placa, toasts) {
-  if (!placaValida(placa)) {
-    toasts.erro('Digite a placa completa (ABC1234 ou ABC1D23).')
-    return null
-  }
-  try {
-    const resposta = await chamarFuncao('consulta-placa', { placa: limparPlaca(placa) })
-    if (!resposta.encontrado || !resposta.veiculo) {
-      toasts.erro('Placa não encontrada na base nacional.')
-      return null
-    }
-    const veiculo = resposta.veiculo
-    toasts.ok(`${[veiculo.marca, veiculo.modelo].filter(Boolean).join(' ')} ${veiculo.ano_modelo || ''}`.trim())
-    return {
-      marca: veiculo.marca || '',
-      modelo: veiculo.modelo || '',
-      versao: veiculo.versao || '',
-      cor: veiculo.cor || '',
-      combustivel: veiculo.combustivel || '',
-      ano: [veiculo.ano_fabricacao, veiculo.ano_modelo].filter(Boolean).join('/'),
-    }
-  } catch (erro) {
-    toasts.erro(erro.message)
-    return null
-  }
-}
-
-function BotaoPlaca({ placa, toasts, aoPreencher }) {
-  const [buscando, setBuscando] = useState(false)
-  return (
-    <button
-      type="button"
-      className="btn mini btn-consulta"
-      disabled={buscando}
-      onClick={async () => {
-        setBuscando(true)
-        const dados = await dadosDaPlaca(placa, toasts)
-        setBuscando(false)
-        if (dados) aoPreencher(dados)
-      }}
-    >
-      {buscando ? 'Consultando…' : 'Consultar placa'}
-    </button>
-  )
-}
-
-// Cadastro / edição de cliente. Na criação, já permite cadastrar o primeiro veículo.
 export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFechar, aoSalvar }) {
   const novo = !cliente
   const [formulario, setFormulario] = useState(() => ({
@@ -125,7 +79,7 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
   // Lista de vendedores (equipe ativa) para escolher o responsável pelo cliente
   useEffect(() => {
     comCache('equipe', async () => {
-      const resposta = await supabase.from('perfis').select('id, nome, ativo').order('nome')
+      const resposta = await listarEquipe()
       if (resposta.error) throw resposta.error
       return resposta.data
     })
@@ -185,13 +139,9 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
       return toasts.erro('Sem internet: para alterar um cliente é preciso internet. Cliente NOVO pode ser cadastrado.')
     }
     const resposta = !novo
-      ? await supabase.from('clientes').update(dados).eq('id', cliente.id).select().single()
+      ? await alterarCliente(cliente.id, dados)
       : estaOnline()
-        ? await supabase
-            .from('clientes')
-            .insert({ ...dados, id_offline: idOff })
-            .select()
-            .single()
+        ? await criarCliente({ ...dados, id_offline: idOff })
         : { error: new Error('sem internet') }
     if (resposta.error && novo && ehErroDeRede(resposta.error)) {
       // SEM INTERNET: guarda na fila; ganha um número provisório até subir
@@ -220,11 +170,7 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
     }
     let veiculo = null
     if (temVeiculo) {
-      const respostaVeiculo = await supabase
-        .from('veiculos')
-        .insert({ ...dadosVeiculo, cliente_id: resposta.data.id, id_offline: idOffV })
-        .select()
-        .single()
+      const respostaVeiculo = await criarVeiculo({ ...dadosVeiculo, cliente_id: resposta.data.id, id_offline: idOffV })
       if (respostaVeiculo.error)
         toasts.erro('Cliente salvo, mas o veículo não: ' + mensagemPlaca(respostaVeiculo.error))
       else veiculo = respostaVeiculo.data
@@ -237,7 +183,7 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
   async function excluir() {
     if (!confirm(`Excluir o cliente ${cliente.nome}? As vendas dele continuam registradas, só perdem o vínculo.`))
       return
-    const { error } = await supabase.from('clientes').delete().eq('id', cliente.id)
+    const { error } = await excluirCliente(cliente.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Cliente excluído.')
     aoSalvar(null)
@@ -400,162 +346,6 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
         {!novo && (
           <label className="check">
             <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Cliente ativo
-          </label>
-        )}
-        <div className="acoes-form">
-          {!novo && admin && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-export function mensagemPlaca(erro) {
-  if (erro?.code === '23505') return 'Já existe um veículo com essa placa.'
-  return mensagemErro(erro)
-}
-
-export function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSalvar }) {
-  const novo = !veiculo
-  const [formulario, setFormulario] = useState({
-    placa: veiculo?.placa ?? '',
-    marca: veiculo?.marca ?? '',
-    modelo: veiculo?.modelo ?? '',
-    ano: veiculo?.ano ?? '',
-    versao: veiculo?.versao ?? '',
-    cor: veiculo?.cor ?? '',
-    combustivel: veiculo?.combustivel ?? '',
-    chassi: veiculo?.chassi ?? '',
-    serie_motor: veiculo?.serie_motor ?? '',
-    observacoes: veiculo?.observacoes ?? '',
-    ativo: veiculo?.ativo ?? true,
-  })
-  const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
-
-  async function salvar(evento) {
-    evento.preventDefault()
-    if (!formulario.placa.trim() && !formulario.modelo.trim()) return toasts.erro('Informe a placa ou o modelo.')
-    setSalvando(true)
-    const dados = {
-      placa: textoOuNulo(formulario.placa)?.toUpperCase() ?? null,
-      marca: textoOuNulo(formulario.marca),
-      modelo: textoOuNulo(formulario.modelo),
-      ano: textoOuNulo(formulario.ano),
-      versao: textoOuNulo(formulario.versao),
-      cor: textoOuNulo(formulario.cor),
-      combustivel: textoOuNulo(formulario.combustivel),
-      chassi: textoOuNulo(limparChassi(formulario.chassi)),
-      serie_motor: textoOuNulo(formulario.serie_motor),
-      observacoes: textoOuNulo(formulario.observacoes),
-      ativo: formulario.ativo,
-    }
-    const resposta = novo
-      ? await supabase
-          .from('veiculos')
-          .insert({ ...dados, cliente_id: clienteId })
-          .select()
-          .single()
-      : await supabase.from('veiculos').update(dados).eq('id', veiculo.id).select().single()
-    setSalvando(false)
-    if (resposta.error) return toasts.erro(mensagemPlaca(resposta.error))
-    toasts.ok(novo ? 'Veículo cadastrado.' : 'Veículo atualizado.')
-    aoSalvar(resposta.data)
-  }
-
-  async function excluir() {
-    if (!confirm('Excluir este veículo? As vendas continuam registradas.')) return
-    const { error } = await supabase.from('veiculos').delete().eq('id', veiculo.id)
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok('Veículo excluído.')
-    aoSalvar(null)
-  }
-
-  return (
-    <Modal titulo={novo ? 'Novo veículo' : `Editar ${veiculo.placa || veiculo.modelo}`} aoFechar={aoFechar}>
-      <form className="form" onSubmit={salvar}>
-        <div className="linha-form">
-          <label>
-            Placa
-            <span className="campo-com-botao">
-              <input
-                value={formulario.placa}
-                onChange={set('placa')}
-                className="mono"
-                autoFocus
-                placeholder="ABC1D23"
-              />
-              <BotaoPlaca
-                placa={formulario.placa}
-                toasts={toasts}
-                aoPreencher={(d) => setFormulario({ ...formulario, ...d })}
-              />
-            </span>
-          </label>
-          <label>
-            Marca
-            <input value={formulario.marca} onChange={set('marca')} placeholder="M.BENZ, RENAULT, VOLARE…" />
-          </label>
-        </div>
-        <div className="linha-form">
-          <label>
-            Modelo
-            <input value={formulario.modelo} onChange={set('modelo')} placeholder="Volare W9 / Sprinter 515…" />
-          </label>
-          <label>
-            Versão
-            <input value={formulario.versao} onChange={set('versao')} />
-          </label>
-        </div>
-        <div className="linha-form">
-          <label>
-            Cor
-            <input value={formulario.cor} onChange={set('cor')} />
-          </label>
-          <label>
-            Combustível
-            <input value={formulario.combustivel} onChange={set('combustivel')} />
-          </label>
-        </div>
-        <div className="linha-form tres">
-          <label>
-            Ano
-            <input value={formulario.ano} onChange={set('ano')} />
-          </label>
-          <label>
-            Nº do chassi
-            <input
-              value={formulario.chassi}
-              onChange={(e) => setFormulario({ ...formulario, chassi: limparChassi(e.target.value) })}
-              className="mono"
-              maxLength={22}
-              placeholder="17 caracteres"
-            />
-          </label>
-          <label>
-            Série do motor
-            <input value={formulario.serie_motor} onChange={set('serie_motor')} className="mono" />
-          </label>
-        </div>
-        <label>
-          Observações
-          <input value={formulario.observacoes} onChange={set('observacoes')} />
-        </label>
-        {!novo && (
-          <label className="check">
-            <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Veículo ativo
           </label>
         )}
         <div className="acoes-form">

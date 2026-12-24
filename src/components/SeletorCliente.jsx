@@ -7,11 +7,12 @@
  * Sem internet: usa a cópia guardada e mostra também os clientes cadastrados offline (ainda não enviados).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { normalizar, soAlfanum } from '../lib/busca.js'
 import { comCache, useConexao, clientesPendentes } from '../lib/offline.js'
 import ClienteForm from './ClienteForm.jsx'
 import { placaValida, limparPlaca } from '../lib/documentos.js'
+import { listarClientes, listarVeiculos } from '../lib/api/clientes.js'
 
 // Escolhe cliente e/ou veículo (busca por nome, CNPJ, placa ou chassi).
 // valor = { cliente, veiculo }
@@ -27,12 +28,8 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
   async function carregar() {
     try {
       const [clientesLista, veiculosLista] = await Promise.all([
-        comCache('clientes-ativos', () =>
-          buscarTudo(() => supabase.from('clientes').select('*').eq('ativo', true).order('nome')),
-        ),
-        comCache('veiculos-ativos', () =>
-          buscarTudo(() => supabase.from('veiculos').select('*').eq('ativo', true).order('placa')),
-        ),
+        comCache('clientes-ativos', () => listarClientes({ soAtivos: true })),
+        comCache('veiculos-ativos', () => listarVeiculos({ soAtivos: true })),
       ])
       setClientes(clientesLista)
       setVeiculos(veiculosLista)

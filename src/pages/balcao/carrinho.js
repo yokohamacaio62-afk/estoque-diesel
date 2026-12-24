@@ -101,6 +101,46 @@ export function argumentosVenda({ linhas, forma, desconto, cliente, veiculo, obs
 }
 
 // As peças da venda. porId: lista de peças atualizada (o estoque recarrega depois de cada venda).
+/**
+ * Venda feita SEM INTERNET, no formato de uma venda do banco (para a janela de concluída e o recibo).
+ * numero: provisório (OFF-…); args: os mesmos de argumentosVenda(); vendedor: nome de quem vendeu.
+ */
+export function vendaProvisoria({
+  numero,
+  feitoEm,
+  args,
+  linhas,
+  subtotal,
+  total,
+  forma,
+  banco,
+  cliente,
+  veiculo,
+  vendedor,
+}) {
+  return {
+    id: numero,
+    offline: true,
+    criado_em: feitoEm,
+    status: 'concluida',
+    subtotal,
+    desconto: args.p_desconto,
+    total,
+    forma_pagamento: forma,
+    vencimento: args.p_vencimento,
+    observacao: args.p_observacao,
+    banco,
+    clientes: cliente,
+    veiculos: veiculo,
+    vendedor: { nome: vendedor },
+    venda_itens: linhas.map((linha) => ({
+      quantidade: linha.q,
+      preco_unitario: Math.round(linha.pr * 100) / 100,
+      produtos: { codigo: linha.produto.codigo, descricao: linha.produto.descricao, unidade: linha.produto.unidade },
+    })),
+  }
+}
+
 export function useCarrinho(produtos) {
   const [itens, setItens] = useState([]) // { produto, quantidade, preco } — quantidade e preço como texto digitado
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])

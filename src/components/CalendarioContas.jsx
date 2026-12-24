@@ -11,8 +11,8 @@
  * Os dados vêm de lib/contas.js (carregarAgenda / montarAgenda).
  */
 import { useEffect, useMemo, useState } from 'react'
-import Modal from './Modal.jsx'
-import EscolhaPeriodo from './EscolhaPeriodo.jsx'
+import Modal from './ui/Modal.jsx'
+import EscolhaPeriodo from './ui/EscolhaPeriodo.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { moeda, plural } from '../lib/formatos.js'
 import { dataCurta, hojeISO, somarDias } from '../lib/datas.js'

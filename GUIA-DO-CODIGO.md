@@ -48,10 +48,17 @@ estoque-diesel/
 ├── src/                      ← O SISTEMA (telas)
 │   ├── App.jsx               ← menu lateral, login e troca de telas
 │   ├── main.jsx              ← ponto de entrada (não precisa mexer)
-│   ├── styles.css            ← ★ cores, fontes e aparência
+│   ├── styles/               ← APARÊNCIA, um arquivo por assunto (a ordem fica em index.css)
+│   │   ├── tema.css          ← ★ cores do tema claro e do escuro, fontes, cantos
+│   │   ├── base.css · layout.css · componentes.css · celular.css
+│   │   └── telas.css         ← o que é de uma tela só (balcão, pedidos, financeiro…)
 │   ├── lib/                  ← LÓGICA (sem tela)
 │   │   ├── config.js         ← ★ dados da loja (nome, CNPJ, endereço, telefone, rodapé)
-│   │   ├── supabase.js       ← conexão com o banco
+│   │   ├── supabase.js       ← conexão com o banco (só a lib/ usa direto)
+│   │   ├── api/              ← ★ TODAS as consultas ao banco que as telas usam, uma função por consulta:
+│   │   │                        pecas · movimentacoes · clientes · vendas · cotacoes · pedidos · fornecedores ·
+│   │   │                        financeiro (despesas, contas a receber) · bancos · equipe · sessao (login) · sistema
+│   │   ├── tema.js           ← tema claro / escuro (botão sol/lua)
 │   │   ├── formatos.js       ← R$, quantidade, %, ler número/valor em R$ digitado, plural, campo vazio → nulo
 │   │   ├── datas.js          ← hoje, somar dias, data curta (18/12), período, dias de atraso
 │   │   ├── busca.js          ← a busca de peças (ignora acentos, pontos e traços)
@@ -72,21 +79,30 @@ estoque-diesel/
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
 │   ├── pages/                ← AS TELAS. Tela grande tem pasta própria:
-│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · ListaVendas.jsx · carrinho.js (a conta, com testes)
+│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · TabelaCarrinho · VeiculoDaVenda · CreditoDaVenda ·
+│   │   │                        VendaConcluida · ListaVendas.jsx · carrinho.js (a conta, com testes)
 │   │   ├── cotacoes/         ← Cotacoes.jsx (lista) · CotacaoForm.jsx · DetalheCotacao.jsx · comum.jsx
-│   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx (PDF, marcador, receber) · BoletosPedido.jsx · PagarPedido.jsx · comum.js
-│   │   ├── financeiro/       ← Financeiro.jsx · DespesaForm.jsx · DespesasFixas.jsx · Categorias.jsx
-│   │   └── Painel.jsx  Pecas.jsx  Clientes.jsx  ContasReceber.jsx  Movimentacoes.jsx  Bancos.jsx
-│   │       Fornecedores.jsx  Relatorios.jsx  Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
-│   ├── components/           ← peças reutilizáveis (janelas, formulários, busca, gráficos, assistente, CampoCNPJ, CamposEndereco, EscolhaPeriodo, OpcoesBancos…)
+│   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx (PDF, WhatsApp) · MarcadorPedido ·
+│   │   │                        ReceberPedido · BoletosPedido.jsx · PagarPedido.jsx · comum.js
+│   │   ├── financeiro/       ← Financeiro.jsx · TabelaDespesas · TabelaMesAMes · DespesaForm · DespesasFixas · Categorias
+│   │   ├── clientes/         ← Clientes.jsx (lista) · DetalheCliente.jsx (ficha)
+│   │   ├── contas-receber/   ← ContasReceber.jsx (lista) · ReceberConta · DetalheConta · comum.js (situação, saldo)
+│   │   ├── bancos/           ← Bancos.jsx (lista) · BancoForm · Extrato · Lancamento · comum.js
+│   │   └── Painel.jsx  Pecas.jsx  Movimentacoes.jsx  Fornecedores.jsx  Relatorios.jsx
+│   │       Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
+│   ├── components/           ← pedaços de tela usados em mais de um lugar (formulários de cliente, veículo e peça,
+│   │   │                        busca de peça, consulta de placa, assistente, recibo, calendário, pagar despesa…)
+│   │   └── ui/               ← peças genéricas, sem regra de negócio: Modal (janela), Toasts (avisos),
+│   │                            EscolhaPeriodo (De / Até), Graficos
 │   └── testes/               ← testes automáticos (npm test)
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v23). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v24). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
-        ├── _shared/          ← partes comuns: login, CORS e chave do servidor (não é uma função)
+        ├── _shared/          ← partes comuns: login, CORS, limite de uso e chave do servidor (não é uma função);
+        │                       regras.ts = regras sem Deno (CORS, senha), testadas no npm test e usadas também pela tela Equipe
         ├── gerenciar-equipe/ ← criar funcionário, trocar senha
         ├── consulta-placa/   ← consulta de placa (chave da API fica no Supabase)
         └── assistente/       ← assistente com IA (chave da Anthropic fica no Supabase)
@@ -94,7 +110,10 @@ estoque-diesel/
 
 **Regras da casa:**
 - Cada arquivo começa com um comentário dizendo para que serve, e cada função da `lib/` tem um comentário logo acima.
-- Função usada em mais de um lugar vai para `lib/` (lógica) ou `components/` (pedaço de tela); dentro de uma tela grande, o que as partes dividem fica no `comum`.
+- Função usada em mais de um lugar vai para `lib/` (lógica) ou `components/` (pedaço de tela; genérico em `components/ui/`); dentro de uma tela grande, o que as partes dividem fica no `comum`.
+- **Telas e componentes não falam direto com o banco.** Cada consulta é uma função em `src/lib/api/` (ex.: `listarClientes()`, `pagarBoleto(args)`), que devolve o mesmo que o Supabase (`{ data, error }`, ou a lista quando o nome diz). O `npm run lint` reprova `import { supabase }` dentro de `pages/` e `components/`.
+- **Arquivo de tela passou de ~350 linhas?** Separe os pedaços (tabela, janela, formulário) em arquivos na pasta da tela, como em `balcao/` e `pedidos/`.
+- **Cores só em `styles/tema.css`.** Nos outros arquivos de estilo use `var(--…)`, senão o tema escuro não pega.
 - **Nomes em português que dizem o que a coisa é:** `pedido`, `formulario`, `resposta`, `totalPagar`. Letra sozinha só em casos de costume: `i` em laço `for`, `x`/`y` em coordenadas de gráfico e PDF, `a`/`b` em `.sort`, e o parâmetro de um `.map(...)` de uma linha só.
 - **Formatação automática (Prettier):** rode `npm run formatar` antes do commit. O `npm run lint` confere (o CI também) e reprova se estiver fora do padrão.
 
@@ -106,11 +125,11 @@ estoque-diesel/
 | Balcão | `pages/balcao/` (+ `components/DetalheVenda.jsx`, `Assistente.jsx`) | todos |
 | Orçamentos | `pages/cotacoes/` | todos |
 | Peças | `pages/Pecas.jsx` (+ `ProdutoForm`, `ProdutoExtras`, `MovForm`, `Historico`, `Importar`, `Etiquetas`) | todos (editar: admin) |
-| Clientes | `pages/Clientes.jsx` (+ `ClienteForm`, `SeletorCliente`) | todos |
-| Contas a receber | `pages/ContasReceber.jsx` | todos |
+| Clientes | `pages/clientes/` (+ `ClienteForm`, `VeiculoForm`, `SeletorCliente`) | todos |
+| Contas a receber | `pages/contas-receber/` | todos |
 | Movimentações | `pages/Movimentacoes.jsx` | todos |
-| Financeiro | `pages/financeiro/` (+ `Graficos.jsx`, `RelatorioPDF.jsx`, `CalendarioContas.jsx`, `PagarDespesa.jsx`) | admin |
-| Bancos | `pages/Bancos.jsx` (+ `lib/bancos.js`) | admin |
+| Financeiro | `pages/financeiro/` (+ `ui/Graficos.jsx`, `RelatorioPDF.jsx`, `CalendarioContas.jsx`, `PagarDespesa.jsx`) | admin |
+| Bancos | `pages/bancos/` (+ `lib/bancos.js`) | admin |
 | Pedidos de compra | `pages/pedidos/` | admin |
 | Fornecedores | `pages/Fornecedores.jsx` | admin |
 | Relatórios | `pages/Relatorios.jsx` | admin |
@@ -180,7 +199,7 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 Arquivo `.env` (linhas `VITE_LOJA_…`). Os valores padrão ficam em `src/lib/config.js`.
 
 ### Cores
-Arquivo `src/styles.css`, no começo: `:root` é o **tema claro** e `:root[data-tema='escuro']` é o **tema escuro**. Exemplo: `--ambar: #f2a900;` é o amarelo de destaque. Mudou uma cor? Mude nos dois blocos. No resto do arquivo use sempre as variáveis (`var(--superficie)`, `var(--texto-2)`…), nunca um `#...` solto, senão aquela parte fica igual nos dois temas. As cores das barras dos gráficos ficam em `COR`, em `src/components/Graficos.jsx`. Quem escolhe o tema (botão sol/lua, padrão do sistema) é `src/lib/tema.js`.
+Arquivo `src/styles/tema.css`: `:root` é o **tema claro** e `:root[data-tema='escuro']` é o **tema escuro**. Exemplo: `--ambar: #f2a900;` é o amarelo de destaque. Mudou uma cor? Mude nos dois blocos. Nos outros arquivos de `src/styles/` use sempre as variáveis (`var(--superficie)`, `var(--texto-2)`…), nunca um `#...` solto, senão aquela parte fica igual nos dois temas. As cores das barras dos gráficos ficam em `COR`, em `src/components/ui/Graficos.jsx`. Quem escolhe o tema (botão sol/lua, padrão do sistema) é `src/lib/tema.js`.
 
 ### Fontes
 Inter (texto) e JetBrains Mono (códigos), dos pacotes `@fontsource` importados no `src/main.jsx`: ficam dentro do site, então funcionam sem internet.

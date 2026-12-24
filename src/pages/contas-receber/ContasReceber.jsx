@@ -8,38 +8,21 @@
  * - "Cobrar": abre o WhatsApp do cliente com a mensagem pronta.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
-import Modal from '../components/Modal.jsx'
-import OpcoesBancos from '../components/OpcoesBancos.jsx'
-import { LOJA } from '../lib/config.js'
-import { useBancos } from '../lib/bancos.js'
-import { moeda, lerDinheiro, plural } from '../lib/formatos.js'
-import { normalizar } from '../lib/busca.js'
-import { hojeISO, somarDias, dataCurta, diasEntre } from '../lib/datas.js'
-import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
-import { linkWhatsApp } from '../lib/documentos.js'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
+import OpcoesBancos from '../../components/OpcoesBancos.jsx'
+import { LOJA } from '../../lib/config.js'
 
-export const FORMAS_RECEBIMENTO = {
-  dinheiro: 'Dinheiro',
-  pix: 'Pix',
-  debito: 'Débito',
-  credito: 'Crédito',
-  boleto: 'Boleto',
-  transferencia: 'Transferência',
-  cheque: 'Cheque',
-}
-
-const saldo = (c) => Math.round((Number(c.valor) - Number(c.valor_pago)) * 100) / 100
-
-// Situação da conta para mostrar na tela
-function situacao(conta, hoje) {
-  if (conta.status === 'paga') return { texto: 'Paga', classe: 'entrada' }
-  if (conta.status === 'cancelada') return { texto: 'Cancelada', classe: 'ajuste' }
-  const dias = diasEntre(hoje, conta.vencimento)
-  if (dias < 0) return { texto: `Atrasada ${-dias} ${-dias === 1 ? 'dia' : 'dias'}`, classe: 'saida', atrasada: true }
-  if (dias === 0) return { texto: 'Vence hoje', classe: 'pedido-enviado' }
-  return { texto: `Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`, classe: 'pedido-aberto' }
-}
+import { moeda, plural } from '../../lib/formatos.js'
+import { normalizar } from '../../lib/busca.js'
+import { hojeISO, somarDias, dataCurta } from '../../lib/datas.js'
+import { gerarCSV, baixarArquivo } from '../../lib/arquivos.js'
+import { linkWhatsApp } from '../../lib/documentos.js'
+import { listarEquipe } from '../../lib/api/equipe.js'
+import { listarContasReceber } from '../../lib/api/financeiro.js'
+import ReceberConta from './ReceberConta.jsx'
+import DetalheConta from './DetalheConta.jsx'
+import { situacao, saldo } from './comum.js'
 
 export default function ContasReceber({ admin, perfil, toasts }) {
   const [contas, setContas] = useState(null)
@@ -53,18 +36,7 @@ export default function ContasReceber({ admin, perfil, toasts }) {
 
   const carregar = useCallback(async () => {
     try {
-      const [contasLista, recebimentosLista] = await Promise.all([
-        buscarTudo(() =>
-          supabase
-            .from('contas_receber')
-            .select(
-              '*, clientes(id, nome, contato, telefone, documento, vendedor_id), vendas(id, criado_em, forma_pagamento), ' +
-                'recebimentos(id, valor, forma, recebido_em, observacao, usuario:perfis(nome), banco:contas_bancarias(nome))',
-            )
-            .order('vencimento', { ascending: true }),
-        ),
-        supabase.from('perfis').select('id, nome, ativo').order('nome'),
-      ])
+      const [contasLista, recebimentosLista] = await Promise.all([listarContasReceber(), listarEquipe()])
       setContas(contasLista)
       setEquipe(recebimentosLista.data || [])
     } catch (erro) {
@@ -285,7 +257,7 @@ export default function ContasReceber({ admin, perfil, toasts }) {
       )}
 
       {recebendo && (
-        <Receber
+        <ReceberConta
           conta={recebendo}
           toasts={toasts}
           aoFechar={() => setRecebendo(null)}
@@ -296,7 +268,7 @@ export default function ContasReceber({ admin, perfil, toasts }) {
         />
       )}
       {detalhe && (
-        <Detalhe
+        <DetalheConta
           conta={(contas || []).find((c) => c.id === detalhe.id) || detalhe}
           admin={admin}
           toasts={toasts}
@@ -310,226 +282,5 @@ export default function ContasReceber({ admin, perfil, toasts }) {
         />
       )}
     </section>
-  )
-}
-
-// Lança um pagamento (total ou parcial)
-function Receber({ conta, toasts, aoFechar, aoSalvar }) {
-  const aberto = saldo(conta)
-  const [valor, setValor] = useState(aberto.toFixed(2).replace('.', ','))
-  const [forma, setForma] = useState('pix')
-  const [data, setData] = useState(hojeISO())
-  const [observacao, setObservacao] = useState('')
-  const [salvando, setSalvando] = useState(false)
-  const bancos = useBancos()
-  const [bancoId, setBancoId] = useState('')
-  useEffect(() => {
-    if (!bancoId && bancos.length) setBancoId(String(bancos[0].id))
-  }, [bancos, bancoId])
-
-  async function salvar(evento) {
-    evento.preventDefault()
-    const valorNum = lerDinheiro(valor)
-    if (!(valorNum > 0)) return toasts.erro('Informe o valor recebido.')
-    if (valorNum > aberto + 0.001) return toasts.erro(`O valor é maior que o saldo (${moeda(aberto)}).`)
-    if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
-    setSalvando(true)
-    const { error } = await supabase.rpc('registrar_recebimento', {
-      p_conta_id: conta.id,
-      p_valor: valorNum,
-      p_forma: forma,
-      p_data: data,
-      p_observacao: observacao.trim() || null,
-      p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
-    })
-    setSalvando(false)
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(
-      valorNum >= aberto
-        ? `Conta da venda #${conta.venda_id} quitada.`
-        : `Recebido ${moeda(valorNum)} · falta ${moeda(aberto - valorNum)}.`,
-    )
-    aoSalvar()
-  }
-
-  return (
-    <Modal titulo={`Receber — venda #${conta.venda_id}`} aoFechar={aoFechar}>
-      <form className="form" onSubmit={salvar}>
-        <p className="dica">
-          <b>{conta.clientes?.nome}</b> · saldo em aberto <b>{moeda(aberto)}</b> · vencimento{' '}
-          {dataCurta(conta.vencimento)}
-        </p>
-        <div className="linha-form tres">
-          <label>
-            Valor recebido (R$)
-            <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
-          </label>
-          <label>
-            Forma
-            <select value={forma} onChange={(e) => setForma(e.target.value)}>
-              {Object.entries(FORMAS_RECEBIMENTO).map(([k, n]) => (
-                <option key={k} value={k}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Data
-            <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} />
-          </label>
-        </div>
-        {forma === 'pix' && bancos.length > 0 && (
-          <label className="estreito">
-            Banco que recebeu o Pix
-            <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-              <OpcoesBancos bancos={bancos} />
-            </select>
-          </label>
-        )}
-        <label>
-          Observação
-          <input
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-            placeholder="opcional (ex.: comprovante Pix)"
-          />
-        </label>
-        <p className="dica">Pode receber só uma parte: o restante continua em aberto.</p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Confirmar recebimento'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-// Detalhes: pagamentos já lançados, desfazer (admin) e mudar vencimento (admin)
-function Detalhe({ conta, admin, toasts, hoje, aoFechar, recarregar, aoReceber }) {
-  const [novoVenc, setNovoVenc] = useState(conta.vencimento)
-  const situacaoConta = situacao(conta, hoje)
-  const recebimentos = [...(conta.recebimentos || [])].sort((a, b) => a.recebido_em.localeCompare(b.recebido_em))
-
-  async function estornar(recebimento) {
-    if (!confirm(`Desfazer o recebimento de ${moeda(recebimento.valor)} de ${dataCurta(recebimento.recebido_em)}?`))
-      return
-    const { error } = await supabase.rpc('estornar_recebimento', { p_recebimento_id: recebimento.id })
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok('Recebimento desfeito.')
-    recarregar()
-  }
-
-  async function mudarVencimento() {
-    const { error } = await supabase.rpc('alterar_vencimento', { p_conta_id: conta.id, p_vencimento: novoVenc })
-    if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok('Vencimento alterado.')
-    recarregar()
-  }
-
-  return (
-    <Modal titulo={`Conta da venda #${conta.venda_id}`} aoFechar={aoFechar}>
-      <div className="detalhe-cab">
-        <div>
-          <small>Cliente</small>
-          <b>{conta.clientes?.nome || '—'}</b>
-        </div>
-        <div>
-          <small>Valor</small>
-          <b>{moeda(conta.valor)}</b>
-        </div>
-        <div>
-          <small>Pago</small>
-          <b>{moeda(conta.valor_pago)}</b>
-        </div>
-        <div>
-          <small>Saldo</small>
-          <b>{moeda(saldo(conta))}</b>
-        </div>
-        <div>
-          <small>Vencimento</small>
-          <b>{dataCurta(conta.vencimento)}</b>
-        </div>
-        <div>
-          <span className={'tag ' + situacaoConta.classe}>{situacaoConta.texto}</span>
-        </div>
-      </div>
-
-      <h3 className="titulo-secao">Pagamentos</h3>
-      {recebimentos.length === 0 ? (
-        <p className="dica">Nenhum pagamento lançado.</p>
-      ) : (
-        <table className="tabela">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Forma</th>
-              <th className="num">Valor</th>
-              <th>Quem lançou</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {recebimentos.map((recebimento) => (
-              <tr key={recebimento.id}>
-                <td data-r="Data">{dataCurta(recebimento.recebido_em)}</td>
-                <td data-r="Forma">
-                  {FORMAS_RECEBIMENTO[recebimento.forma] || recebimento.forma}
-                  {recebimento.banco?.nome && ` · ${recebimento.banco.nome}`}
-                  {recebimento.observacao && <small className="sub">{recebimento.observacao}</small>}
-                </td>
-                <td data-r="Valor" className="num">
-                  {moeda(recebimento.valor)}
-                </td>
-                <td data-r="Quem lançou">{recebimento.usuario?.nome || '—'}</td>
-                <td className="acoes">
-                  {admin && conta.status !== 'cancelada' && (
-                    <button className="btn mini perigo" onClick={() => estornar(recebimento)}>
-                      Desfazer
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {conta.status === 'cancelada' && Number(conta.valor_pago) > 0 && (
-        <p className="dica">
-          A venda foi cancelada depois de {moeda(conta.valor_pago)} já pagos. Combine a devolução com o cliente.
-        </p>
-      )}
-
-      {admin && conta.status === 'aberta' && (
-        <div className="linha-form" style={{ alignItems: 'end', marginTop: 12 }}>
-          <label>
-            Mudar vencimento
-            <input type="date" value={novoVenc} onChange={(e) => setNovoVenc(e.target.value)} />
-          </label>
-          <div>
-            <button className="btn" disabled={!novoVenc || novoVenc === conta.vencimento} onClick={mudarVencimento}>
-              Salvar novo vencimento
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="acoes-form">
-        <span className="espaco" />
-        <button type="button" className="btn" onClick={aoFechar}>
-          Fechar
-        </button>
-        {conta.status === 'aberta' && (
-          <button className="btn primario" onClick={() => aoReceber(conta)}>
-            Receber
-          </button>
-        )}
-      </div>
-    </Modal>
   )
 }

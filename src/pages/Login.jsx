@@ -5,7 +5,8 @@
  * os usuários são criados pelo administrador na tela Equipe.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
+import { entrar } from '../lib/api/sessao.js'
 import { LOJA } from '../lib/config.js'
 
 export default function Login({ toasts }) {
@@ -13,17 +14,17 @@ export default function Login({ toasts }) {
   const [senha, setSenha] = useState('')
   const [enviando, setEnviando] = useState(false)
 
-  async function entrar(evento) {
+  async function enviar(evento) {
     evento.preventDefault()
     setEnviando(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
+    const { error } = await entrar(email.trim(), senha)
     setEnviando(false)
     if (error) toasts.erro(mensagemErro(error))
   }
 
   return (
     <div className="login">
-      <form className="login-caixa" onSubmit={entrar}>
+      <form className="login-caixa" onSubmit={enviar}>
         <div className="login-marca">
           <span className="marca-icone grande">⛽</span>
           <div>

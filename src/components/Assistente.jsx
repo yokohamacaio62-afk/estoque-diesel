@@ -9,7 +9,7 @@
  * Precisa de internet (e da chave da IA configurada no Supabase — veja o LEIA-ME V16).
  */
 import { useEffect, useRef, useState } from 'react'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import { chamarFuncao } from '../lib/supabase.js'
 import { useConexao } from '../lib/offline.js'
 import { moeda, qtd } from '../lib/formatos.js'

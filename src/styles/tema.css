@@ -1,0 +1,140 @@
+/* =====================================================================
+   tema.css — AS CORES DO SISTEMA (tema claro e tema escuro), fontes e cantos
+   =====================================================================
+   COMO MUDAR AS CORES: troque os valores em :root (tema claro) e em
+   :root[data-tema='escuro'] (tema escuro). Todos os outros arquivos desta pasta usam essas
+   variáveis (ex.: --ambar é o amarelo de destaque; --superficie é o fundo dos cartões).
+   Regra: nada de cor "#..." solta nos outros arquivos, senão o tema escuro não pega.
+   As cores das BARRAS dos gráficos ficam em components/ui/Graficos.jsx.
+   ===================================================================== */
+/* TEMA CLARO (padrão) */
+:root {
+  color-scheme: light;
+  /* fundos e linhas */
+  --fundo: #f6f6f4;           /* fundo da página */
+  --superficie: #ffffff;      /* cartões, tabelas, campos */
+  --superficie-2: #fafaf8;    /* cabeçalho de tabela, áreas sutis */
+  --superficie-hover: #f9f8f5;
+  --superficie-3: #f1efe9;    /* trilhos, código, abas */
+  --linha: #e7e5e0;
+  --linha-suave: #efede8;
+  --linha-forte: #d6d3cc;     /* borda de campos e botões */
+  /* textos */
+  --texto: #1c1d1f;
+  --texto-2: #6b6b66;         /* texto secundário */
+  --texto-rotulo: #44443f;    /* rótulo dos campos */
+  --branco: #ffffff;          /* branco de verdade (texto sobre fundo escuro) */
+  /* botão principal */
+  --primario: #1c1d1f;
+  --primario-hover: #000000;
+  --primario-texto: #ffffff;
+  /* destaque âmbar */
+  --ambar: #f2a900;
+  --ambar-escuro: #b87f00;
+  --ambar-fundo: #fff4d6;
+  --ambar-borda: #f0d998;
+  --ambar-texto: #7a5300;
+  --foco: rgba(242, 169, 0, .25);
+  /* status: cor de preenchimento (texto branco por cima), fundo claro, borda e texto */
+  --verde: #1f7a45;
+  --verde-claro: #e8f5ec;
+  --verde-borda: #b5d9c3;
+  --verde-texto: #1a6b3c;
+  --vermelho: #b42318;
+  --vermelho-claro: #fee4e2;
+  --vermelho-fundo: #fef3f2;
+  --vermelho-borda: #f1c0b9;
+  --vermelho-texto: #b42318;
+  --azul: #2f5d8a;
+  --azul-claro: #e8f0f9;
+  --azul-borda: #c9d7ea;
+  --azul-texto: #2f5d8a;
+  /* blocos escuros (resumo do Painel, dicas, prévias) */
+  --escuro: #1c1d1f;
+  --escuro-2: #26282d;
+  --escuro-3: #36393f;
+  --escuro-texto: #e9e6df;
+  --escuro-texto-2: #b9b5ad;
+  --escuro-ok: #7fd3a0;
+  --escuro-erro: #ff8f7d;
+  /* menu lateral */
+  --menu-fundo: #ffffff;
+  --menu-borda: #e7e5e0;
+  --menu-texto: #44443f;
+  --menu-hover: #f4f3ef;
+  --menu-ativo: #fff4d6;
+  --menu-ativo-texto: #5c3e00;
+  --menu-grupo: #6b6b66;
+  --menu-nome: #1c1d1f;
+  /* código da peça */
+  --codigo-fundo: #f1efe9;
+  --codigo-texto: #1c1d1f;
+  --codigo-borda: #e2dfd8;
+  /* gráficos (as cores das barras ficam em components/ui/Graficos.jsx) */
+  --graf-grade: #ecebe6;
+  --graf-eixo: #8a867e;
+  --graf-foco: #f6f5f1;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .05);
+  --raio: 8px;               /* arredondamento dos cantos */
+  --raio-grande: 12px;       /* cartões e blocos */
+  /* fontes (vêm do pacote @fontsource, carregadas no main.jsx: funcionam sem internet) */
+  --fonte: 'Inter', system-ui, sans-serif;
+  --titulo: 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* TEMA ESCURO: botão sol/lua no menu (lib/tema.js). Só troca as cores; o resto é igual. */
+:root[data-tema='escuro'] {
+  color-scheme: dark;
+  --fundo: #0e1013;
+  --superficie: #171a1f;
+  --superficie-2: #13161b;
+  --superficie-hover: #1c2027;
+  --superficie-3: #1f232a;
+  --linha: #2a2f37;
+  --linha-suave: #22262d;
+  --linha-forte: #3a404a;
+  --texto: #eceae4;
+  --texto-2: #a3a8b1;
+  --texto-rotulo: #c9ccd2;
+  --primario: #f5b300;
+  --primario-hover: #ffc633;
+  --primario-texto: #111317;
+  --ambar: #f5b300;
+  --ambar-escuro: #f5b300;
+  --ambar-fundo: #2a2410;
+  --ambar-borda: #4a3d12;
+  --ambar-texto: #f5c542;
+  --foco: rgba(245, 179, 0, .3);
+  --verde: #1f8a4c;
+  --verde-claro: #12301f;
+  --verde-borda: #1f5c3a;
+  --verde-texto: #4ade80;
+  --vermelho: #c8361d;
+  --vermelho-claro: #3a1915;
+  --vermelho-fundo: #2a1614;
+  --vermelho-borda: #6b2a22;
+  --vermelho-texto: #ff8a7a;
+  --azul: #3b74ad;
+  --azul-claro: #14263a;
+  --azul-borda: #2b4a6b;
+  --azul-texto: #8cbcf0;
+  --escuro: #1f232a;
+  --escuro-2: #262b33;
+  --escuro-3: #353b45;
+  --menu-fundo: #0a0b0d;
+  --menu-borda: #1f232a;
+  --menu-texto: #c9ccd2;
+  --menu-hover: #15181d;
+  --menu-ativo: #2a2410;
+  --menu-ativo-texto: #f5b300;
+  --menu-grupo: #8b919b;
+  --menu-nome: #eceae4;
+  --codigo-fundo: #1f1a0b;
+  --codigo-texto: #f5b300;
+  --codigo-borda: #4a3d12;
+  --graf-grade: #2a2f37;
+  --graf-eixo: #6b717c;
+  --graf-foco: #1c2027;
+  --sombra: none;
+}

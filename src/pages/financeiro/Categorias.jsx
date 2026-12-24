@@ -4,23 +4,21 @@
  * CATEGORIAS DE DESPESA (tabela despesa_categorias): criar e ativar/desativar.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
+import { ativarCategoria, criarCategoria } from '../../lib/api/financeiro.js'
 
 export function Categorias({ categorias, toasts, aoFechar, recarregar }) {
   const [nome, setNome] = useState('')
   async function adicionar(evento) {
     evento.preventDefault()
-    const { error } = await supabase.from('despesa_categorias').insert({ nome: nome.trim() })
+    const { error } = await criarCategoria(nome.trim())
     if (error) return toasts.erro(error.code === '23505' ? 'Essa categoria já existe.' : mensagemErro(error))
     setNome('')
     recarregar()
   }
   async function alternar(categoria) {
-    const { error } = await supabase
-      .from('despesa_categorias')
-      .update({ ativo: !categoria.ativo })
-      .eq('id', categoria.id)
+    const { error } = await ativarCategoria(categoria.id, !categoria.ativo)
     if (error) return toasts.erro(mensagemErro(error))
     recarregar()
   }

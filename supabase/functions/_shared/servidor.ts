@@ -7,26 +7,58 @@
 //  em cada função no `functions deploy` (veja GUIA-DO-CODIGO).
 // =====================================================================
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0'
+import { SITE, origemPermitida } from './regras.ts'
 
-/** Cabeçalhos que deixam o site (outro endereço) chamar a função. */
-export const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+export { problemaNaSenha } from './regras.ts'
+
+// ---------------------------------------------------------------------
+//  CORS: só o site da loja (e o computador de quem programa) pode chamar
+//  as funções pelo navegador. Outros endereços extras podem ser liberados
+//  no segredo ORIGENS_PERMITIDAS (separados por vírgula).
+// ---------------------------------------------------------------------
+function origensExtras(): string[] {
+  return (Deno.env.get('ORIGENS_PERMITIDAS') ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean)
 }
 
-/** Resposta em JSON, com os cabeçalhos de CORS. */
+/** Cabeçalhos de CORS para quem chamou (endereço não permitido recebe o do site, e o navegador bloqueia). */
+export function cabecalhosCors(origem: string | null): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': origemPermitida(origem, origensExtras()) ? origem! : SITE,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  }
+}
+
+/** Resposta em JSON (os cabeçalhos de CORS são postos pelo servir()). */
 export const responder = (status: number, corpo: unknown) =>
-  new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+  new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
 /**
- * Responde ao "pré-voo" do navegador (OPTIONS) e recusa o que não for POST.
- * Devolve a resposta pronta, ou null se a chamada pode seguir.
+ * Liga a função: responde ao "pré-voo" do navegador (OPTIONS), recusa o que não for POST,
+ * põe os cabeçalhos de CORS em toda resposta e, se der um erro inesperado, responde
+ * "Erro no servidor" (o detalhe técnico fica só no log do Supabase, não vai para a tela).
  */
-export function conferirMetodo(req: Request): Response | null {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  if (req.method !== 'POST') return responder(405, { erro: 'Método não permitido.' })
-  return null
+export function servir(tratar: (req: Request) => Promise<Response>) {
+  Deno.serve(async (req) => {
+    const cors = cabecalhosCors(req.headers.get('Origin'))
+    if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+    let resposta: Response
+    if (req.method !== 'POST') resposta = responder(405, { erro: 'Método não permitido.' })
+    else {
+      try {
+        resposta = await tratar(req)
+      } catch (erro) {
+        console.error('erro inesperado', erro)
+        resposta = responder(500, { erro: 'Erro no servidor. Tente de novo em instantes.' })
+      }
+    }
+    for (const [nome, valor] of Object.entries(cors)) resposta.headers.set(nome, valor)
+    return resposta
+  })
 }
 
 /** Chave secreta do servidor: a nova (sb_secret_...) ou, se não houver, a antiga service_role. */
@@ -67,11 +99,43 @@ export async function conferirUsuario(
     .eq('id', quem.user.id)
     .maybeSingle()
   if (soAdmin) {
-    if (erroPerfil) return responder(500, { erro: 'Erro ao conferir permissão: ' + erroPerfil.message })
+    if (erroPerfil) {
+      console.error('perfil', erroPerfil.message)
+      return responder(500, { erro: 'Erro ao conferir permissão. Tente de novo.' })
+    }
     if (!perfil || !perfil.ativo || perfil.papel !== 'admin')
       return responder(403, { erro: 'Só administradores podem fazer isso.' })
   } else if (!perfil?.ativo) {
     return responder(403, { erro: 'Usuário sem acesso.' })
   }
   return { id: quem.user.id }
+}
+
+/**
+ * LIMITE DE USO das funções que custam dinheiro (consulta de placa, IA): cada usuário pode usar
+ * no máximo `porHora` vezes por hora e `porDia` vezes por dia. Se uma senha vazar, quem a roubou
+ * não consegue gastar os créditos da loja. A conta é feita no banco (public.consumir_cota, V24).
+ * Devolve a resposta de recusa (429) ou null se pode seguir.
+ */
+export async function conferirLimite(
+  admin: SupabaseClient,
+  usuarioId: string,
+  funcao: string,
+  { porHora, porDia }: { porHora: number; porDia: number },
+): Promise<Response | null> {
+  const { data: liberado, error } = await admin.rpc('consumir_cota', {
+    p_usuario: usuarioId,
+    p_funcao: funcao,
+    p_max_hora: porHora,
+    p_max_dia: porDia,
+  })
+  if (error) {
+    console.error('consumir_cota', error.message)
+    return responder(500, { erro: 'Falta atualizar o banco (migração V24). Avise o administrador.' })
+  }
+  if (!liberado)
+    return responder(429, {
+      erro: `Limite de uso atingido (${porHora} por hora / ${porDia} por dia). Tente mais tarde ou fale com o administrador.`,
+    })
+  return null
 }

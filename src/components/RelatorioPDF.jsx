@@ -6,8 +6,8 @@
  * baixarRelatorio() também é usado direto pelo atalho "relatório da semana" do Painel.
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
-import EscolhaPeriodo from './EscolhaPeriodo.jsx'
+import Modal from './ui/Modal.jsx'
+import EscolhaPeriodo from './ui/EscolhaPeriodo.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { hojeISO, somarDias } from '../lib/datas.js'
 import { semanaDe } from '../lib/contas.js'

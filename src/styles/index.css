@@ -1,0 +1,16 @@
+/* =====================================================================
+   APARÊNCIA DO SISTEMA — um arquivo por assunto, nesta ordem (a ordem importa:
+   quando duas regras valem para a mesma coisa, ganha a que vem depois).
+   - tema.css ........ cores (claro e escuro), fontes e cantos  ← para mudar cores, é aqui
+   - base.css ........ página, títulos, código
+   - layout.css ...... menu lateral e conteúdo
+   - componentes.css . botões, campos, tabelas, cartões, janelas, abas, avisos
+   - celular.css ..... tablet e celular
+   - telas.css ....... o que é de uma tela só (balcão, pedidos, financeiro…)
+   ===================================================================== */
+@import './tema.css';
+@import './base.css';
+@import './layout.css';
+@import './componentes.css';
+@import './celular.css';
+@import './telas.css';

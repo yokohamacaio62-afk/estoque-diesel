@@ -9,6 +9,7 @@ import {
   argumentosVenda,
   formaExigeCliente,
   useCarrinho,
+  vendaProvisoria,
 } from '../pages/balcao/carrinho.js'
 
 const filtro = { id: 1, codigo: 'FO-950', descricao: 'Filtro de óleo', preco_venda: 69.9, estoque: 14 }
@@ -207,5 +208,37 @@ describe('useCarrinho', () => {
     expect(result.current.porId[2]).toBe(pastilha)
     act(() => result.current.limpar())
     expect(result.current.itens).toEqual([])
+  })
+})
+
+describe('venda feita sem internet (vendaProvisoria)', () => {
+  it('monta a venda no mesmo formato do banco, com número provisório e preço com 2 casas', () => {
+    const linhas = [{ q: 2, pr: 10.555, produto: { codigo: 'FO-1', descricao: 'Filtro', unidade: 'UN' } }]
+    const venda = vendaProvisoria({
+      numero: 'OFF-3F2A',
+      feitoEm: '2026-12-19T10:00:00.000Z',
+      args: { p_desconto: 1, p_vencimento: null, p_observacao: 'balcão' },
+      linhas,
+      subtotal: 21.11,
+      total: 20.11,
+      forma: 'dinheiro',
+      banco: null,
+      cliente: null,
+      veiculo: null,
+      vendedor: 'Caio',
+    })
+    expect(venda).toMatchObject({
+      id: 'OFF-3F2A',
+      offline: true,
+      status: 'concluida',
+      desconto: 1,
+      total: 20.11,
+      forma_pagamento: 'dinheiro',
+      observacao: 'balcão',
+      vendedor: { nome: 'Caio' },
+    })
+    expect(venda.venda_itens).toEqual([
+      { quantidade: 2, preco_unitario: 10.56, produtos: { codigo: 'FO-1', descricao: 'Filtro', unidade: 'UN' } },
+    ])
   })
 })

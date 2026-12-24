@@ -32,6 +32,24 @@ export default [
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
+  {
+    // Telas e componentes não falam direto com o banco: as consultas ficam em src/lib/api/ (ver GUIA-DO-CODIGO).
+    files: ['src/App.jsx', 'src/pages/**', 'src/components/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: 'lib/supabase\\.js$',
+              importNames: ['supabase', 'buscarTudo'],
+              message: 'Coloque a consulta numa função de src/lib/api/ e chame a função aqui.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   { files: ['public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
   {
     files: ['src/testes/**', 'e2e/**', 'scripts/**', '*.config.js'],

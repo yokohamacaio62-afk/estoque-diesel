@@ -1,7 +1,7 @@
 /*
  * bancos.js
  * =========
- * Ajudantes dos BANCOS usados em mais de uma tela (a tela de bancos fica em pages/Bancos.jsx).
+ * Ajudantes dos BANCOS usados em mais de uma tela (a tela de bancos fica em pages/bancos/).
  * - useBancos(): bancos ativos para escolher no Pix (Balcão, Contas a receber, Pedidos)
  * - carregarSaldos(): saldo atual de cada banco (saldo inicial + extrato depois da data do saldo inicial)
  * - useEscolhaDeBanco(): para as janelas de pagamento (despesa, pedido, boleto): bancos, banco escolhido e saldos

@@ -5,12 +5,14 @@
  * vendeu nos últimos 30/60/90 dias (useVendasRecentes) para ajudar na quantidade.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import { moeda, qtd, lerNumero, plural } from '../../lib/formatos.js'
 import { estoqueBaixo } from '../../lib/regras.js'
 import { sugestaoQtd } from './comum.js'
+import { alterarPedido, apagarItensDoPedido, criarPedido, inserirItensDoPedido } from '../../lib/api/pedidos.js'
+import { itensVendidosDesde } from '../../lib/api/vendas.js'
 
 // Quanto foi vendido de cada peça nos últimos 30, 60 e 90 dias (só vendas concluídas).
 // Os períodos são acumulados: "60 dias" inclui os últimos 30.
@@ -20,13 +22,7 @@ function useVendasRecentes(toasts) {
     let ativo = true
     const agora = Date.now()
     const desde = (d) => new Date(agora - d * 864e5).toISOString()
-    buscarTudo(() =>
-      supabase
-        .from('venda_itens')
-        .select('produto_id, quantidade, vendas!inner(criado_em, status)')
-        .eq('vendas.status', 'concluida')
-        .gte('vendas.criado_em', desde(90)),
-    )
+    itensVendidosDesde(desde(90))
       .then((linhas) => {
         if (!ativo) return
         const lim30 = agora - 30 * 864e5,
@@ -113,23 +109,22 @@ export function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas
     try {
       let id = pedido?.id
       if (id) {
-        const atualizado = await supabase
-          .from('pedidos_compra')
-          .update({ fornecedor_id: Number(fornecedorId), observacao: observacao.trim() || null })
-          .eq('id', id)
+        const atualizado = await alterarPedido(id, {
+          fornecedor_id: Number(fornecedorId),
+          observacao: observacao.trim() || null,
+        })
         if (atualizado.error) throw atualizado.error
-        const resposta = await supabase.from('pedido_itens').delete().eq('pedido_id', id)
+        const resposta = await apagarItensDoPedido(id)
         if (resposta.error) throw resposta.error
       } else {
-        const resposta = await supabase
-          .from('pedidos_compra')
-          .insert({ fornecedor_id: Number(fornecedorId), observacao: observacao.trim() || null })
-          .select('id')
-          .single()
+        const resposta = await criarPedido({
+          fornecedor_id: Number(fornecedorId),
+          observacao: observacao.trim() || null,
+        })
         if (resposta.error) throw resposta.error
         id = resposta.data.id
       }
-      const inseridos = await supabase.from('pedido_itens').insert(linhas.map((l) => ({ ...l, pedido_id: id })))
+      const inseridos = await inserirItensDoPedido(linhas.map((l) => ({ ...l, pedido_id: id })))
       if (inseridos.error) throw inseridos.error
       toasts.ok(`Pedido #${id} salvo.`)
       aoSalvar()

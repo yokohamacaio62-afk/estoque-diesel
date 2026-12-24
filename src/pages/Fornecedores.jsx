@@ -7,13 +7,15 @@
  *   endereço completo pela Receita (components/CampoCNPJ.jsx). O CEP também busca a rua (CamposEndereco.jsx).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../lib/supabase.js'
-import Modal from '../components/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
+import Modal from '../components/ui/Modal.jsx'
 import CampoCNPJ from '../components/CampoCNPJ.jsx'
 import CamposEndereco from '../components/CamposEndereco.jsx'
 import { moeda, qtd, textoOuNulo } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { linkWhatsApp, limparCEP, formatarCEP } from '../lib/documentos.js'
+import { alterarFornecedor, criarFornecedor, excluirFornecedor, listarFornecedores } from '../lib/api/fornecedores.js'
+import { listarVinculosPecaFornecedor } from '../lib/api/pecas.js'
 
 export default function Fornecedores({ toasts, produtos }) {
   const [lista, setLista] = useState(null)
@@ -24,8 +26,8 @@ export default function Fornecedores({ toasts, produtos }) {
   const carregar = useCallback(async () => {
     try {
       const [fornecedoresLista, vinculosLista] = await Promise.all([
-        buscarTudo(() => supabase.from('fornecedores').select('*').order('nome')),
-        buscarTudo(() => supabase.from('produto_fornecedores').select('*')),
+        listarFornecedores(),
+        listarVinculosPecaFornecedor(),
       ])
       setLista(fornecedoresLista)
       setVinculos(vinculosLista)
@@ -211,9 +213,7 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
       bairro: textoOuNulo(formulario.bairro),
       uf: textoOuNulo(formulario.uf),
     }
-    const { error } = novo
-      ? await supabase.from('fornecedores').insert(dados)
-      : await supabase.from('fornecedores').update(dados).eq('id', fornecedor.id)
+    const { error } = novo ? await criarFornecedor(dados) : await alterarFornecedor(fornecedor.id, dados)
     setSalvando(false)
     if (error)
       return toasts.erro(
@@ -227,7 +227,7 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
 
   async function excluir() {
     if (!confirm(`Excluir ${fornecedor.nome}? Os vínculos com peças também serão removidos.`)) return
-    const { error } = await supabase.from('fornecedores').delete().eq('id', fornecedor.id)
+    const { error } = await excluirFornecedor(fornecedor.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Fornecedor excluído.')
     aoSalvar()

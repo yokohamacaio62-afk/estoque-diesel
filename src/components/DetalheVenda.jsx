@@ -2,25 +2,19 @@
  * DetalheVenda.jsx
  * ================
  * DETALHE DE UMA VENDA e o RECIBO (não fiscal). Usado no Balcão e na tela de Clientes.
- * - SELECT_VENDA: o que buscar de uma venda (cliente, veículo, vendedor, banco e itens).
  * - DetalheVenda: itens, totais, reimprimir e cancelar (só admin: as peças voltam ao estoque).
  * - imprimirRecibo(): textos da loja vêm de lib/config.js; largura do papel: max-width:78mm no css.
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
-import Modal from './Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
+import Modal from './ui/Modal.jsx'
 import { LOJA } from '../lib/config.js'
 import { moeda, qtd } from '../lib/formatos.js'
 import { quando, dataCurta } from '../lib/datas.js'
 import { escHTML, imprimirHTML } from '../lib/arquivos.js'
 import { enderecoCliente } from '../lib/documentos.js'
 import { nomePagamento } from '../lib/regras.js'
-
-export const SELECT_VENDA =
-  '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
-  'veiculos(placa, marca, modelo, chassi, serie_motor), ' +
-  'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +
-  'venda_itens(id, quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao, unidade))'
+import { cancelarVenda } from '../lib/api/vendas.js'
 
 export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
   const [cancelando, setCancelando] = useState(false)
@@ -34,7 +28,7 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
     const motivo = prompt('Motivo do cancelamento (as peças voltam para o estoque):')
     if (motivo === null) return
     setCancelando(true)
-    const { error } = await supabase.rpc('cancelar_venda', { p_venda_id: venda.id, p_motivo: motivo })
+    const { error } = await cancelarVenda(venda.id, motivo)
     setCancelando(false)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(`Venda #${venda.id} cancelada. Peças devolvidas ao estoque.`)

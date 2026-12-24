@@ -6,14 +6,12 @@
 //  Publicar (Supabase CLI; ele junta também a pasta ../_shared):
 //    npx supabase functions deploy gerenciar-equipe --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
+import { clienteAdmin, problemaNaSenha, conferirUsuario, responder, servir } from '../_shared/servidor.ts'
 
 const emailValido = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
+const SENHA_RECUSADA = 'O Supabase recusou a senha. Use pelo menos 8 caracteres, com letras e números.'
 
-Deno.serve(async (req) => {
-  const recusa = conferirMetodo(req)
-  if (recusa) return recusa
-
+servir(async (req) => {
   const admin = clienteAdmin()
 
   // 1) Quem está chamando? Tem que ser administrador ativo.
@@ -33,11 +31,14 @@ Deno.serve(async (req) => {
       .trim()
       .toLowerCase()
     const senha = String(corpo.senha ?? '')
-    const nome = String(corpo.nome ?? '').trim()
+    const nome = String(corpo.nome ?? '')
+      .trim()
+      .slice(0, 100)
     const papel = corpo.papel === 'admin' ? 'admin' : 'funcionario'
 
-    if (!emailValido(email)) return responder(400, { erro: 'E-mail inválido.' })
-    if (senha.length < 6) return responder(400, { erro: 'A senha precisa ter pelo menos 6 caracteres.' })
+    if (!emailValido(email) || email.length > 254) return responder(400, { erro: 'E-mail inválido.' })
+    const problema = problemaNaSenha(senha)
+    if (problema) return responder(400, { erro: problema })
 
     const { data: novo, error } = await admin.auth.admin.createUser({
       email,
@@ -49,8 +50,9 @@ Deno.serve(async (req) => {
       const mensagem = error?.message ?? 'Erro desconhecido.'
       if (/already|registered|exists/i.test(mensagem))
         return responder(400, { erro: 'Já existe um usuário com esse e-mail.' })
-      if (/password/i.test(mensagem)) return responder(400, { erro: 'Senha não aceita: ' + mensagem })
-      return responder(400, { erro: mensagem })
+      if (/password/i.test(mensagem)) return responder(400, { erro: SENHA_RECUSADA })
+      console.error('createUser', mensagem)
+      return responder(400, { erro: 'Não foi possível criar o usuário. Confira o e-mail e tente de novo.' })
     }
 
     // Quem foi criado pelo admin já entra ativo.
@@ -58,8 +60,10 @@ Deno.serve(async (req) => {
       .from('perfis')
       .update({ ativo: true, papel, nome: nome || email.split('@')[0] })
       .eq('id', novo.user.id)
-    if (erroAtivar)
-      return responder(500, { erro: 'Usuário criado, mas não foi possível ativar: ' + erroAtivar.message })
+    if (erroAtivar) {
+      console.error('ativar', erroAtivar.message)
+      return responder(500, { erro: 'Usuário criado, mas não foi possível ativar. Ative pela lista da Equipe.' })
+    }
 
     return responder(200, { ok: true, id: novo.user.id })
   }
@@ -69,13 +73,17 @@ Deno.serve(async (req) => {
     const id = String(corpo.id ?? '')
     const senha = String(corpo.senha ?? '')
     if (!id) return responder(400, { erro: 'Usuário não informado.' })
-    if (senha.length < 6) return responder(400, { erro: 'A senha precisa ter pelo menos 6 caracteres.' })
+    const problema = problemaNaSenha(senha)
+    if (problema) return responder(400, { erro: problema })
 
     const { data: alvo } = await admin.from('perfis').select('id').eq('id', id).maybeSingle()
     if (!alvo) return responder(404, { erro: 'Usuário não encontrado.' })
 
     const { error } = await admin.auth.admin.updateUserById(id, { password: senha })
-    if (error) return responder(400, { erro: 'Senha não aceita: ' + error.message })
+    if (error) {
+      console.error('updateUserById', error.message)
+      return responder(400, { erro: SENHA_RECUSADA })
+    }
     return responder(200, { ok: true })
   }
 

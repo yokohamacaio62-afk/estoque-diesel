@@ -8,22 +8,20 @@
 //  - A chave da API fica só aqui no servidor (segredo ANTHROPIC_API_KEY).
 //  - Só usuários logados e ativos podem usar. Não envia custo para a IA.
 //  - Limites para não gastar à toa: pergunta até 600 letras, últimas 6 mensagens,
-//    no máximo 3 buscas por pergunta e resposta curta.
+//    no máximo 3 buscas por pergunta, resposta curta e LIMITE de perguntas por usuário.
 //
 //  Publicar (precisa do Supabase CLI, veja o LEIA-ME V16; ele junta também a pasta ../_shared):
 //    npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --remote=SEU_PROJETO
 //    npx supabase functions deploy assistente --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
+import { clienteAdmin, conferirLimite, conferirUsuario, responder, servir } from '../_shared/servidor.ts'
 import { conversar, prepararConversa, type ChamarIA, type Buscar, type Mensagem } from './logica.ts'
 
+const LIMITE = { porHora: 40, porDia: 200 } // perguntas por usuário (protege o crédito da IA)
 const MODELO = 'claude-haiku-5-5' // rápido e barato; troque aqui se quiser outro
 const API = 'https://api.anthropic.com/v1/messages'
 
-Deno.serve(async (req) => {
-  const recusa = conferirMetodo(req)
-  if (recusa) return recusa
-
+servir(async (req) => {
   const chaveIA = Deno.env.get('ANTHROPIC_API_KEY')
   if (!chaveIA)
     return responder(500, {
@@ -45,6 +43,9 @@ Deno.serve(async (req) => {
   }
   const conversa = prepararConversa(corpo.mensagens)
   if (!conversa) return responder(400, { erro: 'Escreva a pergunta.' })
+
+  const limite = await conferirLimite(admin, usuario.id, 'assistente', LIMITE)
+  if (limite) return limite
 
   // 3) IA + busca no estoque
   const chamarIA: ChamarIA = async (req) => {

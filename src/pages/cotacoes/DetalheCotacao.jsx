@@ -5,13 +5,14 @@
  * "Não virou venda" (MotivoPerda pede o motivo).
  */
 import { useMemo, useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import { numeroProvisorio } from '../../lib/offline.js'
 import { moeda, qtd, plural } from '../../lib/formatos.js'
 import { quando } from '../../lib/datas.js'
 import { linkWhatsApp } from '../../lib/documentos.js'
 import { MOTIVOS_PERDA, nomeCliente, Situacao, Margem, paraMostrar, textoCotacao, imprimirCotacao } from './comum.jsx'
+import { alterarCotacao, excluirCotacao } from '../../lib/api/cotacoes.js'
 
 export function DetalheCotacao({ cotacao, admin, produtos, toasts, aoFechar, aoEditar, aoVender, aoMudar }) {
   const [perdendo, setPerdendo] = useState(false)
@@ -23,7 +24,7 @@ export function DetalheCotacao({ cotacao, admin, produtos, toasts, aoFechar, aoE
   const telefone = cotacao.contato_telefone || cotacao.clientes?.telefone
 
   async function mudar(dados, mensagemOk) {
-    const { error } = await supabase.from('cotacoes').update(dados).eq('id', cotacao.id)
+    const { error } = await alterarCotacao(cotacao.id, dados)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(mensagemOk)
     aoMudar()
@@ -31,7 +32,7 @@ export function DetalheCotacao({ cotacao, admin, produtos, toasts, aoFechar, aoE
 
   async function excluir() {
     if (!confirm(`Excluir o orçamento #${cotacao.id}?`)) return
-    const { error } = await supabase.from('cotacoes').delete().eq('id', cotacao.id)
+    const { error } = await excluirCotacao(cotacao.id)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok('Orçamento excluído.')
     aoFechar()

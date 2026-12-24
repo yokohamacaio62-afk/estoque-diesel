@@ -1,7 +1,7 @@
 /*
  * tema.js
  * =======
- * TEMA CLARO / ESCURO. As cores de cada tema ficam no styles.css (:root e :root[data-tema='escuro']);
+ * TEMA CLARO / ESCURO. As cores de cada tema ficam em styles/tema.css (:root e :root[data-tema='escuro']);
  * aqui só se decide qual vale, colocando data-tema="claro" ou "escuro" no <html>.
  * - Sem escolha salva: segue o Windows / celular (modo escuro do sistema) e acompanha se ele mudar.
  * - Botão sol/lua no menu: salva a escolha NESTE computador (localStorage), cada computador tem a sua.

@@ -8,7 +8,10 @@
 //  Publicar (Supabase CLI; ele junta também a pasta ../_shared):
 //    npx supabase functions deploy consulta-placa --no-verify-jwt --use-api --remote=SEU_PROJETO
 // =====================================================================
-import { clienteAdmin, conferirMetodo, conferirUsuario, responder } from '../_shared/servidor.ts'
+import { clienteAdmin, conferirLimite, conferirUsuario, responder, servir } from '../_shared/servidor.ts'
+
+// Limite por usuário (só conta consulta paga; placa já guardada no banco não conta)
+const LIMITE = { porHora: 20, porDia: 100 }
 
 const API = 'https://consultadeplaca.net/api/v1/lookups'
 
@@ -35,10 +38,7 @@ function normalizar(valor: any) {
   }
 }
 
-Deno.serve(async (req) => {
-  const recusa = conferirMetodo(req)
-  if (recusa) return recusa
-
+servir(async (req) => {
   const admin = clienteAdmin()
 
   // 1) Usuário logado e ativo?
@@ -76,6 +76,10 @@ Deno.serve(async (req) => {
       erro: 'A consulta de placa ainda não foi configurada: falta o segredo CONSULTA_PLACA_API_KEY no Supabase.',
     })
   }
+
+  // 4b) Limite de uso por usuário (protege o saldo se uma senha vazar)
+  const limite = await conferirLimite(admin, usuario.id, 'consulta-placa', LIMITE)
+  if (limite) return limite
 
   const controle = new AbortController()
   const tempo = setTimeout(() => controle.abort(), 30000)

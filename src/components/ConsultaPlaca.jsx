@@ -9,12 +9,13 @@
  * - termoBuscaModelo(): transforma o modelo em texto de busca de peças ("SPRINTER 515 CDI" → "sprinter 515").
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
-import { supabase, chamarFuncao, mensagemErro } from '../lib/supabase.js'
-import { mensagemPlaca } from './ClienteForm.jsx'
+import Modal from './ui/Modal.jsx'
+import { chamarFuncao, mensagemErro } from '../lib/supabase.js'
+import { mensagemPlaca } from './BotaoPlaca.jsx'
 import { moeda } from '../lib/formatos.js'
 import { quando } from '../lib/datas.js'
 import { limparPlaca, placaValida, formatarPlaca } from '../lib/documentos.js'
+import { buscarVeiculoPelaPlaca, completarVeiculo, criarVeiculoDaPlaca } from '../lib/api/clientes.js'
 
 // Texto curto do modelo para buscar peças: "SPRINTER 515 CDI" → "sprinter 515"
 export const termoBuscaModelo = (veiculo) =>
@@ -43,11 +44,7 @@ export default function ConsultaPlaca({ placaInicial = '', toasts, aoFechar, aoU
     setCarregando(true)
     setLocal(null)
     setResultado(null)
-    const { data } = await supabase
-      .from('veiculos')
-      .select('*, clientes(id, nome)')
-      .ilike('placa', placaLimpa)
-      .maybeSingle()
+    const { data } = await buscarVeiculoPelaPlaca(placaLimpa)
     setLocal(data || null)
     try {
       setResultado(await chamarFuncao('consulta-placa', { placa: placaLimpa }))
@@ -88,20 +85,11 @@ export default function ConsultaPlaca({ placaInicial = '', toasts, aoFechar, aoU
         // completa só o que está vazio no cadastro
         const faltando = Object.fromEntries(Object.entries(dados).filter(([k, valor]) => valor && !local[k]))
         if (Object.keys(faltando).length) {
-          const resposta = await supabase
-            .from('veiculos')
-            .update(faltando)
-            .eq('id', local.id)
-            .select('*, clientes(id, nome)')
-            .single()
+          const resposta = await completarVeiculo(local.id, faltando)
           if (!resposta.error) veiculo = resposta.data
         }
       } else {
-        const resposta = await supabase
-          .from('veiculos')
-          .insert({ placa: limparPlaca(placa), ...dados })
-          .select('*, clientes(id, nome)')
-          .single()
+        const resposta = await criarVeiculoDaPlaca({ placa: limparPlaca(placa), ...dados })
         if (resposta.error) throw resposta.error
         veiculo = resposta.data
         toasts.ok('Veículo cadastrado.')

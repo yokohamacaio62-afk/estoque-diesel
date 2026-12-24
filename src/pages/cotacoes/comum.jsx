@@ -13,11 +13,6 @@ import { quando } from '../../lib/datas.js'
 import { escHTML, imprimirHTML } from '../../lib/arquivos.js'
 import { enderecoCliente } from '../../lib/documentos.js'
 
-export const SELECT_COTACAO =
-  '*, clientes(id, nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
-  'veiculos(id, placa, marca, modelo, versao, ano, chassi, serie_motor), ' +
-  'vendedor:perfis(nome), cotacao_itens(*)'
-
 export const MOTIVOS_PERDA = [
   'Preço alto',
   'Não tinha a peça',

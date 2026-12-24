@@ -6,7 +6,7 @@
  * O total (valor + juros) sai do saldo do banco e aparece no extrato. Função do banco: pagar_despesa() (v22).
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import OpcoesBancos from './OpcoesBancos.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { moeda, lerDinheiro } from '../lib/formatos.js'

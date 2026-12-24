@@ -11,7 +11,7 @@
  */
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import Modal from './Modal.jsx'
+import Modal from './ui/Modal.jsx'
 import { useConexao, sincronizar, tentarDeNovo, descartar, testarConexao } from '../lib/offline.js'
 import { moeda } from '../lib/formatos.js'
 import { quando } from '../lib/datas.js'

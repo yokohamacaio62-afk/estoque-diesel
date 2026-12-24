@@ -85,12 +85,14 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 ├── e2e/              # Testes das telas (Playwright) + Supabase falso com dados de exemplo
 ├── docs/             # Imagens do README
 ├── src/
-│   ├── pages/        # As telas; as grandes têm pasta (balcao/, cotacoes/, pedidos/, financeiro/)
-│   ├── components/   # Busca de peça, formulários, gráficos, assistente, status de conexão...
-│   ├── lib/          # Lógica: conexão, dados da loja, formatos, datas, documentos (CEP, CNPJ), modo offline, sincronização, PDF, Excel, bancos
+│   ├── pages/        # As telas; as grandes têm pasta (balcao/, cotacoes/, pedidos/, financeiro/, clientes/, bancos/…)
+│   ├── components/   # Busca de peça, formulários, assistente, status de conexão... (ui/: janela, avisos, gráficos)
+│   ├── styles/       # Aparência: tema.css (cores claro e escuro), componentes, telas
+│   ├── lib/          # Lógica: conexão, dados da loja, formatos, datas, documentos (CEP, CNPJ), modo offline, sincronização, PDF, Excel, bancos, tema
+│   │   └── api/      # Todas as consultas ao banco, uma função por consulta
 │   └── testes/       # Testes automáticos do front (npm test)
 └── supabase/
-    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v23
+    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v24
     ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)
     └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa, assistente (IA)
 ```
@@ -109,7 +111,7 @@ npm install
 **2. Criar o banco** (crie um projeto em [supabase.com](https://supabase.com) e copie o *Project ID*)
 ```bash
 npx supabase login
-npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v23)
+npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v24)
 ```
 
 **Só para ver funcionando (sem banco):** `npm run demo` abre o sistema com dados de exemplo; entre com qualquer e-mail e senha.

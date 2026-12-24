@@ -10,16 +10,16 @@
  * A CONTA (total, desconto, troco, limite de crédito) fica em carrinho.js, com testes próprios.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
+import { mensagemErro } from '../../lib/supabase.js'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
-import Modal from '../../components/Modal.jsx'
+import Modal from '../../components/ui/Modal.jsx'
 import OpcoesBancos from '../../components/OpcoesBancos.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import Assistente from '../../components/Assistente.jsx'
-import { moeda, qtd, plural } from '../../lib/formatos.js'
+import { moeda, plural } from '../../lib/formatos.js'
 import { FORMAS_PAGAMENTO, nomePagamento } from '../../lib/regras.js'
-import { hojeISO, somarDias, dataCurta } from '../../lib/datas.js'
+import { hojeISO, somarDias } from '../../lib/datas.js'
 import { useBancos } from '../../lib/bancos.js'
 import {
   useConexao,
@@ -30,7 +30,10 @@ import {
   novoId,
   numeroProvisorio,
 } from '../../lib/offline.js'
-import { SELECT_VENDA, imprimirRecibo } from '../../components/DetalheVenda.jsx'
+
+import { contasAbertasDoCliente, creditoDoCliente } from '../../lib/api/clientes.js'
+import { alterarCotacao } from '../../lib/api/cotacoes.js'
+import { buscarVenda, registrarVenda } from '../../lib/api/vendas.js'
 import {
   useCarrinho,
   calcularCarrinho,
@@ -38,7 +41,12 @@ import {
   itensDaCotacao,
   argumentosVenda,
   formaExigeCliente,
+  vendaProvisoria,
 } from './carrinho.js'
+import TabelaCarrinho from './TabelaCarrinho.jsx'
+import VeiculoDaVenda from './VeiculoDaVenda.jsx'
+import CreditoDaVenda from './CreditoDaVenda.jsx'
+import VendaConcluida from './VendaConcluida.jsx'
 
 export function NovaVenda({
   produtos,
@@ -122,8 +130,8 @@ export function NovaVenda({
     }
     ;(async () => {
       const [clienteResp, contasResp] = await Promise.all([
-        supabase.from('clientes').select('prazo_liberado, prazo_dias, limite_credito').eq('id', clienteId).single(),
-        supabase.from('contas_receber').select('valor, valor_pago').eq('cliente_id', clienteId).eq('status', 'aberta'),
+        creditoDoCliente(clienteId),
+        contasAbertasDoCliente(clienteId, 'valor, valor_pago'),
       ])
       if (!ativo) return
       if (clienteResp.error && ehErroDeRede(clienteResp.error)) return semConferir()
@@ -149,6 +157,16 @@ export function NovaVenda({
     vencimento,
     hoje: hojeISO(),
   })
+
+  // depois de finalizar: carrinho, cliente, desconto, observação e troco voltam ao começo
+  const limparVenda = useCallback(() => {
+    setItens([])
+    setClienteEscolhido({ cliente: null, veiculo: null })
+    setDescontoTxt('')
+    setObservacao('')
+    setRecebido('')
+    setForma('dinheiro')
+  }, [setItens])
 
   const finalizar = useCallback(async () => {
     if (!podeFinalizar) return
@@ -177,7 +195,7 @@ export function NovaVenda({
     let id = null,
       error = null
     if (estaOnline() && !depende) {
-      const resposta = await supabase.rpc('registrar_venda', { ...args, p_id_offline: idOff })
+      const resposta = await registrarVenda({ ...args, p_id_offline: idOff })
       id = resposta.data
       error = resposta.error
     }
@@ -203,61 +221,43 @@ export function NovaVenda({
       toasts.ok(
         `Sem internet: venda ${numeroProvisorio(idOff)} guardada neste computador · ${moeda(total)}. Ela sobe sozinha quando a internet voltar.`,
       )
-      setVendaFeita({
-        id: numeroProvisorio(idOff),
-        offline: true,
-        criado_em: feitoEm,
-        status: 'concluida',
-        subtotal,
-        desconto: args.p_desconto,
-        total,
-        forma_pagamento: forma,
-        vencimento: args.p_vencimento,
-        observacao: args.p_observacao,
-        banco: forma === 'pix' ? bancos.find((b) => String(b.id) === String(bancoId)) || null : null,
-        clientes: clienteEscolhido.cliente,
-        veiculos: clienteEscolhido.veiculo,
-        vendedor: { nome: perfil.nome },
-        venda_itens: linhas.map((linha) => ({
-          quantidade: linha.q,
-          preco_unitario: Math.round(linha.pr * 100) / 100,
-          produtos: {
-            codigo: linha.produto.codigo,
-            descricao: linha.produto.descricao,
-            unidade: linha.produto.unidade,
-          },
-        })),
-      })
+      setVendaFeita(
+        vendaProvisoria({
+          numero: numeroProvisorio(idOff),
+          feitoEm,
+          args,
+          linhas,
+          subtotal,
+          total,
+          forma,
+          banco: forma === 'pix' ? bancos.find((b) => String(b.id) === String(bancoId)) || null : null,
+          cliente: clienteEscolhido.cliente,
+          veiculo: clienteEscolhido.veiculo,
+          vendedor: perfil.nome,
+        }),
+      )
       if (cotacaoEmVenda) limparCotacaoEmVenda()
-      setItens([])
-      setClienteEscolhido({ cliente: null, veiculo: null })
-      setDescontoTxt('')
-      setObservacao('')
-      setRecebido('')
-      setForma('dinheiro')
+      limparVenda()
       return
     }
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(`Venda #${id} registrada · ${moeda(total)}`)
     if (cotacaoEmVenda) {
-      const resposta = await supabase
-        .from('cotacoes')
-        .update({ status: 'vendida', venda_id: id, fechada_em: new Date().toISOString(), motivo_perda: null })
-        .eq('id', cotacaoEmVenda.id)
+      const resposta = await alterarCotacao(cotacaoEmVenda.id, {
+        status: 'vendida',
+        venda_id: id,
+        fechada_em: new Date().toISOString(),
+        motivo_perda: null,
+      })
       if (resposta.error)
         toasts.erro('A venda foi feita, mas o orçamento não foi marcado: ' + mensagemErro(resposta.error))
       else toasts.ok(`Orçamento #${cotacaoEmVenda.id} marcado como “virou venda”.`)
       limparCotacaoEmVenda()
     }
-    const { data: venda } = await supabase.from('vendas').select(SELECT_VENDA).eq('id', id).single()
+    const { data: venda } = await buscarVenda(id)
     setVendaFeita(venda ? { ...venda, vendedor: venda.vendedor || { nome: perfil.nome } } : null)
-    setItens([])
-    setClienteEscolhido({ cliente: null, veiculo: null })
-    setDescontoTxt('')
-    setObservacao('')
-    setRecebido('')
-    setForma('dinheiro')
+    limparVenda()
     carregarProdutos()
   }, [
     podeFinalizar,
@@ -281,7 +281,7 @@ export function NovaVenda({
     bancoId,
     subtotal,
     baixarEstoqueLocal,
-    setItens,
+    limparVenda,
   ])
 
   useEffect(() => {
@@ -341,84 +341,11 @@ export function NovaVenda({
             Perguntar à IA
           </button>
         </div>
-        {clienteEscolhido.veiculo && (clienteEscolhido.veiculo.modelo || clienteEscolhido.veiculo.marca) && (
-          <div className="veiculo-venda">
-            <span className="placa">{clienteEscolhido.veiculo.placa}</span>
-            <strong>
-              {[clienteEscolhido.veiculo.marca, clienteEscolhido.veiculo.modelo].filter(Boolean).join(' ')}
-            </strong>
-            <span className="txt-sub">
-              {[clienteEscolhido.veiculo.versao, clienteEscolhido.veiculo.ano, clienteEscolhido.veiculo.combustivel]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-            <button
-              type="button"
-              className="btn mini"
-              onClick={() => setPedidoBusca({ texto: termoBuscaModelo(clienteEscolhido.veiculo), id: Date.now() })}
-            >
-              Ver peças para este modelo
-            </button>
-          </div>
-        )}
-        {linhas.length === 0 ? (
-          <div className="vazio carrinho-vazio">
-            Busque a peça acima (ou passe o leitor de código de barras) para adicionar à venda.
-          </div>
-        ) : (
-          <div className="tabela-rolagem">
-            <table className="tabela carrinho">
-              <thead>
-                <tr>
-                  <th>Peça</th>
-                  <th className="num">Qtd</th>
-                  <th className="num">Preço un.</th>
-                  <th className="num">Total</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {linhas.map((linha) => (
-                  <tr key={linha.produto.id} className={linha.falta ? 'linha-erro' : ''}>
-                    <td data-r="Peça" className="col-desc">
-                      <span className="codigo">{linha.produto.codigo}</span> <strong>{linha.produto.descricao}</strong>
-                      <small className="sub">
-                        Estoque: {qtd(linha.estoque)} {linha.produto.unidade}
-                        {linha.falta && <b className="txt-erro"> — não tem estoque suficiente</b>}
-                      </small>
-                    </td>
-                    <td data-r="Qtd" className="num">
-                      <input
-                        className="inline num-input"
-                        inputMode="decimal"
-                        value={linha.quantidade}
-                        onChange={(e) => alterar(linha.produto.id, 'quantidade', e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                      />
-                    </td>
-                    <td data-r="Preço" className="num">
-                      <input
-                        className="inline num-input"
-                        inputMode="decimal"
-                        value={linha.preco}
-                        onChange={(e) => alterar(linha.produto.id, 'preco', e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                      />
-                    </td>
-                    <td data-r="Total" className="num">
-                      <b>{Number.isFinite(linha.total) ? moeda(linha.total) : '—'}</b>
-                    </td>
-                    <td className="acoes">
-                      <button className="btn mini perigo" onClick={() => remover(linha.produto.id)} title="Remover">
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <VeiculoDaVenda
+          veiculo={clienteEscolhido.veiculo}
+          aoVerPecas={() => setPedidoBusca({ texto: termoBuscaModelo(clienteEscolhido.veiculo), id: Date.now() })}
+        />
+        <TabelaCarrinho linhas={linhas} alterar={alterar} remover={remover} />
       </div>
 
       <aside className="balcao-resumo">
@@ -463,18 +390,13 @@ export function NovaVenda({
             </p>
           )}
           {exigeCliente && credito?.liberado && (
-            <div className="credito-venda">
-              <label>
-                Vencimento
-                <input type="date" value={vencimento} min={hojeISO()} onChange={(e) => setVencimento(e.target.value)} />
-              </label>
-              <small className="txt-sub">
-                Prazo do cliente: {credito.prazoDias} dias · Em aberto:{' '}
-                {credito.emAberto === null ? 'não conferido (sem internet)' : moeda(credito.emAberto)}
-                {credito.limite !== null && <> · Limite: {moeda(credito.limite)}</>}
-              </small>
-              {estouraLimite && <p className="txt-erro pequeno">Passa do limite: disponível {moeda(disponivel)}.</p>}
-            </div>
+            <CreditoDaVenda
+              credito={credito}
+              vencimento={vencimento}
+              setVencimento={setVencimento}
+              estouraLimite={estouraLimite}
+              disponivel={disponivel}
+            />
           )}
 
           <div className="linha-resumo">
@@ -574,41 +496,7 @@ export function NovaVenda({
         />
       )}
 
-      {vendaFeita && (
-        <Modal
-          titulo={
-            vendaFeita.offline ? `Venda ${vendaFeita.id} guardada (sem internet)` : `Venda #${vendaFeita.id} concluída`
-          }
-          aoFechar={() => setVendaFeita(null)}
-        >
-          <div className="venda-ok">
-            {vendaFeita.offline && (
-              <p className="faixa-offline pequena">
-                Sem internet: a venda ficou guardada neste computador com o número provisório <b>{vendaFeita.id}</b> e
-                sobe sozinha quando a internet voltar. O estoque já foi baixado aqui.
-              </p>
-            )}
-            <div className="venda-ok-total">{moeda(vendaFeita.total)}</div>
-            <p>
-              {nomePagamento(vendaFeita)} · {plural(vendaFeita.venda_itens?.length || 0, 'item', 'itens')}
-              {vendaFeita.vencimento && (
-                <>
-                  {' '}
-                  · vence em <b>{dataCurta(vendaFeita.vencimento)}</b>
-                </>
-              )}
-            </p>
-            <div className="acoes-form">
-              <button className="btn" onClick={() => imprimirRecibo(vendaFeita)}>
-                Imprimir recibo
-              </button>
-              <button className="btn primario" autoFocus onClick={() => setVendaFeita(null)}>
-                Nova venda
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      {vendaFeita && <VendaConcluida venda={vendaFeita} aoFechar={() => setVendaFeita(null)} />}
     </div>
   )
 }

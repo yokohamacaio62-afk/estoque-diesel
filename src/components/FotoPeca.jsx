@@ -7,14 +7,8 @@
  * - Só administrador envia/remove (regra na migração v2_vendas_clientes_fornecedores).
  */
 import { useRef, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
-
-export const BUCKET_FOTOS = 'fotos-pecas'
-
-export function urlFoto(caminho) {
-  if (!caminho) return null
-  return supabase.storage.from(BUCKET_FOTOS).getPublicUrl(caminho).data.publicUrl
-}
+import { mensagemErro } from '../lib/supabase.js'
+import { apagarFoto, enviarFoto, gravarFotoDaPeca, urlFoto } from '../lib/api/pecas.js'
 
 // Reduz a foto para no máximo 1000px e JPEG (foto de celular de 5 MB vira ~150 KB).
 async function reduzir(arquivo) {
@@ -42,11 +36,11 @@ export default function FotoPeca({ produto, editavel, toasts, aoMudar }) {
     try {
       const blob = await reduzir(arquivo)
       const caminho = `${produto.id}/${Date.now()}.jpg`
-      const envio = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, blob, { contentType: 'image/jpeg' })
+      const envio = await enviarFoto(caminho, blob)
       if (envio.error) throw envio.error
-      const { error } = await supabase.from('produtos').update({ foto_path: caminho }).eq('id', produto.id)
+      const { error } = await gravarFotoDaPeca(produto.id, caminho)
       if (error) throw error
-      if (produto.foto_path) await supabase.storage.from(BUCKET_FOTOS).remove([produto.foto_path])
+      if (produto.foto_path) await apagarFoto(produto.foto_path)
       toasts.ok('Foto salva.')
       aoMudar?.()
     } catch (erro) {
@@ -57,9 +51,9 @@ export default function FotoPeca({ produto, editavel, toasts, aoMudar }) {
 
   async function remover() {
     if (!confirm('Remover a foto desta peça?')) return
-    const { error } = await supabase.from('produtos').update({ foto_path: null }).eq('id', produto.id)
+    const { error } = await gravarFotoDaPeca(produto.id, null)
     if (error) return toasts.erro(mensagemErro(error))
-    await supabase.storage.from(BUCKET_FOTOS).remove([produto.foto_path])
+    await apagarFoto(produto.foto_path)
     toasts.ok('Foto removida.')
     aoMudar?.()
   }

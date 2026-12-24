@@ -7,12 +7,14 @@
  * - Códigos que já existem são ignorados. A coluna "estoque" vira uma entrada inicial.
  */
 import { useState } from 'react'
-import Modal from './Modal.jsx'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import Modal from './ui/Modal.jsx'
+import { mensagemErro } from '../lib/supabase.js'
 import { lerCSV, gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { lerNumero } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { limparNCM } from '../lib/documentos.js'
+import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
+import { criarPecasEmLote } from '../lib/api/pecas.js'
 
 // Nomes de coluna aceitos (sem acento, minúsculo) → campo no banco
 const MAPA = {
@@ -182,13 +184,7 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
     try {
       for (let i = 0; i < novos.length; i += 300) {
         const lote = novos.slice(i, i + 300)
-        const { data, error } = await supabase
-          .from('produtos')
-          .insert(
-            lote.map(({ estoque: _e, ...r }) => r),
-            { defaultToNull: false },
-          )
-          .select('id, codigo')
+        const { data, error } = await criarPecasEmLote(lote.map(({ estoque: _e, ...r }) => r))
         if (error) throw error
         const idPorCodigo = Object.fromEntries(data.map((d) => [d.codigo, d.id]))
         const movimentos = lote
@@ -200,7 +196,7 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
             observacao: 'Estoque inicial (importação)',
           }))
         if (movimentos.length) {
-          const resposta = await supabase.from('movimentacoes').insert(movimentos)
+          const resposta = await registrarMovimentacao(movimentos)
           if (resposta.error) throw resposta.error
         }
         feitos += lote.length

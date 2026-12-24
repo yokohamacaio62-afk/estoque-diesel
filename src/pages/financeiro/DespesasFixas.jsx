@@ -5,10 +5,11 @@
  * pelo botão "Lançar fixas do mês" (tabela despesas_fixas).
  */
 import { useState } from 'react'
-import { supabase, mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/Modal.jsx'
+import { mensagemErro } from '../../lib/supabase.js'
+import Modal from '../../components/ui/Modal.jsx'
 import { moeda, lerNumero } from '../../lib/formatos.js'
 import { SeletorCategoria } from './DespesaForm.jsx'
+import { alterarFixa, criarFixa, excluirFixa } from '../../lib/api/financeiro.js'
 
 export function DespesasFixas({ fixas, categorias, toasts, aoFechar, recarregar }) {
   const vazio = { descricao: '', categoria: '', valor: '', dia: '5' }
@@ -20,21 +21,19 @@ export function DespesasFixas({ fixas, categorias, toasts, aoFechar, recarregar 
     const valor = lerNumero(nova.valor),
       dia = parseInt(nova.dia, 10)
     if (!(valor >= 0) || !(dia >= 1 && dia <= 31)) return toasts.erro('Confira o valor e o dia (1 a 31).')
-    const { error } = await supabase
-      .from('despesas_fixas')
-      .insert({ descricao: nova.descricao.trim(), categoria: nova.categoria, valor, dia })
+    const { error } = await criarFixa({ descricao: nova.descricao.trim(), categoria: nova.categoria, valor, dia })
     if (error) return toasts.erro(mensagemErro(error))
     setNova(vazio)
     recarregar()
   }
   async function alterar(fixa, mudanca) {
-    const { error } = await supabase.from('despesas_fixas').update(mudanca).eq('id', fixa.id)
+    const { error } = await alterarFixa(fixa.id, mudanca)
     if (error) return toasts.erro(mensagemErro(error))
     recarregar()
   }
   async function excluir(fixa) {
     if (!confirm(`Excluir a despesa fixa “${fixa.descricao}”? As despesas já lançadas continuam.`)) return
-    const { error } = await supabase.from('despesas_fixas').delete().eq('id', fixa.id)
+    const { error } = await excluirFixa(fixa.id)
     if (error) return toasts.erro(mensagemErro(error))
     recarregar()
   }

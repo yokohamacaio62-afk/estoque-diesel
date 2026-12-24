@@ -14,20 +14,24 @@
  *   "Lançar fixas do mês" → função lancar_despesas_fixas() do banco) e Categorias.jsx.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase, buscarTudo, mensagemErro } from '../../lib/supabase.js'
+import { mensagemErro } from '../../lib/supabase.js'
 import PosicaoContas from '../../components/PosicaoContas.jsx'
 import RelatorioPDF from '../../components/RelatorioPDF.jsx'
 import CalendarioContas from '../../components/CalendarioContas.jsx'
 import PagarDespesa from '../../components/PagarDespesa.jsx'
 import { totalDespesa, pagarDespesaHoje, desfazerPagamentoDespesa } from '../../lib/despesas.js'
 import { useBancos } from '../../lib/bancos.js'
-import { BarrasAgrupadas, BarrasComSinal, BarrasHorizontais, COR } from '../../components/Graficos.jsx'
+import { BarrasAgrupadas, BarrasComSinal, BarrasHorizontais, COR } from '../../components/ui/Graficos.jsx'
 import { moeda, plural, pct } from '../../lib/formatos.js'
 import { gerarCSV, baixarArquivo } from '../../lib/arquivos.js'
-import { dataCurta, hojeISO } from '../../lib/datas.js'
+
 import { DespesaForm } from './DespesaForm.jsx'
 import { DespesasFixas } from './DespesasFixas.jsx'
 import { Categorias } from './Categorias.jsx'
+import { despesasDoPeriodo, lancarFixasDoMes, listarCategorias, listarFixas } from '../../lib/api/financeiro.js'
+import { vendasComCusto } from '../../lib/api/vendas.js'
+import TabelaMesAMes from './TabelaMesAMes.jsx'
+import TabelaDespesas from './TabelaDespesas.jsx'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -68,8 +72,6 @@ const dataLocal = (iso) => {
   return chaveMes(data)
 }
 
-const inteiro = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.round(Math.abs(v)).toLocaleString('pt-BR')
-
 export default function Financeiro({ toasts, irPara }) {
   const [mes, setMes] = useState(() => chaveMes(new Date()))
   const [vendas, setVendas] = useState(null)
@@ -89,31 +91,21 @@ export default function Financeiro({ toasts, irPara }) {
 
   const carregar = useCallback(async () => {
     try {
-      const [vendasLista, despesasLista, cotacoesLista, fixasLista] = await Promise.all([
-        buscarTudo(() =>
-          supabase
-            .from('vendas')
-            .select('criado_em, total, venda_itens(quantidade, custo_unitario)')
-            .eq('status', 'concluida')
-            .gte('criado_em', new Date(inicio12 + '-01T00:00:00').toISOString())
-            .lt('criado_em', new Date(fimExcl + '-01T00:00:00').toISOString()),
-        ),
-        buscarTudo(() =>
-          supabase
-            .from('despesas')
-            .select('*')
-            .gte('data', inicio12 + '-01')
-            .lt('data', fimExcl + '-01')
-            .order('data'),
-        ),
-        supabase.from('despesa_categorias').select('*').order('ordem').order('nome'),
-        supabase.from('despesas_fixas').select('*').order('descricao'),
+      const [vendasLista, despesasLista, categoriasResposta, fixasResposta] = await Promise.all([
+        vendasComCusto({
+          inicioISO: new Date(inicio12 + '-01T00:00:00').toISOString(),
+          fimISO: new Date(fimExcl + '-01T00:00:00').toISOString(),
+          comData: true,
+        }),
+        despesasDoPeriodo(inicio12 + '-01', fimExcl + '-01', { ordenar: true }),
+        listarCategorias(),
+        listarFixas(),
       ])
-      if (cotacoesLista.error) throw cotacoesLista.error
+      if (categoriasResposta.error) throw categoriasResposta.error
       setVendas(vendasLista)
       setDespesas(despesasLista)
-      setCategorias(cotacoesLista.data || [])
-      setFixas(fixasLista.data || [])
+      setCategorias(categoriasResposta.data || [])
+      setFixas(fixasResposta.data || [])
     } catch (erro) {
       toasts.erro(mensagemErro(erro))
       setVendas([])
@@ -180,7 +172,7 @@ export default function Financeiro({ toasts, irPara }) {
   const fixasFaltando = fixas.filter((f) => f.ativo && !despesasMes.some((d) => d.fixa_id === f.id))
 
   async function lancarFixas() {
-    const { data, error } = await supabase.rpc('lancar_despesas_fixas', { p_mes: mes + '-01' })
+    const { data, error } = await lancarFixasDoMes(mes + '-01')
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(
       data
@@ -364,32 +356,7 @@ export default function Financeiro({ toasts, irPara }) {
             </div>
             <div className="bloco">
               <h2>Mês a mês</h2>
-              <div className="tabela-rolagem">
-                <table className="tabela compacta">
-                  <thead>
-                    <tr>
-                      <th>Mês</th>
-                      <th className="num">Vendas</th>
-                      <th className="num">Custo peças</th>
-                      <th className="num">Despesas</th>
-                      <th className="num">Lucro</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...meses].reverse().map((resumoMes) => (
-                      <tr key={resumoMes.chave} className={resumoMes.atual ? 'linha-atual' : ''}>
-                        <td>{resumoMes.rotulo}</td>
-                        <td className="num">{inteiro(resumoMes.vendas)}</td>
-                        <td className="num">{inteiro(resumoMes.cmv)}</td>
-                        <td className="num">{inteiro(resumoMes.despesas)}</td>
-                        <td className={'num ' + (resumoMes.lucroLiquido < 0 ? 'txt-erro' : '')}>
-                          <b>{inteiro(resumoMes.lucroLiquido)}</b>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TabelaMesAMes meses={meses} />
               <button className="btn mini mt" onClick={exportar}>
                 Exportar CSV
               </button>
@@ -416,98 +383,16 @@ export default function Financeiro({ toasts, irPara }) {
                 </button>
               </div>
             </div>
-            {despesasMes.length === 0 ? (
-              <div className="vazio">
-                Nenhuma despesa neste mês.{' '}
-                {fixas.length
-                  ? 'Use “Lançar fixas do mês” ou '
-                  : 'Cadastre suas despesas fixas (salários, aluguel, luz…) em “Despesas fixas” ou '}
-                clique em <b>+ Despesa</b>.
-              </div>
-            ) : (
-              <div className="tabela-rolagem">
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>Descrição</th>
-                      <th>Categoria</th>
-                      <th className="num">Valor</th>
-                      <th>Pago</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {despesasMes.map((despesa) => (
-                      <tr key={despesa.id}>
-                        <td data-r="Data">{dataCurta(despesa.data)}</td>
-                        <td data-r="Descrição" className="col-desc">
-                          {despesa.descricao}
-                          {despesa.fixa_id && <span className="cat">fixa</span>}
-                          {despesa.observacao && <small className="sub">{despesa.observacao}</small>}
-                        </td>
-                        <td data-r="Categoria">{despesa.categoria}</td>
-                        <td data-r="Valor" className="num">
-                          <b>{moeda(despesa.valor)}</b>
-                          {Number(despesa.juros) > 0 && (
-                            <small className="sub txt-erro">+ juros {moeda(despesa.juros)}</small>
-                          )}
-                        </td>
-                        <td data-r="Pago" className="col-pagamento">
-                          {despesa.pago ? (
-                            <div className="pagamento-feito">
-                              <span className="txt-ok-escuro">
-                                pago{despesa.pago_em ? ' ' + dataCurta(despesa.pago_em) : ''}
-                                <small className="sub">
-                                  {despesa.pago_conta_bancaria_id
-                                    ? nomeBanco(despesa.pago_conta_bancaria_id)
-                                    : 'sem banco'}
-                                </small>
-                              </span>
-                              <button className="btn mini" onClick={() => setPagando(despesa)}>
-                                Alterar
-                              </button>
-                              <button
-                                className="btn mini perigo"
-                                onClick={() => desfazerPagamento(despesa)}
-                                title="Desfazer pagamento"
-                              >
-                                Desfazer
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="pagamento-feito">
-                              <span className={despesa.data < hojeISO() ? 'txt-erro' : 'txt-sub'}>
-                                {despesa.data < hojeISO() ? 'vencida' : 'a pagar'}
-                              </span>
-                              <button
-                                className="btn mini primario"
-                                onClick={() => pagarHoje(despesa)}
-                                title={`Paga com a data de hoje, saindo do ${bancos[0]?.nome || 'banco padrão'}`}
-                              >
-                                Paguei hoje
-                              </button>
-                              <button
-                                className="btn mini"
-                                onClick={() => setPagando(despesa)}
-                                title="Escolher banco, data e juros"
-                              >
-                                Pagar…
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                        <td className="acoes">
-                          <button className="btn mini" onClick={() => setEditando(despesa)}>
-                            Editar
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <TabelaDespesas
+              despesas={despesasMes}
+              temFixas={fixas.length > 0}
+              nomeBanco={nomeBanco}
+              bancoPadrao={bancos[0]?.nome}
+              aoPagarHoje={pagarHoje}
+              aoPagar={setPagando}
+              aoDesfazer={desfazerPagamento}
+              aoEditar={setEditando}
+            />
           </div>
         </>
       )}

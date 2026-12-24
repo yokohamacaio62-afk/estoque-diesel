@@ -6,9 +6,10 @@
  * (veja migração supabase/migrations/20261102000100_v2_backup_agendado.sql e o GUIA-DO-CODIGO.md).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, mensagemErro } from '../lib/supabase.js'
+import { mensagemErro } from '../lib/supabase.js'
 import { quando } from '../lib/datas.js'
 import { baixarArquivo } from '../lib/arquivos.js'
+import { baixarBackup, listarBackups } from '../lib/api/sistema.js'
 
 const ORIGEM = { automatico: 'Automático (diário)', manual: 'Manual', instalacao: 'Instalação' }
 
@@ -17,7 +18,7 @@ export default function Backup({ toasts }) {
   const [baixando, setBaixando] = useState(null)
 
   const carregar = useCallback(async () => {
-    const { data, error } = await supabase.rpc('listar_backups')
+    const { data, error } = await listarBackups()
     if (error) toasts.erro(mensagemErro(error))
     setLista(data || [])
   }, [toasts])
@@ -27,7 +28,7 @@ export default function Backup({ toasts }) {
 
   async function baixar(id) {
     setBaixando(id ?? 'agora')
-    const { data, error } = await supabase.rpc('baixar_backup', { p_id: id ?? null })
+    const { data, error } = await baixarBackup(id)
     setBaixando(null)
     if (error) return toasts.erro(mensagemErro(error))
     const data_ =

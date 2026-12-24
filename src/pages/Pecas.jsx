@@ -13,12 +13,12 @@ import Importar from '../components/Importar.jsx'
 import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
 import Assistente from '../components/Assistente.jsx'
-import { urlFoto } from '../components/FotoPeca.jsx'
 import { plural, moeda, qtd } from '../lib/formatos.js'
 import { combinaBusca } from '../lib/busca.js'
 import { estoqueBaixo } from '../lib/regras.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { formatarNCM } from '../lib/documentos.js'
+import { urlFoto } from '../lib/api/pecas.js'
 
 const POR_PAGINA = 100
 

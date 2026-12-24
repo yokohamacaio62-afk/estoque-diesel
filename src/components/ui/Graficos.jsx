@@ -8,10 +8,10 @@
  * - BarrasHorizontais: ranking com valor e % (ex.: despesas por categoria).
  */
 import { useState } from 'react'
-import { moeda } from '../lib/formatos.js'
+import { moeda } from '../../lib/formatos.js'
 
 // Cores das barras (testadas para daltonismo e contraste; funcionam no tema claro e no escuro).
-// As linhas de fundo, o eixo e o destaque do mês vêm do tema (styles.css: --graf-grade, --graf-eixo, --graf-foco).
+// As linhas de fundo, o eixo e o destaque do mês vêm do tema (styles/tema.css: --graf-grade, --graf-eixo, --graf-foco).
 export const COR = {
   vendas: '#257de0', // azul
   gastos: '#f47230', // laranja

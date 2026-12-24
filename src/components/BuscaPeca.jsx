@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { combinaBusca, soAlfanum } from '../lib/busca.js'
 import { qtd, moeda } from '../lib/formatos.js'
-import { urlFoto } from './FotoPeca.jsx'
+import { urlFoto } from '../lib/api/pecas.js'
 
 // Campo de busca de peça com sugestões. Funciona com leitor de código de barras:
 // o leitor digita o código e aperta Enter → a peça com aquele código é escolhida.
