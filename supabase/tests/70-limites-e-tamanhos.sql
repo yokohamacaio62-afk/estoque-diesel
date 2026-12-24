@@ -1,5 +1,5 @@
 -- =====================================================================
---  TESTES (v24): limite de uso das funções pagas e tamanho máximo dos textos.
+--  TESTES (v24 e v25): limite de uso das funções pagas, tamanho máximo dos textos e batimento.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -37,5 +37,15 @@ select teste.erro(format('insert into public.clientes (nome, observacoes) values
 with x as (insert into public.clientes (nome, observacoes) values (repeat('a', 300), repeat('b', 5000)) returning id)
   insert into teste.ids select 'c24', id from x;
 select teste.ok((select char_length(nome) = 300 from public.clientes where id = (select id from teste.ids where nome = 'c24')), 'no limite exato é aceito');
+
+-- ---------- batimento (V25): o Vigia lê sem login, para o Supabase não pausar
+select teste.ok((select count(*) from public.batimento) = 1, 'batimento tem 1 linha');
+reset role;
+set role anon;
+select count(*) = 1 as anon_le from public.batimento \gset
+reset role;
+select teste.ok(:'anon_le'::boolean, 'sem login dá para ler o batimento');
+select teste.erro($q$set role anon; update public.batimento set criado_em = now()$q$, '', 'sem login não altera o batimento');
+select teste.erro($q$set role anon; select * from public.produtos$q$, '', 'sem login não lê as peças');
 
 \echo 'LIMITES OK'

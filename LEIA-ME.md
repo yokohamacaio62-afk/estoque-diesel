@@ -503,6 +503,20 @@ npx supabase functions deploy assistente --no-verify-jwt --use-api --remote=ID
 
 Sem o passo 1, a consulta de placa e a IA avisam "Falta atualizar o banco (migração V24)".
 
+## Atualização V25: o Supabase não pausa mais
+
+O Supabase grátis **pausa o projeto** que passa uns 7 dias sem uso de verdade do banco (aconteceu com a loja e com o teste em dez/2026). O "health" do login e o backup automático não contam como uso.
+
+- **Banco (migração v25):** cria a tabela `batimento`, com 1 linha e só uma data, sem nenhum dado da loja. É a única coisa que dá para ler sem login (o teste de segurança do CI reprova se aparecer outra).
+- **Vigia** (`.github/workflows/vigia.yml`, de hora em hora): agora **lê** essa tabela na loja e, se houver os secrets do teste, no projeto de teste também. Se a loja pausar mesmo assim, o Vigia fica vermelho e o GitHub manda e-mail.
+
+Para ligar:
+1. `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA`.
+2. GitHub › Settings › Secrets and variables › Actions: criar `SUPABASE_TESTE_URL` e `SUPABASE_TESTE_KEY` (a URL e a chave **publishable** do `.env.teste`; nunca a secreta). Os da loja (`SUPABASE_URL` e `SUPABASE_KEY`) já existem.
+3. Commit e push. Para testar na hora: Actions › Vigia › Run workflow.
+
+Se mesmo assim um projeto pausar: Supabase › projeto › **Resume project** (nada é apagado).
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):

@@ -2,9 +2,12 @@
 #  VIGIA — a cada hora confere se o site e o Supabase estão no ar.
 #  Se algum estiver fora, este "workflow" falha e o GitHub manda e-mail
 #  (para a conta que é dona do repositório).
-#  Precisa de 2 "secrets" no GitHub (Settings › Secrets and variables › Actions):
-#    SUPABASE_URL  = https://SEU-PROJETO.supabase.co
-#    SUPABASE_KEY  = a chave publishable/anon (a mesma do .env; NUNCA a service_role)
+#  Também LÊ o banco a cada hora: assim o Supabase grátis não pausa o projeto (V25).
+#  Precisa de "secrets" no GitHub (Settings › Secrets and variables › Actions):
+#    SUPABASE_URL  = https://SEU-PROJETO.supabase.co        (da LOJA)
+#    SUPABASE_KEY  = a chave publishable/anon da loja (a mesma do .env; NUNCA a service_role)
+#    SUPABASE_TESTE_URL / SUPABASE_TESTE_KEY = o mesmo, do projeto de TESTE (opcional:
+#                    sem eles, o teste não é lido e pode pausar)
 #  Para testar na hora: aba Actions › Vigia › Run workflow.
 # =====================================================================
 name: Vigia
@@ -26,14 +29,28 @@ jobs:
         run: |
           curl -fsS --retry 2 --retry-delay 20 -o /dev/null -w "site: HTTP %{http_code} em %{time_total}s\n" \
             "${{ vars.SITE_URL || 'https://yokohama-pecas.netlify.app' }}"
-      - name: Banco e login (Supabase)
+      - name: Banco da loja (e manter acordado)
         env:
           URL: ${{ secrets.SUPABASE_URL }}
           KEY: ${{ secrets.SUPABASE_KEY }}
         run: |
           if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::error::Faltam os secrets SUPABASE_URL e SUPABASE_KEY"; exit 1; fi
           curl -fsS --retry 2 --retry-delay 20 -o /dev/null -w "login (auth): HTTP %{http_code}\n" -H "apikey: $KEY" "$URL/auth/v1/health"
-          # o banco responde (qualquer resposta abaixo de 500 = no ar; projeto pausado ou fora = 5xx ou sem resposta)
-          codigo=$(curl -sS --retry 2 --retry-delay 20 -o /dev/null -w "%{http_code}" -H "apikey: $KEY" "$URL/rest/v1/" || echo 000)
-          echo "banco (rest): HTTP $codigo"
-          if [ "$codigo" -ge 500 ] || [ "$codigo" = "000" ]; then echo "::error::O banco (Supabase) não respondeu. O projeto pode estar pausado."; exit 1; fi
+          # Leitura DE VERDADE no banco (tabela batimento, V25). É isso que o Supabase grátis conta como uso:
+          # sem ela o projeto pausa depois de uns 7 dias parado.
+          if ! resposta=$(curl -fsS --retry 2 --retry-delay 20 -H "apikey: $KEY" "$URL/rest/v1/batimento?select=id"); then
+            echo "::error::O banco da loja não respondeu. O projeto pode estar pausado (Supabase › Resume project) ou falta a migração V25."
+            exit 1
+          fi
+          echo "banco: $resposta"
+      - name: Banco de teste (só para não pausar)
+        env:
+          URL: ${{ secrets.SUPABASE_TESTE_URL }}
+          KEY: ${{ secrets.SUPABASE_TESTE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Sem os secrets SUPABASE_TESTE_URL e SUPABASE_TESTE_KEY: pulando."; exit 0; fi
+          if resposta=$(curl -fsS --retry 2 --retry-delay 20 -H "apikey: $KEY" "$URL/rest/v1/batimento?select=id"); then
+            echo "banco de teste: $resposta"
+          else
+            echo "::warning::O banco de TESTE não respondeu (pode estar pausado). A loja não é afetada."
+          fi

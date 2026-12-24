@@ -7,7 +7,8 @@
 --   3. nenhuma função pública que um visitante SEM LOGIN (anon) consiga chamar;
 --   4. funções "security definer" (rodam com poder total) conferem se é admin / usuário ativo;
 --   5. todas as funções com search_path fixo (evita sequestro por outro schema);
---   6. todo campo de texto tem tamanho máximo (regra *_tamanho, V24).
+--   6. todo campo de texto tem tamanho máximo (regra *_tamanho, V24);
+--   7. visitante sem login só lê a tabela "batimento" (V25) e não grava em nenhuma.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -65,5 +66,15 @@ begin
                         and k.conname = c.relname || '_' || a.attname || '_tamanho');
   if v is not null then raise exception 'FALHOU: campo de texto sem tamanho máximo: % (falta "check (char_length(...) <= N)" com nome tabela_coluna_tamanho)', v; end if;
   raise notice 'ok  todos os campos de texto têm tamanho máximo';
+
+  select string_agg(c.relname, ', ') into v
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+     and ((c.relname <> 'batimento' and has_table_privilege('anon', c.oid, 'SELECT'))
+          or has_table_privilege('anon', c.oid, 'INSERT')
+          or has_table_privilege('anon', c.oid, 'UPDATE')
+          or has_table_privilege('anon', c.oid, 'DELETE'));
+  if v is not null then raise exception 'FALHOU: visitante sem login consegue ler ou gravar em: % (falta "revoke all ... from public, anon")', v; end if;
+  raise notice 'ok  sem login, só dá para ler a tabela batimento';
 end $$;
 \echo 'SEGURANÇA OK'

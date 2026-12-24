@@ -98,7 +98,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v24). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v25). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── _shared/          ← partes comuns: login, CORS, limite de uso e chave do servidor (não é uma função);
