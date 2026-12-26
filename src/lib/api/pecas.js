@@ -4,7 +4,7 @@
  */
 import { supabase, buscarTudo } from '../supabase.js'
 
-export const BUCKET_FOTOS = 'fotos-pecas'
+const BUCKET_FOTOS = 'fotos-pecas'
 
 /** Todas as peças, por descrição. Devolve a lista (lança o erro). */
 export const listarPecas = () =>

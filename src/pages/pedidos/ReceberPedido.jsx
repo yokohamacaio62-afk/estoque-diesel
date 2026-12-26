@@ -8,14 +8,12 @@
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
-import { LOJA } from '../../lib/config.js'
+
 import { moeda, qtd, lerNumero } from '../../lib/formatos.js'
 
 import { formatarNCM, limparNCM } from '../../lib/documentos.js'
-import { STATUS, MARCADORES, custoComImposto } from './comum.js'
+import { custoComImposto } from './comum.js'
 
-import PagarPedido from './PagarPedido.jsx'
-import BoletosPedido from './BoletosPedido.jsx'
 import { receberPedido } from '../../lib/api/pedidos.js'
 
 export default function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {

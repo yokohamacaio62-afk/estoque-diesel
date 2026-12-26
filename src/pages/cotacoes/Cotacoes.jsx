@@ -17,6 +17,7 @@ import { nomeCliente, Situacao } from './comum.jsx'
 import { CotacaoForm } from './CotacaoForm.jsx'
 import { DetalheCotacao } from './DetalheCotacao.jsx'
 import { buscarCotacao, listarCotacoes } from '../../lib/api/cotacoes.js'
+import FiltroDatas from '../../components/ui/FiltroDatas.jsx'
 
 export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotacao }) {
   const [de, setDe] = useState(() => diasAtrasISO(30))
@@ -170,12 +171,7 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
             </button>
           ))}
         </div>
-        <label className="campo-data">
-          De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-        </label>
-        <label className="campo-data">
-          Até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
-        </label>
+        <FiltroDatas de={de} ate={ate} aoMudarDe={setDe} aoMudarAte={setAte} />
         <input
           className="busca"
           type="search"

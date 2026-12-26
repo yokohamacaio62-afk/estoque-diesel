@@ -157,6 +157,22 @@ const capitalizar = (texto) =>
     .replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (palavra) => palavra.toLowerCase())
 
 /**
+ * Junta o cadastro da Receita (resultado de buscarCNPJ) com o formulário (cliente ou fornecedor):
+ * telefone e e-mail só se estiverem vazios; o endereço vem inteiro da Receita.
+ */
+export const contatoEEnderecoDaEmpresa = (atual, empresa) => ({
+  telefone: atual.telefone?.trim() ? atual.telefone : empresa.telefone,
+  email: atual.email?.trim() ? atual.email : empresa.email,
+  cep: empresa.cep || atual.cep,
+  logradouro: empresa.logradouro || atual.logradouro,
+  numero: empresa.numero || atual.numero,
+  complemento: empresa.complemento || atual.complemento,
+  bairro: empresa.bairro || atual.bairro,
+  cidade: empresa.cidade || atual.cidade,
+  uf: empresa.uf || atual.uf,
+})
+
+/**
  * Busca o cadastro da empresa pelo CNPJ (BrasilAPI: dados públicos da Receita Federal).
  * Rua, bairro e cidade vêm do CEP (ViaCEP), que tem acentos; se o CEP falhar, usa o da Receita.
  * Devolve null se o CNPJ for inválido ou não existir; lança erro se o serviço não responder.

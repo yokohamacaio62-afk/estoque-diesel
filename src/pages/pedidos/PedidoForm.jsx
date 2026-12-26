@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
-import { moeda, qtd, lerNumero, plural } from '../../lib/formatos.js'
+import { moeda, qtd, lerNumero, lerPorcentagem, numeroNaTela, plural } from '../../lib/formatos.js'
 import { estoqueBaixo } from '../../lib/regras.js'
 import { sugestaoQtd } from './comum.js'
 import { fiscalDoItem, totaisPedido } from '../../lib/fiscalPedido.js'
@@ -55,25 +55,14 @@ function useVendasRecentes(toasts) {
   return vendidas
 }
 
-// número guardado → texto na tela (3.25 → "3,25"; vazio → "")
-const paraTela = (valor) =>
-  valor === null || valor === undefined || valor === '' ? '' : String(valor).replace('.', ',')
-
 // dados fiscais para os campos da tela
 const fiscalNaTela = (fiscal) => ({
   ncm: formatarNCM(fiscal.ncm),
   cst: fiscal.cst || '',
   cfop: formatarCFOP(fiscal.cfop),
-  icms: paraTela(fiscal.icms_pct),
-  ipi: paraTela(fiscal.ipi_pct),
+  icms: numeroNaTela(fiscal.icms_pct),
+  ipi: numeroNaTela(fiscal.ipi_pct),
 })
-
-// % digitado → número (vazio = null; fora de 0 a 100 = NaN, para o aviso)
-const lerAliquota = (texto) => {
-  if (!String(texto).trim()) return null
-  const valor = lerNumero(texto)
-  return valor >= 0 && valor <= 100 ? valor : NaN
-}
 
 export function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas, toasts, aoFechar, aoSalvar }) {
   const [fornecedorId, setFornecedorId] = useState(pedido?.fornecedor_id ? String(pedido.fornecedor_id) : '')
@@ -131,7 +120,7 @@ export function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas
     itens.map((i) => ({
       quantidade: lerNumero(i.quantidade) || 0,
       custo_unitario: i.custo.trim() ? lerNumero(i.custo) || 0 : null,
-      ipi_pct: lerAliquota(i.ipi) || 0,
+      ipi_pct: lerPorcentagem(i.ipi) || 0,
     })),
   )
 
@@ -145,8 +134,8 @@ export function PedidoForm({ pedido, produtos, fornecedores, vinculos, jaPedidas
       ncm: limparNCM(i.ncm) || null,
       cst: limparCST(i.cst) || null,
       cfop: limparCFOP(i.cfop) || null,
-      icms_pct: lerAliquota(i.icms),
-      ipi_pct: lerAliquota(i.ipi),
+      icms_pct: lerPorcentagem(i.icms),
+      ipi_pct: lerPorcentagem(i.ipi),
     }))
     if (linhas.some((l) => !(l.quantidade > 0) || (l.custo_unitario !== null && !(l.custo_unitario >= 0))))
       return toasts.erro('Confira quantidades e custos.')

@@ -7,6 +7,7 @@
  */
 import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
+import RodapeForm from './ui/RodapeForm.jsx'
 import OpcoesBancos from './OpcoesBancos.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { moeda, lerDinheiro } from '../lib/formatos.js'
@@ -102,15 +103,11 @@ export default function PagarDespesa({ despesa, toasts, aoFechar, aoSalvar }) {
             </>
           )}
         </p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : jaPaga ? 'Salvar pagamento' : 'Confirmar pagamento'}
-          </button>
-        </div>
+        <RodapeForm
+          salvando={salvando}
+          aoCancelar={aoFechar}
+          textoSalvar={jaPaga ? 'Salvar pagamento' : 'Confirmar pagamento'}
+        />
       </form>
     </Modal>
   )

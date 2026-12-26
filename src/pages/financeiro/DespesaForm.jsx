@@ -7,8 +7,10 @@
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
+import RodapeForm from '../../components/ui/RodapeForm.jsx'
 import { lerNumero } from '../../lib/formatos.js'
 import { alterarDespesa, criarDespesa, excluirDespesa } from '../../lib/api/financeiro.js'
+import { useFormulario } from '../../lib/formulario.js'
 
 export function SeletorCategoria({ valor, aoMudar, categorias }) {
   return (
@@ -32,7 +34,7 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
     data.setMinutes(data.getMinutes() - data.getTimezoneOffset())
     return data.toISOString().slice(0, 10)
   })()
-  const [formulario, setFormulario] = useState(() => ({
+  const [formulario, setFormulario, set] = useFormulario(() => ({
     descricao: despesa?.descricao || '',
     categoria: despesa?.categoria || '',
     valor: despesa ? Number(despesa.valor).toFixed(2).replace('.', ',') : '',
@@ -40,8 +42,6 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
     observacao: despesa?.observacao || '',
   }))
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   async function salvar(evento) {
     evento.preventDefault()
@@ -109,20 +109,7 @@ export function DespesaForm({ despesa, mes, categorias, toasts, aoFechar, aoSalv
           Observação
           <input value={formulario.observacao} onChange={set('observacao')} />
         </label>
-        <div className="acoes-form">
-          {despesa && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={despesa ? excluir : null} />
       </form>
     </Modal>
   )

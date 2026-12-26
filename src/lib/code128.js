@@ -32,7 +32,7 @@ export function limparCodigo(texto) {
 }
 
 // Larguras das barras e espaços do código de barras (Code 128 B), já com início, conferência e fim.
-export function larguras(texto) {
+function larguras(texto) {
   const codigoLimpo = limparCodigo(texto)
   const valores = [...codigoLimpo].map((c) => c.charCodeAt(0) - 32)
   let soma = INICIO_B

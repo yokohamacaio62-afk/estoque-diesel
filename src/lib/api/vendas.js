@@ -5,7 +5,7 @@
 import { supabase, buscarTudo } from '../supabase.js'
 
 /** O que buscar de uma venda para mostrar e imprimir (cliente, veículo, vendedor, banco e itens). */
-export const SELECT_VENDA =
+const SELECT_VENDA =
   '*, clientes(nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
   'veiculos(placa, marca, modelo, chassi, serie_motor), ' +
   'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +

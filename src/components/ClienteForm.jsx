@@ -10,34 +10,28 @@
  */
 import { useEffect, useState } from 'react'
 import Modal from './ui/Modal.jsx'
+import RodapeForm from './ui/RodapeForm.jsx'
 import CamposEndereco from './CamposEndereco.jsx'
 import CampoCNPJ from './CampoCNPJ.jsx'
 import { BotaoPlaca, mensagemPlaca } from './BotaoPlaca.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
-import { limparCEP, formatarCEP, limparChassi } from '../lib/documentos.js'
+import { limparCEP, formatarCEP, limparChassi, contatoEEnderecoDaEmpresa } from '../lib/documentos.js'
 import { lerNumero, textoOuNulo } from '../lib/formatos.js'
 import { alterarCliente, criarCliente, criarVeiculo, excluirCliente } from '../lib/api/clientes.js'
 import { listarEquipe } from '../lib/api/equipe.js'
+import { useFormulario } from '../lib/formulario.js'
 
 // Preenche o cliente com o cadastro da Receita: nome, telefone e e-mail só se estiverem vazios; endereço inteiro.
-export const preencherPeloCNPJ = (atual, empresa) => ({
+const preencherPeloCNPJ = (atual, empresa) => ({
   ...atual,
   nome: atual.nome?.trim() ? atual.nome : empresa.razao_social,
-  telefone: atual.telefone?.trim() ? atual.telefone : empresa.telefone,
-  email: atual.email?.trim() ? atual.email : empresa.email,
-  cep: empresa.cep || atual.cep,
-  logradouro: empresa.logradouro || atual.logradouro,
-  numero: empresa.numero || atual.numero,
-  complemento: empresa.complemento || atual.complemento,
-  bairro: empresa.bairro || atual.bairro,
-  cidade: empresa.cidade || atual.cidade,
-  uf: empresa.uf || atual.uf,
+  ...contatoEEnderecoDaEmpresa(atual, empresa),
 })
 
 export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFechar, aoSalvar }) {
   const novo = !cliente
-  const [formulario, setFormulario] = useState(() => ({
+  const [formulario, setFormulario, set] = useFormulario(() => ({
     nome: cliente?.nome ?? nomeInicial ?? '',
     documento: cliente?.documento ?? '',
     telefone: cliente?.telefone ?? '',
@@ -72,8 +66,6 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
   })
   const [salvando, setSalvando] = useState(false)
   const [equipe, setEquipe] = useState([])
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const setVe = (k) => (e) => setPrimeiroVeiculo({ ...primeiroVeiculo, [k]: e.target.value })
 
   // Lista de vendedores (equipe ativa) para escolher o responsável pelo cliente
@@ -348,20 +340,7 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
             <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Cliente ativo
           </label>
         )}
-        <div className="acoes-form">
-          {!novo && admin && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={!novo && admin ? excluir : null} />
       </form>
     </Modal>
   )

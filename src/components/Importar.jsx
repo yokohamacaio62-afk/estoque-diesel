@@ -10,7 +10,7 @@ import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { lerCSV, gerarCSV, baixarArquivo } from '../lib/arquivos.js'
-import { lerNumero } from '../lib/formatos.js'
+import { lerNumero, lerPorcentagem } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
@@ -196,8 +196,8 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
       }
       for (const campo of ['icms_pct', 'ipi_pct']) {
         if (registro[campo] !== undefined && registro[campo] !== '') {
-          registro[campo] = lerNumero(String(registro[campo]).replace('%', ''))
-          if (!(registro[campo] >= 0 && registro[campo] <= 100))
+          registro[campo] = lerPorcentagem(registro[campo])
+          if (Number.isNaN(registro[campo]))
             return erros.push(`Linha ${i + 2}: ${campo === 'icms_pct' ? 'ICMS' : 'IPI'} precisa ser de 0 a 100`)
         }
       }

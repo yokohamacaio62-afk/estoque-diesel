@@ -14,6 +14,7 @@ import { gerarCSV, baixarArquivo } from '../../lib/arquivos.js'
 import { useConexao, estaOnline } from '../../lib/offline.js'
 import { DetalheVenda } from '../../components/DetalheVenda.jsx'
 import { listarVendas } from '../../lib/api/vendas.js'
+import FiltroDatas from '../../components/ui/FiltroDatas.jsx'
 
 export function ListaVendas({ admin, toasts, carregarProdutos }) {
   const [de, setDe] = useState(() => diasAtrasISO(7))
@@ -119,12 +120,7 @@ export function ListaVendas({ admin, toasts, carregarProdutos }) {
       </div>
 
       <div className="filtros">
-        <label className="campo-data">
-          De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-        </label>
-        <label className="campo-data">
-          Até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
-        </label>
+        <FiltroDatas de={de} ate={ate} aoMudarDe={setDe} aoMudarAte={setAte} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Todas</option>
           <option value="concluida">Concluídas</option>

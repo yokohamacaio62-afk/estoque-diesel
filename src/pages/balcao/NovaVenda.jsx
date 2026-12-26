@@ -13,13 +13,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
-import Modal from '../../components/ui/Modal.jsx'
-import OpcoesBancos from '../../components/OpcoesBancos.jsx'
+
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import Assistente from '../../components/Assistente.jsx'
 import { moeda, plural } from '../../lib/formatos.js'
-import { FORMAS_PAGAMENTO, nomePagamento } from '../../lib/regras.js'
-import { hojeISO, somarDias } from '../../lib/datas.js'
+import { nomePagamento } from '../../lib/regras.js'
+import { hojeISO } from '../../lib/datas.js'
 import { useBancos } from '../../lib/bancos.js'
 import {
   useConexao,
@@ -31,7 +30,6 @@ import {
   numeroProvisorio,
 } from '../../lib/offline.js'
 
-import { contasAbertasDoCliente, creditoDoCliente } from '../../lib/api/clientes.js'
 import { alterarCotacao } from '../../lib/api/cotacoes.js'
 import { buscarVenda, registrarVenda } from '../../lib/api/vendas.js'
 import {
@@ -45,8 +43,12 @@ import {
 } from './carrinho.js'
 import TabelaCarrinho from './TabelaCarrinho.jsx'
 import VeiculoDaVenda from './VeiculoDaVenda.jsx'
-import CreditoDaVenda from './CreditoDaVenda.jsx'
+
 import VendaConcluida from './VendaConcluida.jsx'
+import ContaDaVenda from './ContaDaVenda.jsx'
+import FaixaOrcamento from './FaixaOrcamento.jsx'
+import { useCreditoDoCliente } from './useCreditoDoCliente.js'
+import PagamentoDaVenda from './PagamentoDaVenda.jsx'
 
 export function NovaVenda({
   produtos,
@@ -75,7 +77,6 @@ export function NovaVenda({
   useEffect(() => {
     if (!bancoId && bancos.length) setBancoId(String(bancos[0].id))
   }, [bancos, bancoId]) // padrão primeiro
-  const [credito, setCredito] = useState(null) // { liberado, prazoDias, limite, emAberto } do cliente escolhido
   const { online } = useConexao()
 
   // Venda a partir de uma cotação: carrega as peças, o cliente e o desconto.
@@ -106,49 +107,9 @@ export function NovaVenda({
   })
   const podeFinalizar = linhas.length > 0 && !temProblema && !salvando
   const exigeCliente = formaExigeCliente(forma)
-  const clienteId = clienteEscolhido.cliente?.id ?? null
 
-  // Venda a prazo/boleto: busca no banco a liberação, o prazo e quanto o cliente já deve.
-  useEffect(() => {
-    setCredito(null)
-    if (!exigeCliente || !clienteId) return
-    let ativo = true
-    // SEM INTERNET (ou cliente cadastrado offline): usa a liberação guardada; o "em aberto" não dá para conferir
-    const semConferir = () => {
-      const cliente = clienteEscolhido.cliente || {}
-      setCredito({
-        liberado: !!cliente.prazo_liberado,
-        prazoDias: Number(cliente.prazo_dias ?? 30),
-        limite: cliente.limite_credito == null ? null : Number(cliente.limite_credito),
-        emAberto: null,
-      })
-      setVencimento(somarDias(hojeISO(), cliente.prazo_dias ?? 30))
-    }
-    if (!online || ehProvisorio(clienteId)) {
-      semConferir()
-      return
-    }
-    ;(async () => {
-      const [clienteResp, contasResp] = await Promise.all([
-        creditoDoCliente(clienteId),
-        contasAbertasDoCliente(clienteId, 'valor, valor_pago'),
-      ])
-      if (!ativo) return
-      if (clienteResp.error && ehErroDeRede(clienteResp.error)) return semConferir()
-      if (clienteResp.error) return
-      const emAberto = (contasResp.data || []).reduce((s, x) => s + Number(x.valor) - Number(x.valor_pago), 0)
-      setCredito({
-        liberado: clienteResp.data.prazo_liberado,
-        prazoDias: Number(clienteResp.data.prazo_dias ?? 30),
-        limite: clienteResp.data.limite_credito === null ? null : Number(clienteResp.data.limite_credito),
-        emAberto,
-      })
-      setVencimento(somarDias(hojeISO(), clienteResp.data.prazo_dias ?? 30))
-    })()
-    return () => {
-      ativo = false
-    }
-  }, [exigeCliente, clienteId, online]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Venda a prazo/boleto: liberação, prazo e quanto o cliente já deve (useCreditoDoCliente.js)
+  const credito = useCreditoDoCliente({ exigeCliente, cliente: clienteEscolhido.cliente, online, setVencimento })
 
   const { semLiberacao, estouraLimite, vencimentoInvalido, disponivel } = situacaoCredito({
     exigeCliente,
@@ -206,13 +167,7 @@ export function NovaVenda({
         { id_offline: idOff, args, feito_em: feitoEm, cotacao_id: cotacaoEmVenda?.id ?? null },
         {
           titulo: `Venda ${numeroProvisorio(idOff)}`,
-          sub: [
-            clienteEscolhido.cliente?.nome,
-            nomePagamento({ forma_pagamento: forma }),
-            plural(linhas.length, 'item', 'itens'),
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          sub: resumoDaVenda(clienteEscolhido.cliente, forma, linhas),
           valor: total,
         },
       )
@@ -244,15 +199,7 @@ export function NovaVenda({
     if (error) return toasts.erro(mensagemErro(error))
     toasts.ok(`Venda #${id} registrada · ${moeda(total)}`)
     if (cotacaoEmVenda) {
-      const resposta = await alterarCotacao(cotacaoEmVenda.id, {
-        status: 'vendida',
-        venda_id: id,
-        fechada_em: new Date().toISOString(),
-        motivo_perda: null,
-      })
-      if (resposta.error)
-        toasts.erro('A venda foi feita, mas o orçamento não foi marcado: ' + mensagemErro(resposta.error))
-      else toasts.ok(`Orçamento #${cotacaoEmVenda.id} marcado como “virou venda”.`)
+      await marcarOrcamentoVendido(cotacaoEmVenda.id, id, toasts)
       limparCotacaoEmVenda()
     }
     const { data: venda } = await buscarVenda(id)
@@ -284,43 +231,22 @@ export function NovaVenda({
     limparVenda,
   ])
 
-  useEffect(() => {
-    const tecla = (e) => {
-      if (e.key === 'F2') {
-        e.preventDefault()
-        finalizar()
-      }
-    }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [finalizar])
+  useTecla('F2', finalizar) // F2 finaliza a venda
 
   return (
     <div className="balcao">
       <div className="balcao-itens">
         {cotacaoEmVenda && (
-          <div className="faixa-cotacao">
-            <span>
-              Vendendo o{' '}
-              <b>
-                orçamento #{ehProvisorio(cotacaoEmVenda.id) ? numeroProvisorio(cotacaoEmVenda.id) : cotacaoEmVenda.id}
-              </b>{' '}
-              — confira as peças e finalize. O orçamento será marcado como “virou venda”.
-            </span>
-            <button
-              type="button"
-              className="btn mini"
-              onClick={() => {
-                limparCotacaoEmVenda()
-                setItens([])
-                setClienteEscolhido({ cliente: null, veiculo: null })
-                setDescontoTxt('')
-                setObservacao('')
-              }}
-            >
-              Desistir
-            </button>
-          </div>
+          <FaixaOrcamento
+            cotacao={cotacaoEmVenda}
+            aoDesistir={() => {
+              limparCotacaoEmVenda()
+              setItens([])
+              setClienteEscolhido({ cliente: null, veiculo: null })
+              setDescontoTxt('')
+              setObservacao('')
+            }}
+          />
         )}
         <div className="linha-busca">
           <BuscaPeca produtos={produtos} aoEscolher={adicionar} autoFocus pedido={pedidoBusca} />
@@ -361,91 +287,35 @@ export function NovaVenda({
 
         <div className="bloco">
           <h2>Pagamento</h2>
-          <div className="formas">
-            {Object.entries(FORMAS_PAGAMENTO).map(([chave, nome]) => (
-              <button
-                key={chave}
-                type="button"
-                className={'forma' + (forma === chave ? ' ativa' : '')}
-                onClick={() => setForma(chave)}
-              >
-                {nome}
-              </button>
-            ))}
-          </div>
-          {forma === 'pix' && bancos.length > 0 && (
-            <label className="banco-pix">
-              Banco que recebeu o Pix
-              <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
-                <OpcoesBancos bancos={bancos} />
-              </select>
-            </label>
-          )}
-          {exigeCliente && !clienteEscolhido.cliente && (
-            <p className="txt-erro pequeno">Escolha o cliente para vender {FORMAS_PAGAMENTO[forma].toLowerCase()}.</p>
-          )}
-          {semLiberacao && (
-            <p className="txt-erro pequeno">
-              Este cliente não está liberado para comprar a prazo. Um administrador pode liberar no cadastro do cliente.
-            </p>
-          )}
-          {exigeCliente && credito?.liberado && (
-            <CreditoDaVenda
-              credito={credito}
-              vencimento={vencimento}
-              setVencimento={setVencimento}
-              estouraLimite={estouraLimite}
-              disponivel={disponivel}
-            />
-          )}
+          <PagamentoDaVenda
+            forma={forma}
+            setForma={setForma}
+            bancos={bancos}
+            bancoId={bancoId}
+            setBancoId={setBancoId}
+            faltaCliente={exigeCliente && !clienteEscolhido.cliente}
+            semLiberacao={semLiberacao}
+            credito={exigeCliente ? credito : null}
+            vencimento={vencimento}
+            setVencimento={setVencimento}
+            estouraLimite={estouraLimite}
+            disponivel={disponivel}
+          />
 
-          <div className="linha-resumo">
-            <span>Subtotal ({plural(linhas.length, 'item', 'itens')})</span>
-            <b>{moeda(subtotal)}</b>
-          </div>
-          <div className="linha-resumo desconto">
-            <span>Desconto</span>
-            <div className="desc-campo">
-              <input
-                inputMode="decimal"
-                placeholder="0"
-                value={descontoTxt}
-                onChange={(e) => setDescontoTxt(e.target.value)}
-              />
-              <button type="button" className="btn mini" onClick={() => setDescontoPct(!descontoPct)}>
-                {descontoPct ? '%' : 'R$'}
-              </button>
-            </div>
-          </div>
-          {desconto > 0 && (
-            <div className="linha-resumo">
-              <span></span>
-              <span className="txt-sub">− {moeda(desconto)}</span>
-            </div>
-          )}
-          <div className="linha-resumo total">
-            <span>Total</span>
-            <b>{moeda(total)}</b>
-          </div>
-
-          {forma === 'dinheiro' && (
-            <div className="linha-resumo">
-              <span>Valor recebido</span>
-              <input
-                className="inline num-input"
-                inputMode="decimal"
-                placeholder="0,00"
-                value={recebido}
-                onChange={(e) => setRecebido(e.target.value)}
-              />
-            </div>
-          )}
-          {troco !== null && Number.isFinite(troco) && (
-            <div className={'linha-resumo troco' + (troco < 0 ? ' txt-erro' : '')}>
-              <span>{troco < 0 ? 'Falta' : 'Troco'}</span>
-              <b>{moeda(Math.abs(troco))}</b>
-            </div>
-          )}
+          <ContaDaVenda
+            itens={linhas.length}
+            subtotal={subtotal}
+            desconto={desconto}
+            total={total}
+            troco={troco}
+            forma={forma}
+            descontoTxt={descontoTxt}
+            setDescontoTxt={setDescontoTxt}
+            descontoPct={descontoPct}
+            setDescontoPct={setDescontoPct}
+            recebido={recebido}
+            setRecebido={setRecebido}
+          />
 
           <label className="obs-venda">
             Observação
@@ -500,3 +370,35 @@ export function NovaVenda({
     </div>
   )
 }
+
+// Atalho de teclado: chama acao() quando a tecla é apertada em qualquer lugar da tela.
+function useTecla(tecla, acao) {
+  useEffect(() => {
+    const aoApertar = (evento) => {
+      if (evento.key === tecla) {
+        evento.preventDefault()
+        acao()
+      }
+    }
+    window.addEventListener('keydown', aoApertar)
+    return () => window.removeEventListener('keydown', aoApertar)
+  }, [tecla, acao])
+}
+
+// Orçamento que virou venda: marca como vendido e guarda o nº da venda (avisa se não conseguir).
+async function marcarOrcamentoVendido(cotacaoId, vendaId, toasts) {
+  const resposta = await alterarCotacao(cotacaoId, {
+    status: 'vendida',
+    venda_id: vendaId,
+    fechada_em: new Date().toISOString(),
+    motivo_perda: null,
+  })
+  if (resposta.error) toasts.erro('A venda foi feita, mas o orçamento não foi marcado: ' + mensagemErro(resposta.error))
+  else toasts.ok(`Orçamento #${cotacaoId} marcado como “virou venda”.`)
+}
+
+// "Maria · Pix · 3 itens": a linha que aparece na fila do modo offline
+const resumoDaVenda = (cliente, forma, linhas) =>
+  [cliente?.nome, nomePagamento({ forma_pagamento: forma }), plural(linhas.length, 'item', 'itens')]
+    .filter(Boolean)
+    .join(' · ')

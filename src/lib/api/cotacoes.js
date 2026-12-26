@@ -5,7 +5,7 @@
 import { supabase, buscarTudo } from '../supabase.js'
 
 /** O que buscar de um orçamento (cliente, veículo, vendedor e itens). */
-export const SELECT_COTACAO =
+const SELECT_COTACAO =
   '*, clientes(id, nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
   'veiculos(id, placa, marca, modelo, versao, ano, chassi, serie_motor), ' +
   'vendedor:perfis(nome), cotacao_itens(*)'

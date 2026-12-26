@@ -26,7 +26,7 @@ export function temaSalvo() {
 export const temaAtual = () => temaSalvo() || (sistemaEscuro() ? 'escuro' : 'claro')
 
 /** Aplica um tema no <html> (e na cor da barra do navegador no celular). */
-export function aplicarTema(tema) {
+function aplicarTema(tema) {
   document.documentElement.dataset.tema = tema
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'escuro' ? '#0a0b0d' : '#ffffff')
 }

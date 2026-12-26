@@ -9,8 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/ui/Modal.jsx'
-import OpcoesBancos from '../../components/OpcoesBancos.jsx'
+
 import { LOJA } from '../../lib/config.js'
 
 import { moeda, plural } from '../../lib/formatos.js'

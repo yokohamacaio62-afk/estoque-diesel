@@ -59,11 +59,13 @@ estoque-diesel/
 │   │   │                        pecas · movimentacoes · clientes · vendas · cotacoes · pedidos · fornecedores ·
 │   │   │                        financeiro (despesas, contas a receber) · bancos · equipe · sessao (login) · sistema
 │   │   ├── tema.js           ← tema claro / escuro (botão sol/lua)
-│   │   ├── formatos.js       ← R$, quantidade, %, ler número/valor em R$ digitado, plural, campo vazio → nulo
+│   │   ├── formulario.js     ← useFormulario(): estado dos formulários de cadastro e o onChange de cada campo
+│   │   ├── carregar.js       ← useCarregar(): busca uma lista e busca de novo quando os filtros mudam
+│   │   ├── formatos.js       ← R$, quantidade, %, ler número/valor/% digitado, número no campo, plural, vazio → nulo
 │   │   ├── datas.js          ← hoje, somar dias, data curta (18/12), período, dias de atraso
 │   │   ├── busca.js          ← a busca de peças (ignora acentos, pontos e traços)
-│   │   ├── documentos.js     ← placa, chassi, NCM, CEP e CNPJ (com busca), endereço, link do WhatsApp
-│   │   ├── arquivos.js       ← planilha CSV (gerar e ler), baixar arquivo, imprimir
+│   │   ├── documentos.js     ← placa, chassi, NCM, CFOP, CST, CEP e CNPJ (com busca), endereço, link do WhatsApp
+│   │   ├── arquivos.js       ← planilha CSV (gerar e ler), baixar arquivo, imprimir, nome de arquivo
 │   │   ├── regras.js         ← nomes das formas de pagamento e tipos de movimento, alerta de estoque baixo
 │   │   ├── offline.js        ← modo offline (cópias locais, fila, conexão)
 │   │   ├── sincronizar.js    ← envia a fila quando a internet volta
@@ -71,7 +73,7 @@ estoque-diesel/
 │   │   ├── rota.js           ← endereço por tela (#/balcao): F5 e "voltar" funcionam
 │   │   ├── contas.js         ← contas a pagar × a receber e o calendário de contas (por dia)
 │   │   ├── despesas.js       ← pagar despesa (banco, data, juros) e "Paguei hoje"
-│   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
+│   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF (uma função desenhar…() por parte)
 │   │   ├── gerarCalendarioPDF.js ← calendário de contas a pagar / a receber em PDF
 │   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor), com preço e dados fiscais
 │   │   ├── gerarPedidoExcel.js ← o mesmo pedido em planilha Excel (.xlsx)
@@ -80,8 +82,9 @@ estoque-diesel/
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
 │   ├── pages/                ← AS TELAS. Tela grande tem pasta própria:
-│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · TabelaCarrinho · VeiculoDaVenda · CreditoDaVenda ·
-│   │   │                        VendaConcluida · ListaVendas.jsx · carrinho.js (a conta, com testes)
+│   │   ├── balcao/           ← Balcao.jsx (abas) · NovaVenda.jsx · TabelaCarrinho · PagamentoDaVenda · ContaDaVenda ·
+│   │   │                        CreditoDaVenda · useCreditoDoCliente · VeiculoDaVenda · FaixaOrcamento · VendaConcluida ·
+│   │   │                        ListaVendas.jsx · carrinho.js (a conta, com testes)
 │   │   ├── cotacoes/         ← Cotacoes.jsx (lista) · CotacaoForm.jsx · DetalheCotacao.jsx · comum.jsx
 │   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx (PDF, WhatsApp) · MarcadorPedido ·
 │   │   │                        ReceberPedido · BoletosPedido.jsx · PagarPedido.jsx · comum.js
@@ -89,12 +92,14 @@ estoque-diesel/
 │   │   ├── clientes/         ← Clientes.jsx (lista) · DetalheCliente.jsx (ficha)
 │   │   ├── contas-receber/   ← ContasReceber.jsx (lista) · ReceberConta · DetalheConta · comum.js (situação, saldo)
 │   │   ├── bancos/           ← Bancos.jsx (lista) · BancoForm · Extrato · Lancamento · comum.js
-│   │   └── Painel.jsx  Pecas.jsx  Movimentacoes.jsx  Fornecedores.jsx  Relatorios.jsx
+│   │   ├── relatorios/       ← Relatorios.jsx · AbaResumo · AbaMaisVendidas · AbaPecasParadas · contas.js (com testes)
+│   │   └── Painel.jsx  Pecas.jsx  Movimentacoes.jsx  Fornecedores.jsx
 │   │       Usuarios.jsx (Equipe)  Alteracoes.jsx  Backup.jsx  Login.jsx
 │   ├── components/           ← pedaços de tela usados em mais de um lugar (formulários de cliente, veículo e peça,
 │   │   │                        busca de peça, consulta de placa, assistente, recibo, calendário, pagar despesa…)
 │   │   └── ui/               ← peças genéricas, sem regra de negócio: Modal (janela), Toasts (avisos),
-│   │                            EscolhaPeriodo (De / Até), Graficos
+│   │                            RodapeForm (Excluir · Cancelar · Salvar), FiltroDatas (De / Até das listas),
+│   │                            EscolhaPeriodo (atalhos + De / Até), Graficos
 │   └── testes/               ← testes automáticos (npm test)
 │
 └── supabase/                 ← O BANCO DE DADOS
@@ -113,6 +118,8 @@ estoque-diesel/
 - Cada arquivo começa com um comentário dizendo para que serve, e cada função da `lib/` tem um comentário logo acima.
 - Função usada em mais de um lugar vai para `lib/` (lógica) ou `components/` (pedaço de tela; genérico em `components/ui/`); dentro de uma tela grande, o que as partes dividem fica no `comum`.
 - **Telas e componentes não falam direto com o banco.** Cada consulta é uma função em `src/lib/api/` (ex.: `listarClientes()`, `pagarBoleto(args)`), que devolve o mesmo que o Supabase (`{ data, error }`, ou a lista quando o nome diz). O `npm run lint` reprova `import { supabase }` dentro de `pages/` e `components/`.
+- **Antes de escrever de novo, veja se já existe:** rodapé de formulário (`RodapeForm`), filtro De/Até (`FiltroDatas`), estado de formulário (`useFormulario`), lista que recarrega com o filtro (`useCarregar`), ler % (`lerPorcentagem`), número no campo (`numeroNaTela`).
+- **Import ou variável sem uso reprova o `npm run lint`** (inclusive componente, ex.: um `Modal` que ficou sobrando).
 - **Arquivo de tela passou de ~350 linhas?** Separe os pedaços (tabela, janela, formulário) em arquivos na pasta da tela, como em `balcao/` e `pedidos/`.
 - **Cores só em `styles/tema.css`.** Nos outros arquivos de estilo use `var(--…)`, senão o tema escuro não pega.
 - **Nomes em português que dizem o que a coisa é:** `pedido`, `formulario`, `resposta`, `totalPagar`. Letra sozinha só em casos de costume: `i` em laço `for`, `x`/`y` em coordenadas de gráfico e PDF, `a`/`b` em `.sort`, e o parâmetro de um `.map(...)` de uma linha só.
@@ -133,7 +140,7 @@ estoque-diesel/
 | Bancos | `pages/bancos/` (+ `lib/bancos.js`) | admin |
 | Pedidos de compra | `pages/pedidos/` | admin |
 | Fornecedores | `pages/Fornecedores.jsx` | admin |
-| Relatórios | `pages/Relatorios.jsx` | admin |
+| Relatórios | `pages/relatorios/` | admin |
 | Equipe | `pages/Usuarios.jsx` | admin |
 | Alterações | `pages/Alteracoes.jsx` | admin |
 | Backup | `pages/Backup.jsx` | admin |

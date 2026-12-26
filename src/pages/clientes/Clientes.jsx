@@ -7,13 +7,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import { comCache, useConexao, clientesPendentes } from '../../lib/offline.js'
-import Modal from '../../components/ui/Modal.jsx'
+
 import ClienteForm from '../../components/ClienteForm.jsx'
-import VeiculoForm from '../../components/VeiculoForm.jsx'
-import { DetalheVenda } from '../../components/DetalheVenda.jsx'
 
 import { normalizar, soAlfanum } from '../../lib/busca.js'
-import { FORMAS_PAGAMENTO } from '../../lib/regras.js'
 
 import { listarClientes, listarVeiculos } from '../../lib/api/clientes.js'
 

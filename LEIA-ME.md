@@ -529,6 +529,15 @@ Para o fornecedor emitir a nota fiscal certa, o pedido de compra agora leva, por
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v26_dados_fiscais`). O site vai na próxima publicação.
 
+## Faxina 5: código sem repetição e telas grandes divididas
+
+Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).
+
+- **Repetição** caiu de 1,3% para 0,5% do código. Viraram uma peça só: o rodapé dos formulários (`components/ui/RodapeForm.jsx`), o filtro De/Até das listas (`components/ui/FiltroDatas.jsx`), o estado dos formulários (`lib/formulario.js`), a lista que recarrega com o filtro (`lib/carregar.js`), ler % e número no campo (`lib/formatos.js`), o nome dos arquivos do pedido (`lib/arquivos.js`) e o preenchimento pelo CNPJ (cliente e fornecedor, `lib/documentos.js`).
+- **Código sem uso apagado:** `pendentesDo` (modo offline) e 24 imports que sobravam. O `npm run lint` agora também reprova import de componente sem uso.
+- **Telas grandes divididas:** relatório em PDF (uma função por parte), Balcão (pagamento, conta, faixa do orçamento e crédito do cliente em arquivos próprios) e Relatórios (pasta `pages/relatorios/`, uma aba por arquivo e as contas em `contas.js`, com testes).
+- Testes novos: contas dos relatórios e as funções novas (121 testes no total).
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):

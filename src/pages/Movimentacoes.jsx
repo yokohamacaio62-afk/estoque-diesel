@@ -5,14 +5,16 @@
  * com filtros por data, tipo e texto, e exportação CSV. Não dá para editar nem apagar
  * movimentações (regra do banco) — para corrigir, faça uma movimentação contrária ou um ajuste.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { mensagemErro } from '../lib/supabase.js'
+import { useCallback, useMemo, useState } from 'react'
+import { useCarregar } from '../lib/carregar.js'
+
 import { qtd, moeda, plural } from '../lib/formatos.js'
-import { quando } from '../lib/datas.js'
+import { quando, periodoISO } from '../lib/datas.js'
 import { normalizar } from '../lib/busca.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { NOME_TIPO } from '../lib/regras.js'
 import { listarMovimentacoes } from '../lib/api/movimentacoes.js'
+import FiltroDatas from '../components/ui/FiltroDatas.jsx'
 
 const diaISO = (dataHora) => {
   const data = new Date(dataHora)
@@ -25,24 +27,14 @@ export default function Movimentacoes({ admin, toasts, versaoMov }) {
   const [ate, setAte] = useState(() => diaISO(Date.now()))
   const [tipo, setTipo] = useState('')
   const [busca, setBusca] = useState('')
-  const [linhas, setLinhas] = useState(null)
 
-  useEffect(() => {
-    let ativo = true
-    setLinhas(null)
-    const inicio = new Date(de + 'T00:00:00')
-    const fim = new Date(ate + 'T00:00:00')
-    fim.setDate(fim.getDate() + 1)
-    listarMovimentacoes({ inicioISO: inicio.toISOString(), fimISO: fim.toISOString(), tipo })
-      .then((d) => ativo && setLinhas(d))
-      .catch((e) => {
-        toasts.erro(mensagemErro(e))
-        ativo && setLinhas([])
-      })
-    return () => {
-      ativo = false
-    }
-  }, [de, ate, tipo, toasts, versaoMov])
+  // versaoMov muda quando alguém registra uma movimentação: busca de novo
+  const carregar = useCallback(() => {
+    const [inicio, fim] = periodoISO(de, ate)
+    return listarMovimentacoes({ inicioISO: inicio, fimISO: fim, tipo })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- versaoMov é só o aviso para buscar de novo
+  }, [de, ate, tipo, versaoMov])
+  const linhas = useCarregar(carregar, toasts) // null enquanto carrega
 
   const filtradas = useMemo(() => {
     if (!linhas) return []
@@ -111,12 +103,7 @@ export default function Movimentacoes({ admin, toasts, versaoMov }) {
       </header>
 
       <div className="filtros">
-        <label className="campo-data">
-          De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-        </label>
-        <label className="campo-data">
-          Até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
-        </label>
+        <FiltroDatas de={de} ate={ate} aoMudarDe={setDe} aoMudarAte={setAte} />
         <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
           <option value="">Todos os tipos</option>
           <option value="entrada">Entradas</option>

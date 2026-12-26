@@ -30,6 +30,23 @@ export function lerNumero(digitado) {
   return Number.isFinite(numero) ? numero : NaN
 }
 
+/** Número guardado → texto para o campo da tela: 3.25 → "3,25"; vazio/nulo → "". */
+export const numeroNaTela = (valor) =>
+  valor === null || valor === undefined || valor === '' ? '' : String(valor).replace('.', ',')
+
+/**
+ * Lê uma porcentagem digitada ("18", "3,25", "5%"). Vazio → null (não informado);
+ * fora de 0 a 100 ou não é número → NaN (para a tela avisar).
+ */
+export function lerPorcentagem(digitado) {
+  const texto = String(digitado ?? '')
+    .replace('%', '')
+    .trim()
+  if (!texto) return null
+  const valor = lerNumero(texto)
+  return valor >= 0 && valor <= 100 ? valor : NaN
+}
+
 /** Lê um valor em R$ digitado (como lerNumero) e arredonda para centavos: "10,555" → 10.56. */
 export const lerDinheiro = (digitado) => Math.round(lerNumero(digitado) * 100) / 100
 

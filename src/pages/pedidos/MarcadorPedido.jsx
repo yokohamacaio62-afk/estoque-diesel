@@ -6,15 +6,11 @@
  */
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/ui/Modal.jsx'
-import { LOJA } from '../../lib/config.js'
 
 import { hojeISO } from '../../lib/datas.js'
 
-import { STATUS, MARCADORES, textoMarcador } from './comum.js'
+import { MARCADORES, textoMarcador } from './comum.js'
 
-import PagarPedido from './PagarPedido.jsx'
-import BoletosPedido from './BoletosPedido.jsx'
 import { alterarPedido } from '../../lib/api/pedidos.js'
 
 // Marcador do pedido: um por vez, com a data que a pessoa escolhe (vem com hoje)

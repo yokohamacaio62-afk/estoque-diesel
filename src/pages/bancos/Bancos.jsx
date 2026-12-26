@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
-import Modal from '../../components/ui/Modal.jsx'
+
 import { carregarSaldos } from '../../lib/bancos.js'
 import { moeda } from '../../lib/formatos.js'
 

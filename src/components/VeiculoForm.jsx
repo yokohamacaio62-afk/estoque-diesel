@@ -6,15 +6,17 @@
  */
 import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
+import RodapeForm from './ui/RodapeForm.jsx'
 import { BotaoPlaca, mensagemPlaca } from './BotaoPlaca.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { limparChassi } from '../lib/documentos.js'
 import { textoOuNulo } from '../lib/formatos.js'
 import { alterarVeiculo, criarVeiculo, excluirVeiculo } from '../lib/api/clientes.js'
+import { useFormulario } from '../lib/formulario.js'
 
 export default function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFechar, aoSalvar }) {
   const novo = !veiculo
-  const [formulario, setFormulario] = useState({
+  const [formulario, setFormulario, set] = useFormulario({
     placa: veiculo?.placa ?? '',
     marca: veiculo?.marca ?? '',
     modelo: veiculo?.modelo ?? '',
@@ -28,8 +30,6 @@ export default function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFecha
     ativo: veiculo?.ativo ?? true,
   })
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   async function salvar(evento) {
     evento.preventDefault()
@@ -140,20 +140,7 @@ export default function VeiculoForm({ veiculo, clienteId, admin, toasts, aoFecha
             <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Veículo ativo
           </label>
         )}
-        <div className="acoes-form">
-          {!novo && admin && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={!novo && admin ? excluir : null} />
       </form>
     </Modal>
   )

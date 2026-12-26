@@ -7,8 +7,9 @@
 import { useEffect, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
+import RodapeForm from '../../components/ui/RodapeForm.jsx'
 import OpcoesBancos from '../../components/OpcoesBancos.jsx'
-import { LOJA } from '../../lib/config.js'
+
 import { useBancos } from '../../lib/bancos.js'
 import { moeda, lerDinheiro } from '../../lib/formatos.js'
 
@@ -100,15 +101,7 @@ export default function ReceberConta({ conta, toasts, aoFechar, aoSalvar }) {
           />
         </label>
         <p className="dica">Pode receber só uma parte: o restante continua em aberto.</p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Confirmar recebimento'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} textoSalvar="Confirmar recebimento" />
       </form>
     </Modal>
   )

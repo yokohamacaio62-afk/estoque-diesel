@@ -1,11 +1,13 @@
-// Testes das funções de apoio de src/lib: formatos.js (dinheiro), busca.js, datas.js, documentos.js (CEP, NCM, placas) e arquivos.js (CSV)
+// Testes das funções de apoio de src/lib: formatos.js (dinheiro, %), busca.js, datas.js, documentos.js (CEP, NCM,
+// placas, CNPJ) e arquivos.js (CSV, nomes de arquivo)
 import { describe, it, expect } from 'vitest'
-import { moeda, lerNumero, lerDinheiro, plural } from '../lib/formatos.js'
+import { moeda, lerNumero, lerDinheiro, lerPorcentagem, numeroNaTela, plural } from '../lib/formatos.js'
 import { combinaBusca } from '../lib/busca.js'
 import { estoqueBaixo, nomePagamento } from '../lib/regras.js'
-import { lerCSV, gerarCSV } from '../lib/arquivos.js'
+import { lerCSV, gerarCSV, paraNomeDeArquivo, nomeArquivoPedido } from '../lib/arquivos.js'
 import { somarDias, dataCurta, diasEntre } from '../lib/datas.js'
 import {
+  contatoEEnderecoDaEmpresa,
   formatarCEP,
   limparCEP,
   enderecoCliente,
@@ -124,5 +126,53 @@ describe('planilhas (CSV)', () => {
     )
     const linhas = lerCSV(csv)
     expect(linhas[1][0]).toBe('x;y')
+  })
+})
+
+describe('porcentagem e número na tela (Faxina 5)', () => {
+  it('lerPorcentagem: vazio = não informado; fora de 0 a 100 = NaN', () => {
+    expect(lerPorcentagem('18')).toBe(18)
+    expect(lerPorcentagem('3,25')).toBe(3.25)
+    expect(lerPorcentagem('5%')).toBe(5)
+    expect(lerPorcentagem('')).toBe(null)
+    expect(lerPorcentagem('  ')).toBe(null)
+    expect(lerPorcentagem(null)).toBe(null)
+    expect(lerPorcentagem('101')).toBeNaN()
+    expect(lerPorcentagem('-1')).toBeNaN()
+    expect(lerPorcentagem('abc')).toBeNaN()
+  })
+  it('numeroNaTela: 3.25 → "3,25"; vazio → ""', () => {
+    expect(numeroNaTela(3.25)).toBe('3,25')
+    expect(numeroNaTela(0)).toBe('0')
+    expect(numeroNaTela(null)).toBe('')
+    expect(numeroNaTela(undefined)).toBe('')
+  })
+})
+
+describe('nomes de arquivo (Faxina 5)', () => {
+  it('sem acento nem símbolo, até 40 letras', () => {
+    expect(paraNomeDeArquivo('Freios & Cia Atacado')).toBe('freios-cia-atacado')
+    expect(paraNomeDeArquivo('Peças São João')).toBe('pecas-sao-joao')
+    expect(paraNomeDeArquivo('a'.repeat(60))).toHaveLength(40)
+  })
+  it('pedido: pedido-12-fornecedor.pdf (sem fornecedor: pedido-12.xlsx)', () => {
+    expect(nomeArquivoPedido({ id: 12, fornecedores: { nome: 'Diesel Forte' } }, 'pdf')).toBe(
+      'pedido-12-diesel-forte.pdf',
+    )
+    expect(nomeArquivoPedido({ id: 12 }, 'xlsx')).toBe('pedido-12.xlsx')
+  })
+})
+
+describe('cadastro pela Receita (Faxina 5)', () => {
+  it('telefone e e-mail só se estiverem vazios; endereço vem inteiro da Receita', () => {
+    const atual = { telefone: '(11) 99999-0000', email: '', cep: '', cidade: 'Antiga' }
+    const empresa = { telefone: '(11) 3333-4444', email: 'loja@x.com', cep: '08140-000', cidade: 'São Paulo', uf: 'SP' }
+    expect(contatoEEnderecoDaEmpresa(atual, empresa)).toMatchObject({
+      telefone: '(11) 99999-0000',
+      email: 'loja@x.com',
+      cep: '08140-000',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    })
   })
 })

@@ -9,13 +9,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../lib/supabase.js'
 import Modal from '../components/ui/Modal.jsx'
+import RodapeForm from '../components/ui/RodapeForm.jsx'
 import CampoCNPJ from '../components/CampoCNPJ.jsx'
 import CamposEndereco from '../components/CamposEndereco.jsx'
 import { moeda, qtd, textoOuNulo } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
-import { linkWhatsApp, limparCEP, formatarCEP } from '../lib/documentos.js'
+import { linkWhatsApp, limparCEP, formatarCEP, contatoEEnderecoDaEmpresa } from '../lib/documentos.js'
 import { alterarFornecedor, criarFornecedor, excluirFornecedor, listarFornecedores } from '../lib/api/fornecedores.js'
 import { listarVinculosPecaFornecedor } from '../lib/api/pecas.js'
+import { useFormulario } from '../lib/formulario.js'
 
 export default function Fornecedores({ toasts, produtos }) {
   const [lista, setLista] = useState(null)
@@ -147,7 +149,7 @@ export default function Fornecedores({ toasts, produtos }) {
 
 function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSalvar }) {
   const novo = !fornecedor
-  const [formulario, setFormulario] = useState(() => ({
+  const [formulario, setFormulario, set] = useFormulario(() => ({
     nome: '',
     cnpj: '',
     contato: '',
@@ -173,19 +175,9 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
       ...atual,
       nome: atual.nome.trim() ? atual.nome : empresa.nome_fantasia || empresa.razao_social,
       razao_social: empresa.razao_social || atual.razao_social,
-      telefone: atual.telefone.trim() ? atual.telefone : empresa.telefone,
-      email: atual.email.trim() ? atual.email : empresa.email,
-      cep: empresa.cep || atual.cep,
-      logradouro: empresa.logradouro || atual.logradouro,
-      numero: empresa.numero || atual.numero,
-      complemento: empresa.complemento || atual.complemento,
-      bairro: empresa.bairro || atual.bairro,
-      cidade: empresa.cidade || atual.cidade,
-      uf: empresa.uf || atual.uf,
+      ...contatoEEnderecoDaEmpresa(atual, empresa),
     }))
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
 
   async function salvar(evento) {
@@ -335,20 +327,7 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
           </>
         )}
 
-        <div className="acoes-form">
-          {!novo && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={!novo ? excluir : null} />
       </form>
     </Modal>
   )

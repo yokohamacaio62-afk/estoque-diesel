@@ -7,14 +7,16 @@
  * Quem grava é o banco de dados (gatilhos em supabase/migrations/…_v16_historico_alteracoes.sql):
  * não dá para apagar nem editar o histórico pelo sistema.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { mensagemErro } from '../lib/supabase.js'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCarregar } from '../lib/carregar.js'
+
 import { quando, diasAtrasISO, hojeISO, periodoISO, dataCurta } from '../lib/datas.js'
 import { moeda, plural } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { listarNomesDaEquipe } from '../lib/api/equipe.js'
 import { listarAlteracoes } from '../lib/api/sistema.js'
+import FiltroDatas from '../components/ui/FiltroDatas.jsx'
 
 export const TABELAS = {
   produtos: 'Peça',
@@ -71,27 +73,17 @@ export default function Alteracoes({ toasts }) {
   const [ate, setAte] = useState(hojeISO)
   const [tabela, setTabela] = useState('')
   const [busca, setBusca] = useState('')
-  const [linhas, setLinhas] = useState(null)
   const [nomes, setNomes] = useState({}) // id do usuário → nome (para "Vendedor")
 
   useEffect(() => {
     listarNomesDaEquipe().then(({ data }) => setNomes(Object.fromEntries((data || []).map((p) => [p.id, p.nome]))))
   }, [])
 
-  useEffect(() => {
-    let ativo = true
-    setLinhas(null)
+  const carregar = useCallback(() => {
     const [inicio, fim] = periodoISO(de, ate)
-    listarAlteracoes({ inicioISO: inicio, fimISO: fim, tabela })
-      .then((d) => ativo && setLinhas(d))
-      .catch((e) => {
-        toasts.erro(mensagemErro(e))
-        ativo && setLinhas([])
-      })
-    return () => {
-      ativo = false
-    }
-  }, [de, ate, tabela, toasts])
+    return listarAlteracoes({ inicioISO: inicio, fimISO: fim, tabela })
+  }, [de, ate, tabela])
+  const linhas = useCarregar(carregar, toasts) // null enquanto carrega
 
   const filtradas = useMemo(() => {
     if (!linhas) return []
@@ -134,12 +126,7 @@ export default function Alteracoes({ toasts }) {
       </header>
 
       <div className="filtros">
-        <label className="campo-data">
-          De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-        </label>
-        <label className="campo-data">
-          Até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
-        </label>
+        <FiltroDatas de={de} ate={ate} aoMudarDe={setDe} aoMudarAte={setAte} />
         <select value={tabela} onChange={(e) => setTabela(e.target.value)} aria-label="Tipo de cadastro">
           <option value="">Tudo</option>
           <option value="produtos">Peças</option>

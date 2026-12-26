@@ -6,15 +6,17 @@
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
+import RodapeForm from '../../components/ui/RodapeForm.jsx'
 
 import { lerNumero } from '../../lib/formatos.js'
 import { hojeISO } from '../../lib/datas.js'
 import { alterarBanco, criarBanco, excluirBanco, tirarPadraoDosOutros } from '../../lib/api/bancos.js'
 import { TIPOS_BANCO } from './comum.js'
+import { useFormulario } from '../../lib/formulario.js'
 
 export default function BancoForm({ banco, toasts, aoFechar, aoSalvar }) {
   const novo = !banco
-  const [formulario, setFormulario] = useState({
+  const [formulario, , set] = useFormulario({
     nome: banco?.nome ?? '',
     tipo: banco?.tipo ?? 'banco',
     detalhes: banco?.detalhes ?? '',
@@ -24,8 +26,6 @@ export default function BancoForm({ banco, toasts, aoFechar, aoSalvar }) {
     saldo_inicial_em: banco?.saldo_inicial_em ?? hojeISO(),
   })
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   async function salvar(evento) {
     evento.preventDefault()
@@ -135,20 +135,7 @@ export default function BancoForm({ banco, toasts, aoFechar, aoSalvar }) {
             <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Ativo
           </label>
         )}
-        <div className="acoes-form">
-          {!novo && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={!novo ? excluir : null} />
       </form>
     </Modal>
   )

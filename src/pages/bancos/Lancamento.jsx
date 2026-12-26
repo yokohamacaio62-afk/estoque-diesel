@@ -6,15 +6,16 @@
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
+import RodapeForm from '../../components/ui/RodapeForm.jsx'
 
 import { lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO } from '../../lib/datas.js'
 import { criarLancamento } from '../../lib/api/bancos.js'
+import { useFormulario } from '../../lib/formulario.js'
 
 export default function Lancamento({ banco, toasts, aoFechar, aoSalvar }) {
-  const [formulario, setFormulario] = useState({ tipo: 'saida', valor: '', descricao: '', data: hojeISO() })
+  const [formulario, , set] = useFormulario({ tipo: 'saida', valor: '', descricao: '', data: hojeISO() })
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) => setFormulario({ ...formulario, [k]: e.target.value })
 
   async function salvar(evento) {
     evento.preventDefault()
@@ -67,15 +68,7 @@ export default function Lancamento({ banco, toasts, aoFechar, aoSalvar }) {
           Use para o que não passa pelo sistema: tarifas, depósitos do dinheiro do caixa, transferências entre contas,
           outros pagamentos.
         </p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} />
       </form>
     </Modal>
   )

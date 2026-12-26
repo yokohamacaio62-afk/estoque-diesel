@@ -90,7 +90,7 @@ const CHAVE_SB = import.meta.env.VITE_SUPABASE_KEY
 let teste = null
 let aoVoltar = [] // funções chamadas quando a internet volta (ex.: sincronizar)
 /** Registra uma função para rodar quando a internet voltar. Devolve a função que cancela o registro. */
-export const quandoVoltar = (funcao) => {
+const quandoVoltar = (funcao) => {
   aoVoltar.push(funcao)
   return () => {
     aoVoltar = aoVoltar.filter((registrada) => registrada !== funcao)
@@ -329,9 +329,6 @@ export function sincronizar() {
 
 // guarda o número real de um veículo criado junto com o cliente (usado pelo executor de cliente)
 export const guardarIdReal = (idLocal, idReal) => guardar('ids', idLocal, idReal)
-
-// itens da fila de um tipo (para mostrar nas telas, ex.: orçamentos e clientes ainda não enviados)
-export const pendentesDo = (tipo) => estado.fila.filter((x) => x.tipo === tipo)
 
 // ao iniciar: conta a fila e tenta enviar o que ficou
 export function iniciarOffline() {

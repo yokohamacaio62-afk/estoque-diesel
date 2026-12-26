@@ -10,12 +10,14 @@
  */
 import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
+import RodapeForm from './ui/RodapeForm.jsx'
 import { mensagemErro } from '../lib/supabase.js'
-import { lerNumero } from '../lib/formatos.js'
+import { lerNumero, lerPorcentagem, numeroNaTela } from '../lib/formatos.js'
 import { formatarCFOP, formatarNCM, limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 import { alterarPeca, criarPeca, excluirPeca } from '../lib/api/pecas.js'
+import { useFormulario } from '../lib/formulario.js'
 
 // 12,5 → "12,5" · 80 → "80" (até 2 casas, com vírgula)
 const formatarPct = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',')
@@ -69,7 +71,6 @@ const VAZIO = {
 
 // Medidas e peso: vazio = não informado; aceita vírgula (12,5)
 const MEDIDAS = ['altura_cm', 'largura_cm', 'comprimento_cm', 'peso_kg']
-const paraTela = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','))
 
 export default function ProdutoForm({
   produto,
@@ -81,7 +82,7 @@ export default function ProdutoForm({
   sugestaoCodigo,
 }) {
   const novo = !produto
-  const [formulario, setFormulario] = useState(() =>
+  const [formulario, setFormulario, set] = useFormulario(() =>
     produto
       ? {
           ...VAZIO,
@@ -95,9 +96,9 @@ export default function ProdutoForm({
           estoque_minimo: String(produto.estoque_minimo ?? '').replace('.', ','),
           ncm: formatarNCM(produto.ncm),
           cfop: formatarCFOP(produto.cfop),
-          icms_pct: paraTela(produto.icms_pct),
-          ipi_pct: paraTela(produto.ipi_pct),
-          ...Object.fromEntries(MEDIDAS.map((k) => [k, paraTela(produto[k])])),
+          icms_pct: numeroNaTela(produto.icms_pct),
+          ipi_pct: numeroNaTela(produto.ipi_pct),
+          ...Object.fromEntries(MEDIDAS.map((k) => [k, numeroNaTela(produto[k])])),
         }
       : { ...VAZIO, codigo: sugestaoCodigo || '' },
   )
@@ -109,8 +110,6 @@ export default function ProdutoForm({
   })
   const [estoqueInicial, setEstoqueInicial] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const set = (k) => (e) =>
-    setFormulario({ ...formulario, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   // Custo, % e preço de venda andam juntos
   const precoPeloMarkup = (custoTxt, pctTxt) => {
@@ -156,13 +155,9 @@ export default function ProdutoForm({
     if (cst && cst.length < 2) return toasts.erro('O CST precisa ter 2 ou 3 números (ex.: 000, 060, 102).')
     const cfop = limparCFOP(formulario.cfop)
     if (cfop && cfop.length !== 4) return toasts.erro('O CFOP precisa ter 4 números (ex.: 5.102).')
-    const aliquotas = {}
-    for (const campo of ['icms_pct', 'ipi_pct']) {
-      const texto = String(formulario[campo]).trim()
-      const valor = texto ? lerNumero(texto) : null
-      if (valor !== null && !(valor >= 0 && valor <= 100)) return toasts.erro('O ICMS e o IPI vão de 0 a 100%.')
-      aliquotas[campo] = valor
-    }
+    const aliquotas = { icms_pct: lerPorcentagem(formulario.icms_pct), ipi_pct: lerPorcentagem(formulario.ipi_pct) }
+    if (Number.isNaN(aliquotas.icms_pct) || Number.isNaN(aliquotas.ipi_pct))
+      return toasts.erro('O ICMS e o IPI vão de 0 a 100%.')
     const medidas = {}
     for (const medida of MEDIDAS) {
       if (String(formulario[medida]).trim() === '') {
@@ -437,20 +432,7 @@ export default function ProdutoForm({
 
         {!novo && <ProdutoExtras produto={produto} produtos={produtos} admin toasts={toasts} recarregar={recarregar} />}
 
-        <div className="acoes-form">
-          {!novo && (
-            <button type="button" className="btn perigo" onClick={excluir}>
-              Excluir
-            </button>
-          )}
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} aoExcluir={!novo ? excluir : null} />
       </form>
     </Modal>
   )

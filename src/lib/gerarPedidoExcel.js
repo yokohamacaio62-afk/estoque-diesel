@@ -11,23 +11,15 @@
  */
 import { zipSync, strToU8 } from 'fflate'
 import { LOJA } from './config.js'
+import { nomeArquivoPedido } from './arquivos.js'
 import { quando, diaMes } from './datas.js'
 import { formatarCFOP, formatarNCM } from './documentos.js'
 import { fiscalDoItem, totaisPedido, valoresDoItem } from './fiscalPedido.js'
 
 const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-const limparNome = (texto) =>
-  String(texto || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase()
-    .slice(0, 40)
 /** Nome do arquivo: pedido-12-freios-cia-atacado.xlsx */
-export const nomeArquivoPedidoExcel = (p) =>
-  `pedido-${p.id}${p.fornecedores?.nome ? '-' + limparNome(p.fornecedores.nome) : ''}.xlsx`
+export const nomeArquivoPedidoExcel = (pedido) => nomeArquivoPedido(pedido, 'xlsx')
 
 // caracteres de controle (invisíveis) que o Excel recusa dentro do XML
 // eslint-disable-next-line no-control-regex -- é exatamente isso: achar caracteres de controle

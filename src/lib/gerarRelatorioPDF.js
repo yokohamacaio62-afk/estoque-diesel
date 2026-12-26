@@ -10,6 +10,9 @@
  *   4. Cada despesa (data, descrição, categoria, valor, pago ou não).
  *   5. Pagamentos a fornecedores (pedidos pagos inteiros e boletos pagos, com o banco) e recebimentos.
  *   6. Situação das contas HOJE: a receber, a pagar e a diferença.
+ * Organização: gerarRelatorioPDF() busca os dados (buscarDados), faz as contas (calcularContas),
+ * abre a folha (novaFolha) e chama um desenhar…() por parte, na ordem em que aparecem no PDF.
+ * Para mudar uma parte, mexa só na função dela.
  * Usa as bibliotecas jspdf + jspdf-autotable. Este arquivo só é baixado pelo navegador quando
  * alguém clica em "Relatório PDF" (import dinâmico), para não deixar o sistema mais pesado.
  */
@@ -26,10 +29,29 @@ import { totalDespesa } from './despesas.js'
 
 const reais = (v) => tx(moeda(v))
 const sinal = (v) => (v < 0 ? '- ' : '') + reais(Math.abs(v))
+const destaque = (cor) => ({ fontStyle: 'bold', textColor: cor })
 
 /** Busca os dados do período (de/até, "AAAA-MM-DD"), monta o relatório financeiro em PDF e baixa. */
 export async function gerarRelatorioPDF({ de, ate }) {
-  // ---------- dados
+  const contas = calcularContas(await buscarDados(de, ate))
+  const folha = novaFolha()
+  desenharCabecalho(folha, de, ate)
+  desenharResumo(folha, contas)
+  desenharPagamentosECategorias(folha, contas)
+  desenharVendas(folha, contas)
+  desenharDespesas(folha, contas)
+  desenharFornecedores(folha, contas)
+  desenharRecebimentos(folha, contas)
+  desenharSituacaoHoje(folha, contas)
+  desenharRodape(folha, de, ate)
+
+  const nome = `relatorio-financeiro-${de}-a-${ate}.pdf`
+  folha.doc.save(nome)
+  return nome
+}
+
+/** Busca no banco tudo o que o relatório mostra (período de/até, "AAAA-MM-DD"). */
+async function buscarDados(de, ate) {
   const [inicio, fim] = periodoISO(de, ate)
   const [vendas, despesas, pedidosInteiros, boletos, recebimentos, posicao, bancos] = await Promise.all([
     buscarTudo(() =>
@@ -79,9 +101,19 @@ export async function gerarRelatorioPDF({ de, ate }) {
     carregarPosicao(),
     buscarTudo(() => supabase.from('contas_bancarias').select('id, nome')),
   ])
-  const nomeBanco = Object.fromEntries(bancos.map((b) => [b.id, b.nome]))
+  return {
+    vendas,
+    despesas,
+    pedidosInteiros,
+    boletos,
+    recebimentos,
+    posicao,
+    nomeBanco: Object.fromEntries(bancos.map((b) => [b.id, b.nome])),
+  }
+}
 
-  // ---------- contas
+/** Faz as contas: pagamentos a fornecedores numa lista só, totais, lucro e agrupamentos. */
+function calcularContas({ vendas, despesas, pedidosInteiros, boletos, recebimentos, posicao, nomeBanco }) {
   const pedidos = [
     ...pedidosInteiros.map((p) => ({
       pago_em: p.pago_em,
@@ -128,37 +160,39 @@ export async function gerarRelatorioPDF({ de, ate }) {
     porCategoria[despesa.categoria].total += totalDespesa(despesa)
   })
 
-  // ---------- documento
+  return {
+    vendas,
+    despesas,
+    recebimentos,
+    posicao,
+    nomeBanco,
+    pedidos,
+    faturamento,
+    cmv,
+    bruto,
+    totDesp,
+    despPagas,
+    liquido,
+    totRec,
+    totForn,
+    porForma,
+    porCategoria,
+  }
+}
+
+/**
+ * A folha do relatório: o PDF (doc), as margens, a altura onde o próximo item entra (y)
+ * e as ajudas de desenho: secao() (título da seção, pula de página se precisar), vazio()
+ * ("Nenhuma venda…"), proxY() (logo abaixo da última tabela) e base (visual das tabelas).
+ */
+function novaFolha() {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const margemEsquerda = 14,
     margemDireita = 196,
     larguraUtil = margemDireita - margemEsquerda
-  let y = 16
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(17)
-  doc.setTextColor(...ESCURO)
-  doc.text(tx(LOJA.nome), margemEsquerda, y)
-  doc.setFontSize(12)
-  doc.text('Relatório financeiro', margemDireita, y, { align: 'right' })
-  y += 6
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9.5)
-  doc.setTextColor(...CINZA)
-  doc.text(tx(`${LOJA.razaoSocial} · ${LOJA.documento}`), margemEsquerda, y)
-  doc.text(tx(`Gerado em ${quando(new Date())}`), margemDireita, y, { align: 'right' })
-  y += 4
-  doc.setDrawColor(...ESCURO)
-  doc.setLineWidth(0.6)
-  doc.line(margemEsquerda, y, margemDireita, y)
-  y += 8
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.setTextColor(...ESCURO)
-  doc.text(tx(`Período: ${dataCurta(de)} a ${dataCurta(ate)}`), margemEsquerda, y)
-  y += 4
-
-  const base = {
+  const folha = { doc, margemEsquerda, margemDireita, larguraUtil, y: 16 }
+  folha.proxY = (espaco = 8) => doc.lastAutoTable.finalY + espaco
+  folha.base = {
     margin: { left: margemEsquerda, right: 210 - margemDireita, top: 14, bottom: 16 },
     styles: {
       font: 'helvetica',
@@ -172,38 +206,70 @@ export async function gerarRelatorioPDF({ de, ate }) {
     alternateRowStyles: { fillColor: [250, 249, 246] },
     theme: 'grid',
   }
-  const proxY = (espaco = 8) => doc.lastAutoTable.finalY + espaco
-  function secao(titulo, subtitulo) {
-    if (y > 260) {
+  folha.secao = function secao(titulo, subtitulo) {
+    if (folha.y > 260) {
       doc.addPage()
-      y = 18
+      folha.y = 18
     }
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(12)
     doc.setTextColor(...ESCURO)
-    doc.text(tx(titulo), margemEsquerda, y)
+    doc.text(tx(titulo), margemEsquerda, folha.y)
     if (subtitulo) {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(8.5)
       doc.setTextColor(...CINZA)
-      doc.text(tx(subtitulo), margemDireita, y, { align: 'right' })
+      doc.text(tx(subtitulo), margemDireita, folha.y, { align: 'right' })
     }
-    y += 2.5
+    folha.y += 2.5
   }
-  function vazio(texto) {
+  folha.vazio = function vazio(texto) {
     doc.setFont('helvetica', 'italic')
     doc.setFontSize(9)
     doc.setTextColor(...CINZA)
-    doc.text(tx(texto), margemEsquerda, y + 4)
-    y += 12
+    doc.text(tx(texto), margemEsquerda, folha.y + 4)
+    folha.y += 12
   }
+  return folha
+}
 
-  // ---------- 1. resumo
-  y += 4
-  const destaque = (cor) => ({ fontStyle: 'bold', textColor: cor })
+/** Cabeçalho: nome da loja, "Relatório financeiro", quando foi gerado e o período. */
+function desenharCabecalho(folha, de, ate) {
+  const { doc, margemEsquerda, margemDireita } = folha
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(17)
+  doc.setTextColor(...ESCURO)
+  doc.text(tx(LOJA.nome), margemEsquerda, folha.y)
+  doc.setFontSize(12)
+  doc.text('Relatório financeiro', margemDireita, folha.y, { align: 'right' })
+  folha.y += 6
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...CINZA)
+  doc.text(tx(`${LOJA.razaoSocial} · ${LOJA.documento}`), margemEsquerda, folha.y)
+  doc.text(tx(`Gerado em ${quando(new Date())}`), margemDireita, folha.y, { align: 'right' })
+  folha.y += 4
+  doc.setDrawColor(...ESCURO)
+  doc.setLineWidth(0.6)
+  doc.line(margemEsquerda, folha.y, margemDireita, folha.y)
+  folha.y += 8
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(13)
+  doc.setTextColor(...ESCURO)
+  doc.text(tx(`Período: ${dataCurta(de)} a ${dataCurta(ate)}`), margemEsquerda, folha.y)
+  folha.y += 4
+}
+
+/** Resumo: vendas, custo, lucro bruto, despesas, lucro líquido e o dinheiro que entrou e saiu. */
+function desenharResumo(
+  folha,
+  { vendas, despesas, recebimentos, pedidos, faturamento, cmv, bruto, totDesp, despPagas, liquido, totRec, totForn },
+) {
+  const { doc, base, margemEsquerda } = folha
+  folha.y += 4
   autoTable(doc, {
     ...base,
-    startY: y,
+    startY: folha.y,
     theme: 'plain',
     styles: { ...base.styles, fontSize: 10.5, cellPadding: 2.2, lineWidth: 0 },
     columnStyles: { 0: { cellWidth: 120 }, 1: { halign: 'right' } },
@@ -250,21 +316,24 @@ export async function gerarRelatorioPDF({ de, ate }) {
       'O custo das peças entra no lucro quando a peça é vendida; o pagamento ao fornecedor aparece só no movimento de dinheiro.',
     ),
     margemEsquerda,
-    proxY(3),
+    folha.proxY(3),
   )
-  y = proxY(11)
+  folha.y = folha.proxY(11)
+}
 
-  // ---------- 2. por forma e por categoria (lado a lado)
+/** Vendas por forma de pagamento e despesas por categoria, lado a lado. */
+function desenharPagamentosECategorias(folha, { vendas, despesas, faturamento, totDesp, porForma, porCategoria }) {
+  const { doc, base, margemEsquerda, margemDireita, larguraUtil } = folha
   const meia = (larguraUtil - 6) / 2
-  if (y > 210) {
+  if (folha.y > 210) {
     doc.addPage()
-    y = 18
+    folha.y = 18
   } // as duas tabelas lado a lado começam na mesma página
-  const yLado = y
-  secao('Vendas por pagamento')
+  const yLado = folha.y
+  folha.secao('Vendas por pagamento')
   autoTable(doc, {
     ...base,
-    startY: y,
+    startY: folha.y,
     tableWidth: meia,
     head: [['Pagamento', 'Vendas', 'Total']],
     columnStyles: { 1: { halign: 'right', cellWidth: 16 }, 2: { halign: 'right', cellWidth: 28 } },
@@ -307,11 +376,14 @@ export async function gerarRelatorioPDF({ de, ate }) {
         ],
       ]),
   })
-  y = Math.max(fimEsq, doc.lastAutoTable.finalY) + 10
+  folha.y = Math.max(fimEsq, doc.lastAutoTable.finalY) + 10
+}
 
-  // ---------- 3. vendas com as peças
-  secao('Vendas do período — peça por peça', plural(vendas.length, 'venda', 'vendas'))
-  if (!vendas.length) vazio('Nenhuma venda no período.')
+/** Cada venda do período, com as peças. */
+function desenharVendas(folha, { vendas, faturamento }) {
+  const { doc, base } = folha
+  folha.secao('Vendas do período — peça por peça', plural(vendas.length, 'venda', 'vendas'))
+  if (!vendas.length) folha.vazio('Nenhuma venda no período.')
   else {
     const corpo = []
     vendas.forEach((venda) => {
@@ -349,7 +421,7 @@ export async function gerarRelatorioPDF({ de, ate }) {
     ])
     autoTable(doc, {
       ...base,
-      startY: y,
+      startY: folha.y,
       alternateRowStyles: {},
       head: [['Código', 'Peça', 'Qtd', 'Preço un.', 'Total']],
       columnStyles: {
@@ -360,16 +432,19 @@ export async function gerarRelatorioPDF({ de, ate }) {
       },
       body: corpo,
     })
-    y = proxY(10)
+    folha.y = folha.proxY(10)
   }
+}
 
-  // ---------- 4. despesas
-  secao('Despesas do período — uma por uma', plural(despesas.length, 'despesa', 'despesas'))
-  if (!despesas.length) vazio('Nenhuma despesa lançada no período.')
+/** Cada despesa do período (pago ou a pagar, com o banco). */
+function desenharDespesas(folha, { despesas, totDesp, nomeBanco }) {
+  const { doc, base } = folha
+  folha.secao('Despesas do período — uma por uma', plural(despesas.length, 'despesa', 'despesas'))
+  if (!despesas.length) folha.vazio('Nenhuma despesa lançada no período.')
   else {
     autoTable(doc, {
       ...base,
-      startY: y,
+      startY: folha.y,
       head: [['Data', 'Descrição', 'Categoria', 'Valor', 'Situação']],
       columnStyles: {
         0: { cellWidth: 20 },
@@ -402,16 +477,19 @@ export async function gerarRelatorioPDF({ de, ate }) {
           ],
         ]),
     })
-    y = proxY(10)
+    folha.y = folha.proxY(10)
   }
+}
 
-  // ---------- 5. fornecedores pagos
-  secao('Pagamentos a fornecedores (pedidos e boletos)', plural(pedidos.length, 'pagamento', 'pagamentos'))
-  if (!pedidos.length) vazio('Nenhum pedido de compra pago no período.')
+/** Pagamentos a fornecedores: pedidos pagos inteiros e boletos. */
+function desenharFornecedores(folha, { pedidos, totForn }) {
+  const { doc, base } = folha
+  folha.secao('Pagamentos a fornecedores (pedidos e boletos)', plural(pedidos.length, 'pagamento', 'pagamentos'))
+  if (!pedidos.length) folha.vazio('Nenhum pedido de compra pago no período.')
   else {
     autoTable(doc, {
       ...base,
-      startY: y,
+      startY: folha.y,
       head: [['Data', 'Pedido', 'Fornecedor', 'Banco', 'Valor']],
       columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 34 }, 4: { halign: 'right', cellWidth: 28 } },
       body: pedidos
@@ -423,16 +501,19 @@ export async function gerarRelatorioPDF({ de, ate }) {
           ],
         ]),
     })
-    y = proxY(10)
+    folha.y = folha.proxY(10)
   }
+}
 
-  // ---------- 6. recebimentos
-  secao('Recebimentos de contas a receber', plural(recebimentos.length, 'recebimento', 'recebimentos'))
-  if (!recebimentos.length) vazio('Nenhum recebimento no período.')
+/** Recebimentos de contas a receber. */
+function desenharRecebimentos(folha, { recebimentos, totRec }) {
+  const { doc, base } = folha
+  folha.secao('Recebimentos de contas a receber', plural(recebimentos.length, 'recebimento', 'recebimentos'))
+  if (!recebimentos.length) folha.vazio('Nenhum recebimento no período.')
   else {
     autoTable(doc, {
       ...base,
-      startY: y,
+      startY: folha.y,
       head: [['Data', 'Venda', 'Cliente', 'Forma', 'Valor']],
       columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 18 }, 4: { halign: 'right', cellWidth: 28 } },
       body: recebimentos
@@ -453,15 +534,18 @@ export async function gerarRelatorioPDF({ de, ate }) {
           ],
         ]),
     })
-    y = proxY(10)
+    folha.y = folha.proxY(10)
   }
+}
 
-  // ---------- 7. posição hoje
-  secao(`Situação das contas hoje (${dataCurta(posicao.hoje)})`)
+/** Situação das contas HOJE: a receber, a pagar e a diferença. */
+function desenharSituacaoHoje(folha, { posicao }) {
+  const { doc, base } = folha
+  folha.secao(`Situação das contas hoje (${dataCurta(posicao.hoje)})`)
   const posicaoContas = posicao
   autoTable(doc, {
     ...base,
-    startY: y,
+    startY: folha.y,
     theme: 'plain',
     styles: { ...base.styles, fontSize: 10.5, cellPadding: 2.2, lineWidth: 0 },
     columnStyles: { 0: { cellWidth: 120 }, 1: { halign: 'right' } },
@@ -500,8 +584,11 @@ export async function gerarRelatorioPDF({ de, ate }) {
       ],
     ],
   })
+}
 
-  // ---------- rodapé em todas as páginas
+/** Rodapé em todas as páginas: loja, período e "Página X de Y". */
+function desenharRodape(folha, de, ate) {
+  const { doc, margemEsquerda, margemDireita } = folha
   const totalPaginas = doc.getNumberOfPages()
   for (let pagina = 1; pagina <= totalPaginas; pagina++) {
     doc.setPage(pagina)
@@ -514,8 +601,4 @@ export async function gerarRelatorioPDF({ de, ate }) {
     doc.text(tx(`${LOJA.nome} · relatório de ${dataCurta(de)} a ${dataCurta(ate)}`), margemEsquerda, 290)
     doc.text(`Página ${pagina} de ${totalPaginas}`, margemDireita, 290, { align: 'right' })
   }
-
-  const nome = `relatorio-financeiro-${de}-a-${ate}.pdf`
-  doc.save(nome)
-  return nome
 }

@@ -9,6 +9,7 @@
 import { useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
+import RodapeForm from '../../components/ui/RodapeForm.jsx'
 import OpcoesBancos from '../../components/OpcoesBancos.jsx'
 import { moeda, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, dataCurta, diasEntre } from '../../lib/datas.js'
@@ -131,15 +132,7 @@ export default function PagarPedido({ pedido, boleto, valorSugerido, toasts, aoF
               ? 'Valor sugerido = o que chegou × custo. Ajuste se a nota vier diferente.'
               : 'Valor sugerido = valor estimado do pedido. Ajuste se a nota vier diferente.'}
         </p>
-        <div className="acoes-form">
-          <span className="espaco" />
-          <button type="button" className="btn" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button className="btn primario" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Confirmar pagamento'}
-          </button>
-        </div>
+        <RodapeForm salvando={salvando} aoCancelar={aoFechar} textoSalvar="Confirmar pagamento" />
       </form>
     </Modal>
   )

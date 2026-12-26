@@ -5,7 +5,22 @@
  * - gerarCSV / lerCSV: planilha no padrão do Excel no Brasil (separador ";" e acentos corretos)
  * - baixarArquivo: faz o navegador baixar um texto ou arquivo gerado aqui
  * - escHTML / imprimirHTML: abre uma janela só com o conteúdo e manda imprimir (recibo, etiquetas, pedido)
+ * - paraNomeDeArquivo / nomeArquivoPedido: nomes de arquivo sem acento nem símbolo
  */
+
+/** Texto para usar em nome de arquivo: "Freios & Cia Atacado" → "freios-cia-atacado" (até 40 letras). */
+export const paraNomeDeArquivo = (texto) =>
+  String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase()
+    .slice(0, 40)
+
+/** Nome do arquivo do pedido de compra: pedido-12-freios-cia-atacado.pdf (ou .xlsx). */
+export const nomeArquivoPedido = (pedido, extensao) =>
+  `pedido-${pedido.id}${pedido.fornecedores?.nome ? '-' + paraNomeDeArquivo(pedido.fornecedores.nome) : ''}.${extensao}`
 
 /**
  * Monta o texto de um CSV.

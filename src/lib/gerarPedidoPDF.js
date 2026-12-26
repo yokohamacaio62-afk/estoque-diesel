@@ -12,23 +12,11 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { LOJA } from './config.js'
 import { tx, ESCURO, CINZA, VERMELHO } from './pdfBase.js'
+import { nomeArquivoPedido } from './arquivos.js'
 import { aliquota, moeda, qtd } from './formatos.js'
 import { formatarCFOP, formatarNCM } from './documentos.js'
 import { fiscalDoItem, totaisPedido, valoresDoItem } from './fiscalPedido.js'
 import { quando, diaMes } from './datas.js'
-
-const limparNome = (texto) =>
-  String(texto || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase()
-    .slice(0, 40)
-
-/** Nome do arquivo: pedido-12-freios-cia-atacado.pdf */
-export const nomeArquivoPedido = (p) =>
-  `pedido-${p.id}${p.fornecedores?.nome ? '-' + limparNome(p.fornecedores.nome) : ''}.pdf`
 
 // largura e alinhamento de cada coluna da tabela (folha deitada: 273 mm úteis)
 const COLUNAS = {
@@ -206,5 +194,5 @@ export function gerarPedidoPDF(pedido) {
   )
 
   const blob = doc.output('blob')
-  return new File([blob], nomeArquivoPedido(pedido), { type: 'application/pdf' })
+  return new File([blob], nomeArquivoPedido(pedido, 'pdf'), { type: 'application/pdf' })
 }
