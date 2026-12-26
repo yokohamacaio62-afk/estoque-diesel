@@ -6,6 +6,7 @@
  * - baixarArquivo: faz o navegador baixar um texto ou arquivo gerado aqui
  * - escHTML / imprimirHTML: abre uma janela só com o conteúdo e manda imprimir (recibo, etiquetas, pedido)
  * - paraNomeDeArquivo / nomeArquivoPedido: nomes de arquivo sem acento nem símbolo
+ * - baixarArquivoPronto: baixa um arquivo já gerado (PDF do pedido, da garantia)
  */
 
 /** Texto para usar em nome de arquivo: "Freios & Cia Atacado" → "freios-cia-atacado" (até 40 letras). */
@@ -17,6 +18,17 @@ export const paraNomeDeArquivo = (texto) =>
     .replace(/^-|-$/g, '')
     .toLowerCase()
     .slice(0, 40)
+
+/** Baixa um arquivo já pronto (File), ex.: o PDF do pedido ou da garantia. */
+export function baixarArquivoPronto(arquivo) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(arquivo)
+  link.download = arquivo.name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+}
 
 /** Nome do arquivo do pedido de compra: pedido-12-freios-cia-atacado.pdf (ou .xlsx). */
 export const nomeArquivoPedido = (pedido, extensao) =>

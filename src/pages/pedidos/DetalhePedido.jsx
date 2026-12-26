@@ -19,7 +19,7 @@ import Modal from '../../components/ui/Modal.jsx'
 import { LOJA } from '../../lib/config.js'
 import { aliquota, moeda, qtd } from '../../lib/formatos.js'
 import { quando, dataCurta, diaMes } from '../../lib/datas.js'
-import { escHTML, imprimirHTML } from '../../lib/arquivos.js'
+import { escHTML, imprimirHTML, baixarArquivoPronto } from '../../lib/arquivos.js'
 import { linkWhatsApp, formatarCFOP, formatarNCM } from '../../lib/documentos.js'
 import { fiscalDoItem, totaisPedido, valoresDoItem } from '../../lib/fiscalPedido.js'
 import { STATUS, MARCADORES, textoMarcador, custoComImposto, textoPedido } from './comum.js'
@@ -35,16 +35,6 @@ const gerarArquivo = async (tipo, pedido) =>
   tipo === 'excel' ? (await carregarExcel()).gerarPedidoExcel(pedido) : (await carregarPDF()).gerarPedidoPDF(pedido)
 const NOME_TIPO = { pdf: 'PDF', excel: 'Excel' }
 const DIAS_LINK_PDF = 30 // por quantos dias o link do PDF mandado ao fornecedor funciona
-
-function baixarFile(arquivo) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(arquivo)
-  link.download = arquivo.name
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(link.href), 2000)
-}
 
 export function DetalhePedido({ pedido, toasts, aoFechar, aoEditar, aoMudar }) {
   const [recebendo, setRecebendo] = useState(false)
@@ -64,7 +54,7 @@ export function DetalhePedido({ pedido, toasts, aoFechar, aoEditar, aoMudar }) {
     setGerandoPDF(true)
     try {
       const arquivo = await gerarArquivo(tipo, pedido)
-      baixarFile(arquivo)
+      baixarArquivoPronto(arquivo)
       toasts.ok(`${NOME_TIPO[tipo]} baixado: ${arquivo.name}`)
     } catch (erro) {
       toasts.erro(`Não consegui gerar o ${NOME_TIPO[tipo]}: ` + (erro?.message || erro))

@@ -5,6 +5,7 @@
  * - linkWhatsApp(): monta o link wa.me (acrescenta 55 se o número não tiver DDI).
  * - CNPJ (v23): ao digitar os 14 números (ou "Buscar CNPJ"), preenche razão social, telefone, e-mail e o
  *   endereço completo pela Receita (components/CampoCNPJ.jsx). O CEP também busca a rua (CamposEndereco.jsx).
+ * - Garantia (v27): o que o fornecedor exige na nota de garantia (Destacar ICMS, Incluir despesas no ICMS/IPI).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../lib/supabase.js'
@@ -160,6 +161,8 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
     prazo_entrega_dias: '',
     observacoes: '',
     ativo: true,
+    garantia_destacar_icms: false,
+    garantia_incluir_despesas: false,
     razao_social: '',
     logradouro: '',
     numero: '',
@@ -197,6 +200,8 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
       prazo_entrega_dias: prazo,
       observacoes: textoOuNulo(formulario.observacoes),
       ativo: formulario.ativo,
+      garantia_destacar_icms: !!formulario.garantia_destacar_icms,
+      garantia_incluir_despesas: !!formulario.garantia_incluir_despesas,
       razao_social: textoOuNulo(formulario.razao_social),
       cep: limparCEP(formulario.cep) || null,
       logradouro: textoOuNulo(formulario.logradouro),
@@ -281,6 +286,25 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
             placeholder="pedido mínimo, condição de pagamento…"
           />
         </label>
+        <fieldset className="grupo">
+          <legend>Na nota de garantia, este fornecedor exige</legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!formulario.garantia_destacar_icms}
+              onChange={set('garantia_destacar_icms')}
+            />{' '}
+            Destacar ICMS
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!formulario.garantia_incluir_despesas}
+              onChange={set('garantia_incluir_despesas')}
+            />{' '}
+            Incluir despesas (frete, seguro, outras) no ICMS/IPI
+          </label>
+        </fieldset>
         {!novo && (
           <label className="check">
             <input type="checkbox" checked={formulario.ativo} onChange={set('ativo')} /> Fornecedor ativo

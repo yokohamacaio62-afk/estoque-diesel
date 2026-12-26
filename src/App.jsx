@@ -40,6 +40,7 @@ const CARREGAR = {
   usuarios: () => import('./pages/Usuarios.jsx'),
   fornecedores: () => import('./pages/Fornecedores.jsx'),
   pedidos: () => import('./pages/pedidos/Pedidos.jsx'),
+  garantias: () => import('./pages/garantias/Garantias.jsx'),
   relatorios: () => import('./pages/relatorios/Relatorios.jsx'),
   backup: () => import('./pages/Backup.jsx'),
   financeiro: () => import('./pages/financeiro/Financeiro.jsx'),
@@ -51,6 +52,7 @@ const Movimentacoes = lazy(CARREGAR.movimentacoes)
 const Usuarios = lazy(CARREGAR.usuarios)
 const Fornecedores = lazy(CARREGAR.fornecedores)
 const Pedidos = lazy(CARREGAR.pedidos)
+const Garantias = lazy(CARREGAR.garantias)
 const Relatorios = lazy(CARREGAR.relatorios)
 const Backup = lazy(CARREGAR.backup)
 const Financeiro = lazy(CARREGAR.financeiro)
@@ -84,6 +86,7 @@ import {
   Package,
   ArrowLeftRight,
   ClipboardList,
+  ShieldCheck,
   Truck,
   ChartLine,
   Landmark,
@@ -112,6 +115,7 @@ const PAGINAS = [
   { id: 'pecas', titulo: 'Peças', icone: Package, grupo: 'Estoque' },
   { id: 'movimentacoes', titulo: 'Movimentações', icone: ArrowLeftRight, grupo: 'Estoque' },
   { id: 'pedidos', titulo: 'Pedidos de compra', icone: ClipboardList, soAdmin: true, grupo: 'Estoque' },
+  { id: 'garantias', titulo: 'Garantias', icone: ShieldCheck, soAdmin: true, grupo: 'Estoque' },
   { id: 'fornecedores', titulo: 'Fornecedores', icone: Truck, soAdmin: true, grupo: 'Estoque' },
   { id: 'financeiro', titulo: 'Financeiro', icone: ChartLine, soAdmin: true, grupo: 'Dinheiro' },
   { id: 'bancos', titulo: 'Bancos', icone: Landmark, soAdmin: true, grupo: 'Dinheiro' },
@@ -389,6 +393,7 @@ export default function App() {
               {pagina === 'receber' && <ContasReceber {...props} />}
               {pagina === 'bancos' && admin && <Bancos {...props} />}
               {pagina === 'pedidos' && admin && <Pedidos {...props} />}
+              {pagina === 'garantias' && admin && <Garantias {...props} />}
               {pagina === 'fornecedores' && admin && <Fornecedores {...props} />}
               {pagina === 'relatorios' && admin && <Relatorios {...props} />}
               {pagina === 'financeiro' && admin && <Financeiro {...props} />}

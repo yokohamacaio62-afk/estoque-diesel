@@ -540,6 +540,8 @@ function criarDados() {
       prazo_entrega_dias: 2,
       observacoes: null,
       ativo: true,
+      garantia_destacar_icms: true,
+      garantia_incluir_despesas: false,
     },
     {
       id: 2,
@@ -553,6 +555,8 @@ function criarDados() {
       prazo_entrega_dias: 4,
       observacoes: null,
       ativo: true,
+      garantia_destacar_icms: false,
+      garantia_incluir_despesas: false,
     },
   ]
   const forn = (f) => ({ nome: f.nome, whatsapp: f.whatsapp, email: f.email, contato: f.contato })
@@ -737,7 +741,49 @@ function criarDados() {
       usuario: { nome: 'Caio' },
     },
   ]
+  // uma garantia aberta, para a tela não começar vazia
+  const pecaDaGarantia = produtos[1]
+  const garantias = [
+    {
+      id: 900,
+      fornecedor_id: 2,
+      status: 'aberta',
+      cfop: '5949',
+      destacar_icms: false,
+      incluir_despesas: false,
+      transporte: 'Nosso carro',
+      frete_por_conta: 'destinatario',
+      frete: 0,
+      seguro: 0,
+      outras_despesas: 0,
+      descontos: 0,
+      nfe_referenciada: null,
+      numero_nota: null,
+      observacao: 'Aguardando retirada',
+      baixou_estoque: false,
+      resultado: null,
+      criado_em: new Date(Date.now() - 3 * 864e5).toISOString(),
+      fornecedores: { nome: 'Freios & Cia Atacado', cnpj: '55.666.777/0001-88', cidade: 'Campinas' },
+      garantia_itens: [
+        {
+          id: 901,
+          garantia_id: 900,
+          produto_id: pecaDaGarantia.id,
+          quantidade: 1,
+          valor_unitario: 120,
+          ncm: '87083090',
+          cst: '000',
+          icms_pct: 18,
+          ipi_pct: 0,
+          defeito: 'Chiando ao frear',
+          produtos: { codigo: pecaDaGarantia.codigo, descricao: pecaDaGarantia.descricao, unidade: 'UN' },
+        },
+      ],
+    },
+  ]
+
   return {
+    garantias,
     perfis: [
       { id: ADMIN, nome: 'Caio', email: 'caio@exemplo.com', papel: 'admin', ativo: true },
       { id: VEND, nome: 'Marcos', email: 'marcos@exemplo.com', papel: 'funcionario', ativo: true },
@@ -968,6 +1014,46 @@ const servidor = http.createServer((req, res) => {
         return resultado.erro ? responder(res, 400, resultado.erro) : responder(res, 200, resultado.valor)
       }
       if (nome === 'listar_backups') return responder(res, 200, [])
+      if (nome === 'registrar_garantia' || nome === 'alterar_garantia') {
+        const cab = corpo.p_garantia
+        const fornecedor = DB.fornecedores.find((f) => f.id === cab.fornecedor_id)
+        const garantia =
+          nome === 'alterar_garantia'
+            ? DB.garantias.find((g) => g.id === corpo.p_id)
+            : {
+                id: proxId(),
+                status: 'aberta',
+                criado_em: new Date().toISOString(),
+                baixou_estoque: !!corpo.p_baixar_estoque,
+              }
+        Object.assign(garantia, cab, { fornecedores: { nome: fornecedor?.nome, cnpj: fornecedor?.cnpj } })
+        if (corpo.p_itens)
+          garantia.garantia_itens = corpo.p_itens.map((i) => {
+            const peca = DB.produtos.find((p) => p.id === i.produto_id)
+            return {
+              id: proxId(),
+              garantia_id: garantia.id,
+              ...i,
+              produtos: { codigo: peca.codigo, descricao: peca.descricao, unidade: peca.unidade },
+            }
+          })
+        if (nome === 'registrar_garantia') {
+          DB.garantias.unshift(garantia)
+          if (garantia.baixou_estoque)
+            for (const i of garantia.garantia_itens)
+              DB.produtos.find((p) => p.id === i.produto_id).estoque -= i.quantidade
+          return responder(res, 200, garantia.id)
+        }
+        return responder(res, 200, null)
+      }
+      if (nome === 'cancelar_garantia') {
+        const garantia = DB.garantias.find((g) => g.id === corpo.p_id)
+        if (garantia.baixou_estoque)
+          for (const i of garantia.garantia_itens)
+            DB.produtos.find((p) => p.id === i.produto_id).estoque += i.quantidade
+        garantia.status = 'cancelada'
+        return responder(res, 200, null)
+      }
       if (nome === 'receber_pedido') {
         const ped = DB.pedidos_compra.find((x) => x.id === corpo.p_pedido_id)
         if (!ped) return responder(res, 400, { message: 'Pedido não encontrado.' })

@@ -529,6 +529,20 @@ Para o fornecedor emitir a nota fiscal certa, o pedido de compra agora leva, por
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v26_dados_fiscais`). O site vai na próxima publicação.
 
+## Atualização V27: garantias (peça com defeito que volta para o fornecedor)
+
+Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a nota de garantia precisa, para emitir no emissor de NF-e (o Estoque Diesel não emite a nota):
+
+- **Cabeçalho:** fornecedor, CFOP (padrão 5.949), **Destacar ICMS** e **Incluir despesas no ICMS/IPI**, transporte, frete por conta de quem, NF-e referenciada (chave da nota da compra), frete, seguro, outras despesas, descontos e observações.
+- **O que cada fornecedor exige** fica no cadastro dele (Fornecedores › Editar › "Na nota de garantia, este fornecedor exige"). Ao escolher o fornecedor na garantia, as duas opções já vêm marcadas; dá para mudar.
+- **Peças:** quantidade, valor (padrão: o custo), NCM, CST, % ICMS, % IPI (do cadastro da peça) e o defeito.
+- **A conta da nota** aparece embaixo, como no emissor: base e valor do ICMS, total dos produtos, IPI, frete, seguro, outras despesas, descontos e total da nota. "Destacar ICMS = Não" zera o ICMS; "Incluir despesas = Sim" põe frete, seguro e outras despesas na base do ICMS e do IPI (divididos pelo valor de cada peça); o desconto sempre diminui a base. É para conferir: o valor oficial é o do emissor.
+- **Estoque:** ao registrar, a caixa **Dar baixa no estoque** escolhe se as peças saem do estoque. Garantia que deu baixa não muda as peças depois; cancelar devolve ao estoque.
+- **Situações:** aberta → **enviada** (com o nº da nota emitida) → **resolvida** (trocou, deu crédito, devolveu o dinheiro ou recusou); ou cancelada. Na troca, a peça nova entra pelo "+ Entrada" de Peças.
+- **PDF** da garantia (folha deitada) com tudo isso, para emitir a nota ou mandar ao fornecedor.
+
+Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
+
 ## Faxina 5: código sem repetição e telas grandes divididas
 
 Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).

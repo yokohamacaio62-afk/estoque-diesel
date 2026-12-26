@@ -409,3 +409,34 @@ test('pedido de compra: dados fiscais (NCM, CST, CFOP, ICMS, IPI) e preço vão 
     .poll(async () => (await ultimoLog(request)).find((l) => l.insert === 'pedido_itens')?.linhas?.[0])
     .toMatchObject({ ncm: '84212300', cst: '060', cfop: '6102', icms_pct: 12, ipi_pct: 3.25 })
 })
+
+test('garantia: vem com o que o fornecedor exige, faz a conta da nota e registra com baixa no estoque', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#/garantias')
+  await expect(page.getByText('Freios & Cia Atacado')).toBeVisible()
+  await page.getByRole('button', { name: '+ Nova garantia' }).click()
+  const janela = page.getByRole('dialog')
+  await janela.getByLabel('Fornecedor *').selectOption({ label: 'Distribuidora Diesel Forte' })
+  // a Diesel Forte exige ICMS destacado (cadastro do fornecedor)
+  await expect(janela.getByLabel('Destacar ICMS')).toHaveValue('sim')
+  await expect(janela.getByLabel('CFOP')).toHaveValue('5.949')
+  await janela.getByPlaceholder('Adicionar peça à garantia…').fill('FO-950')
+  await janela.getByPlaceholder('Adicionar peça à garantia…').press('Enter')
+  await janela.getByLabel('Valor unitário').fill('100')
+  await janela.getByLabel('ICMS %').fill('18')
+  await janela.getByLabel('Defeito').fill('Vazando')
+  await janela.getByLabel('Frete (R$)').fill('20')
+  await expect(janela.locator('.quadro-nota .total b')).toHaveText(/R\$\s120,00/)
+  await expect(janela.locator('.quadro-nota div', { hasText: 'Valor ICMS' }).locator('b')).toHaveText(/R\$\s18,00/)
+  await janela.getByLabel(/Dar baixa no estoque/).check()
+  await janela.getByRole('button', { name: 'Registrar garantia' }).click()
+  await expect
+    .poll(async () => (await ultimoLog(request)).find((l) => l.rpc === 'registrar_garantia')?.args)
+    .toMatchObject({
+      p_baixar_estoque: true,
+      p_garantia: { cfop: '5949', destacar_icms: true, incluir_despesas: false, frete: 20 },
+      p_itens: [{ quantidade: 1, valor_unitario: 100, icms_pct: 18, defeito: 'Vazando' }],
+    })
+})

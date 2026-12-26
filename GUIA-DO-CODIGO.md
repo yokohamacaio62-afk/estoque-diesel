@@ -57,7 +57,7 @@ estoque-diesel/
 │   │   ├── supabase.js       ← conexão com o banco (só a lib/ usa direto)
 │   │   ├── api/              ← ★ TODAS as consultas ao banco que as telas usam, uma função por consulta:
 │   │   │                        pecas · movimentacoes · clientes · vendas · cotacoes · pedidos · fornecedores ·
-│   │   │                        financeiro (despesas, contas a receber) · bancos · equipe · sessao (login) · sistema
+│   │   │                        financeiro (despesas, contas a receber) · bancos · garantias · equipe · sessao (login) · sistema
 │   │   ├── tema.js           ← tema claro / escuro (botão sol/lua)
 │   │   ├── formulario.js     ← useFormulario(): estado dos formulários de cadastro e o onChange de cada campo
 │   │   ├── carregar.js       ← useCarregar(): busca uma lista e busca de novo quando os filtros mudam
@@ -78,6 +78,8 @@ estoque-diesel/
 │   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor), com preço e dados fiscais
 │   │   ├── gerarPedidoExcel.js ← o mesmo pedido em planilha Excel (.xlsx)
 │   │   ├── fiscalPedido.js   ← dados fiscais (NCM, CST, CFOP, ICMS, IPI) e totais do pedido de compra
+│   │   ├── notaGarantia.js   ← a conta da nota de garantia (base e valor do ICMS, IPI, despesas, total), com testes
+│   │   ├── gerarGarantiaPDF.js ← a garantia em PDF (para emitir a nota)
 │   │   ├── pdfBase.js        ← cores e acentos dos PDFs
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
@@ -88,6 +90,7 @@ estoque-diesel/
 │   │   ├── cotacoes/         ← Cotacoes.jsx (lista) · CotacaoForm.jsx · DetalheCotacao.jsx · comum.jsx
 │   │   ├── pedidos/          ← Pedidos.jsx (lista) · PedidoForm.jsx · DetalhePedido.jsx (PDF, WhatsApp) · MarcadorPedido ·
 │   │   │                        ReceberPedido · BoletosPedido.jsx · PagarPedido.jsx · comum.js
+│   │   ├── garantias/        ← Garantias.jsx (lista) · GarantiaForm · DetalheGarantia · QuadroNota (os quadros da conta) · comum.js
 │   │   ├── financeiro/       ← Financeiro.jsx · TabelaDespesas · TabelaMesAMes · DespesaForm · DespesasFixas · Categorias
 │   │   ├── clientes/         ← Clientes.jsx (lista) · DetalheCliente.jsx (ficha)
 │   │   ├── contas-receber/   ← ContasReceber.jsx (lista) · ReceberConta · DetalheConta · comum.js (situação, saldo)
@@ -104,7 +107,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v26). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v27). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── _shared/          ← partes comuns: login, CORS, limite de uso e chave do servidor (não é uma função);
@@ -141,6 +144,7 @@ estoque-diesel/
 | Pedidos de compra | `pages/pedidos/` | admin |
 | Fornecedores | `pages/Fornecedores.jsx` | admin |
 | Relatórios | `pages/relatorios/` | admin |
+| Garantias | `pages/garantias/` (+ `lib/notaGarantia.js`, `lib/gerarGarantiaPDF.js`) | admin |
 | Equipe | `pages/Usuarios.jsx` | admin |
 | Alterações | `pages/Alteracoes.jsx` | admin |
 | Backup | `pages/Backup.jsx` | admin |
