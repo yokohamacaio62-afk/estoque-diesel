@@ -8,10 +8,12 @@
  * - custoComImposto(): custo da NF + imposto em % (é o custo que entra no estoque ao receber).
  * - textoPedido(): o texto enviado por WhatsApp / copiado (vai com o código interno da peça).
  * - Boletos (v21): nomeBoleto() ("46190/1") e dividirBoletos() (divide o total em N boletos).
+ * - Dados fiscais e totais (v26): ficam em lib/fiscalPedido.js (o PDF e o Excel também usam).
  */
 import { LOJA } from '../../lib/config.js'
-import { qtd } from '../../lib/formatos.js'
+import { moeda, qtd } from '../../lib/formatos.js'
 import { diaMes, somarDias } from '../../lib/datas.js'
+import { totaisPedido, valoresDoItem } from '../../lib/fiscalPedido.js'
 
 export const STATUS = { aberto: 'Rascunho', enviado: 'Enviado', recebido: 'Recebido', cancelado: 'Cancelado' }
 
@@ -53,14 +55,21 @@ export const custoComImposto = (custo, impostoPct) =>
 export function textoPedido(pedido) {
   const linhas = pedido.pedido_itens.map(
     (i) =>
-      `• ${qtd(i.quantidade)} ${i.produtos?.unidade || 'UN'} — ${i.produtos?.codigo ? i.produtos.codigo + ' · ' : ''}${i.produtos?.descricao}`,
+      `• ${qtd(i.quantidade)} ${i.produtos?.unidade || 'UN'} — ${i.produtos?.codigo ? i.produtos.codigo + ' · ' : ''}${i.produtos?.descricao}` +
+      (valoresDoItem(i) ? ` — ${moeda(i.custo_unitario)} un.` : ''),
   )
+  const totais = totaisPedido(pedido.pedido_itens)
+  const linhaTotal =
+    totais.produtos > 0
+      ? `\n\nTotal: ${moeda(totais.total)}${totais.ipi > 0 ? ` (produtos ${moeda(totais.produtos)} + IPI ${moeda(totais.ipi)})` : ''}`
+      : ''
   const urgente =
     pedido.marcador === 'urgente'
       ? `\n*URGENTE*${pedido.marcador_data ? ` — precisamos até ${diaMes(pedido.marcador_data)}` : ''}\n`
       : ''
   return (
     `Olá${pedido.fornecedores?.contato ? ' ' + pedido.fornecedores.contato : ''}! Pedido de compra #${pedido.id} — ${LOJA.nome}\n${urgente}\n${linhas.join('\n')}` +
+    linhaTotal +
     (pedido.observacao ? `\n\nObs.: ${pedido.observacao}` : '') +
     '\n\nPor favor, confirme preço e prazo. Obrigado!'
   )

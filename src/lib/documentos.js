@@ -46,6 +46,24 @@ export const formatarNCM = (ncm) => {
   return `${digitos.slice(0, 4)}.${digitos.slice(4, 6)}.${digitos.slice(6)}`
 }
 
+/** CFOP: guarda só os 4 números. */
+export const limparCFOP = (cfop) =>
+  String(cfop || '')
+    .replace(/\D/g, '')
+    .slice(0, 4)
+
+/** CFOP formatado: "5102" → "5.102". */
+export const formatarCFOP = (cfop) => {
+  const digitos = limparCFOP(cfop)
+  return digitos.length > 1 ? `${digitos[0]}.${digitos.slice(1)}` : digitos
+}
+
+/** CST / CSOSN: só números, até 3 (ex.: 000, 060, 102). */
+export const limparCST = (cst) =>
+  String(cst || '')
+    .replace(/\D/g, '')
+    .slice(0, 3)
+
 // ---------------------------------------------------------------- CEP e endereço
 
 /** CEP: guarda só os 8 números. */

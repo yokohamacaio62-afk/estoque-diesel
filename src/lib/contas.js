@@ -15,16 +15,19 @@
 import { supabase, buscarTudo } from './supabase.js'
 import { hojeISO, somarDias } from './datas.js'
 
-// valor do pedido: antes de receber = pedido × custo; depois = o que chegou × custo com imposto (v18)
+// valor do pedido: antes de receber = pedido × custo + IPI do pedido (v26); depois = o que chegou × custo
+// com o imposto informado no recebimento (v18)
 export const valorPedido = (pedido) =>
-  (pedido.pedido_itens || []).reduce(
-    (soma, i) =>
+  (pedido.pedido_itens || []).reduce((soma, i) => {
+    const recebido = pedido.status === 'recebido'
+    const impostoPct = recebido ? Number(i.imposto_pct || 0) : Number(i.imposto_pct || i.ipi_pct || 0)
+    return (
       soma +
-      Number(pedido.status === 'recebido' ? (i.quantidade_recebida ?? i.quantidade) : i.quantidade) *
+      Number(recebido ? (i.quantidade_recebida ?? i.quantidade) : i.quantidade) *
         Number(i.custo_unitario || 0) *
-        (1 + Number(i.imposto_pct || 0) / 100),
-    0,
-  )
+        (1 + impostoPct / 100)
+    )
+  }, 0)
 
 // quanto falta pagar do pedido: com boletos, a soma dos boletos em aberto; sem boletos, o valor do pedido
 export const boletosAbertos = (pedido) => (pedido.pedido_parcelas || []).filter((boleto) => !boleto.pago_em)
@@ -52,7 +55,7 @@ export async function carregarPosicao() {
       supabase
         .from('pedidos_compra')
         .select(
-          'id, status, criado_em, recebido_em, numero_nota, fornecedores(nome), pedido_itens(quantidade, quantidade_recebida, custo_unitario, imposto_pct), ' +
+          'id, status, criado_em, recebido_em, numero_nota, fornecedores(nome), pedido_itens(quantidade, quantidade_recebida, custo_unitario, imposto_pct, ipi_pct), ' +
             'pedido_parcelas(numero, vencimento, valor, pago_em)',
         )
         .in('status', ['enviado', 'recebido'])

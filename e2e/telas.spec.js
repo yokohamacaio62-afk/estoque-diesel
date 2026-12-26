@@ -385,3 +385,27 @@ test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({
     email: 'compras@exemplo.com',
   })
 })
+
+test('pedido de compra: dados fiscais (NCM, CST, CFOP, ICMS, IPI) e preço vão gravados no item', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#/pedidos')
+  await page.getByRole('button', { name: '+ Novo pedido' }).click()
+  const janela = page.getByRole('dialog')
+  await janela.getByLabel('Fornecedor *').selectOption({ label: 'Distribuidora Diesel Forte' })
+  await janela.getByPlaceholder('Adicionar peça ao pedido…').fill('FO-950')
+  await janela.getByPlaceholder('Adicionar peça ao pedido…').press('Enter')
+  await janela.getByRole('button', { name: 'Dados fiscais' }).click()
+  await janela.getByLabel('NCM').fill('84212300')
+  await expect(janela.getByLabel('NCM')).toHaveValue('8421.23.00')
+  await janela.getByLabel('CST').fill('060')
+  await janela.getByLabel('CFOP').fill('6102')
+  await expect(janela.getByLabel('CFOP')).toHaveValue('6.102')
+  await janela.getByLabel('ICMS %').fill('12')
+  await janela.getByLabel('IPI %').fill('3,25')
+  await janela.getByRole('button', { name: 'Salvar pedido' }).click()
+  await expect
+    .poll(async () => (await ultimoLog(request)).find((l) => l.insert === 'pedido_itens')?.linhas?.[0])
+    .toMatchObject({ ncm: '84212300', cst: '060', cfop: '6102', icms_pct: 12, ipi_pct: 3.25 })
+})

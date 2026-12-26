@@ -92,7 +92,7 @@ Sistema web de **estoque, vendas no balcão, orçamentos, compras, contas a rece
 │   │   └── api/      # Todas as consultas ao banco, uma função por consulta
 │   └── testes/       # Testes automáticos do front (npm test)
 └── supabase/
-    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v25
+    ├── migrations/   # Todas as versões do banco (Supabase CLI): v1 → v26
     ├── tests/        # Testes das regras de negócio no PostgreSQL (rodam no CI)
     └── functions/    # Edge Functions: gerenciar-equipe, consulta-placa, assistente (IA)
 ```
@@ -111,7 +111,7 @@ npm install
 **2. Criar o banco** (crie um projeto em [supabase.com](https://supabase.com) e copie o *Project ID*)
 ```bash
 npx supabase login
-npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v25)
+npx supabase db push --remote=SEU_PROJECT_ID   # cria tabelas, regras, gatilhos e funções (v1 → v26)
 ```
 
 **Só para ver funcionando (sem banco):** `npm run demo` abre o sistema com dados de exemplo; entre com qualquer e-mail e senha.

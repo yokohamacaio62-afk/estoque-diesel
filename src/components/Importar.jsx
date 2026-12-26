@@ -12,7 +12,7 @@ import { mensagemErro } from '../lib/supabase.js'
 import { lerCSV, gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { lerNumero } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
-import { limparNCM } from '../lib/documentos.js'
+import { limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 import { criarPecasEmLote } from '../lib/api/pecas.js'
 
@@ -56,6 +56,15 @@ const MAPA = {
   obs: 'observacoes',
   ncm: 'ncm',
   'classificacao fiscal': 'ncm',
+  cst: 'cst',
+  csosn: 'cst',
+  cfop: 'cfop',
+  icms: 'icms_pct',
+  '% icms': 'icms_pct',
+  'icms %': 'icms_pct',
+  ipi: 'ipi_pct',
+  '% ipi': 'ipi_pct',
+  'ipi %': 'ipi_pct',
   altura: 'altura_cm',
   'altura cm': 'altura_cm',
   largura: 'largura_cm',
@@ -88,6 +97,10 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
       'estoque minimo',
       'estoque',
       'ncm',
+      'cst',
+      'cfop',
+      'icms',
+      'ipi',
       'altura cm',
       'largura cm',
       'comprimento cm',
@@ -108,6 +121,10 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
       '5',
       '12',
       '8421.23.00',
+      '000',
+      '5.102',
+      '18',
+      '0',
       '10',
       '9',
       '9',
@@ -168,6 +185,21 @@ export default function Importar({ produtos, toasts, aoFechar, aoSalvar }) {
       if (registro.ncm !== undefined && registro.ncm !== '') {
         registro.ncm = limparNCM(registro.ncm)
         if (registro.ncm.length !== 8) return erros.push(`Linha ${i + 2}: NCM precisa ter 8 números`)
+      }
+      if (registro.cst !== undefined && registro.cst !== '') {
+        registro.cst = limparCST(registro.cst)
+        if (registro.cst.length < 2) return erros.push(`Linha ${i + 2}: CST precisa ter 2 ou 3 números`)
+      }
+      if (registro.cfop !== undefined && registro.cfop !== '') {
+        registro.cfop = limparCFOP(registro.cfop)
+        if (registro.cfop.length !== 4) return erros.push(`Linha ${i + 2}: CFOP precisa ter 4 números`)
+      }
+      for (const campo of ['icms_pct', 'ipi_pct']) {
+        if (registro[campo] !== undefined && registro[campo] !== '') {
+          registro[campo] = lerNumero(String(registro[campo]).replace('%', ''))
+          if (!(registro[campo] >= 0 && registro[campo] <= 100))
+            return erros.push(`Linha ${i + 2}: ${campo === 'icms_pct' ? 'ICMS' : 'IPI'} precisa ser de 0 a 100`)
+        }
       }
       if (existentes.has(registro.codigo) || vistos.has(registro.codigo)) return repetidos.push(registro.codigo)
       vistos.add(registro.codigo)

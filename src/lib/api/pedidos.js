@@ -7,7 +7,7 @@ import { supabase, buscarTudo } from '../supabase.js'
 /** O que buscar de um pedido (fornecedor, banco, itens com a peça e boletos). */
 export const SELECT_PEDIDO =
   '*, fornecedores(nome, whatsapp, email, contato), banco_pago:contas_bancarias(nome), ' +
-  'pedido_itens(*, produtos(codigo, descricao, unidade, codigo_original, codigo_fabricante, ncm)), pedido_parcelas(*, banco:contas_bancarias(nome))'
+  'pedido_itens(*, produtos(codigo, descricao, unidade, codigo_original, codigo_fabricante, ncm, cst, cfop, icms_pct, ipi_pct)), pedido_parcelas(*, banco:contas_bancarias(nome))'
 
 /** Pasta PRIVADA dos PDFs e planilhas enviados ao fornecedor (link temporário). */
 const PASTA_ARQUIVOS = 'pedidos-pdf'

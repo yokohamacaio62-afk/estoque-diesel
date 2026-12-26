@@ -17,10 +17,11 @@ import ReceberPedido from './ReceberPedido.jsx'
 import { mensagemErro } from '../../lib/supabase.js'
 import Modal from '../../components/ui/Modal.jsx'
 import { LOJA } from '../../lib/config.js'
-import { moeda, qtd } from '../../lib/formatos.js'
+import { aliquota, moeda, qtd } from '../../lib/formatos.js'
 import { quando, dataCurta, diaMes } from '../../lib/datas.js'
 import { escHTML, imprimirHTML } from '../../lib/arquivos.js'
-import { linkWhatsApp, formatarNCM } from '../../lib/documentos.js'
+import { linkWhatsApp, formatarCFOP, formatarNCM } from '../../lib/documentos.js'
+import { fiscalDoItem, totaisPedido, valoresDoItem } from '../../lib/fiscalPedido.js'
 import { STATUS, MARCADORES, textoMarcador, custoComImposto, textoPedido } from './comum.js'
 import { valorPedido } from '../../lib/contas.js'
 import PagarPedido from './PagarPedido.jsx'
@@ -133,18 +134,24 @@ export function DetalhePedido({ pedido, toasts, aoFechar, aoEditar, aoMudar }) {
   }
 
   function imprimir() {
+    const totais = totaisPedido(pedido.pedido_itens)
+    const linha = (i) => {
+      const fiscal = fiscalDoItem(i)
+      const valores = valoresDoItem(i)
+      return `<tr><td>${escHTML(i.produtos?.codigo || '')}</td><td>${escHTML(i.produtos?.descricao)}</td>
+        <td>${escHTML(formatarNCM(fiscal.ncm))}</td><td>${escHTML(fiscal.cst)}</td><td>${escHTML(formatarCFOP(fiscal.cfop))}</td>
+        <td class="num">${qtd(i.quantidade)}</td><td>${escHTML(i.produtos?.unidade)}</td>
+        <td class="num">${valores ? moeda(i.custo_unitario) : ''}</td><td class="num">${escHTML(aliquota(fiscal.icms_pct, ''))}</td>
+        <td class="num">${escHTML(aliquota(fiscal.ipi_pct, ''))}</td><td class="num">${valores ? moeda(valores.produtos) : ''}</td></tr>`
+    }
     const corpo = `<h2>${escHTML(LOJA.nome)} — Pedido de compra #${pedido.id}</h2>
       <p>Fornecedor: <b>${escHTML(pedido.fornecedores?.nome || '')}</b> · ${escHTML(quando(pedido.criado_em))}${pedido.marcador ? ` · <b>${escHTML(textoMarcador(pedido))}</b>` : ''}</p>
-      <table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Qtd</th><th>Un</th><th class="num">Custo un.</th><th class="num">Total</th></tr></thead><tbody>
-      ${pedido.pedido_itens
-        .map(
-          (
-            i,
-          ) => `<tr><td>${escHTML(i.produtos?.codigo || '')}</td><td>${escHTML(i.produtos?.descricao)}</td><td class="num">${qtd(i.quantidade)}</td><td>${escHTML(i.produtos?.unidade)}</td>
-        <td class="num">${i.custo_unitario != null ? moeda(i.custo_unitario) : ''}</td><td class="num">${i.custo_unitario != null ? moeda(i.quantidade * i.custo_unitario) : ''}</td></tr>`,
-        )
-        .join('')}
-      </tbody></table><p class="num"><b>Total estimado: ${moeda(valor)}</b></p>${pedido.observacao ? `<p>Obs.: ${escHTML(pedido.observacao)}</p>` : ''}`
+      <table><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th>CST</th><th>CFOP</th><th class="num">Qtd</th><th>Un</th>
+      <th class="num">Preço un.</th><th class="num">ICMS</th><th class="num">IPI</th><th class="num">Total</th></tr></thead><tbody>
+      ${pedido.pedido_itens.map(linha).join('')}
+      </tbody></table>
+      <p class="num">Produtos: ${moeda(totais.produtos)}${totais.ipi > 0 ? ` · IPI: ${moeda(totais.ipi)}` : ''}<br><b>Total do pedido: ${moeda(totais.total)}</b></p>
+      ${pedido.observacao ? `<p>Obs.: ${escHTML(pedido.observacao)}</p>` : ''}`
     imprimirHTML(corpo, { titulo: `Pedido ${pedido.id}` })
   }
 
@@ -225,6 +232,7 @@ export function DetalhePedido({ pedido, toasts, aoFechar, aoEditar, aoMudar }) {
               <tr key={i.id}>
                 <td>
                   <span className="codigo">{i.produtos?.codigo}</span> {i.produtos?.descricao}
+                  <LinhaFiscal item={i} />
                 </td>
                 <td className="num">{qtd(i.quantidade)}</td>
                 {pedido.status === 'recebido' && <td className="num">{qtd(i.quantidade_recebida)}</td>}
@@ -362,4 +370,17 @@ export function DetalhePedido({ pedido, toasts, aoFechar, aoEditar, aoMudar }) {
       )}
     </Modal>
   )
+}
+
+// "NCM 8413.30.90 · CST 000 · CFOP 5.102 · ICMS 18% · IPI 3,25%" embaixo da peça (só o que estiver preenchido)
+function LinhaFiscal({ item }) {
+  const fiscal = fiscalDoItem(item)
+  const partes = [
+    fiscal.ncm && `NCM ${formatarNCM(fiscal.ncm)}`,
+    fiscal.cst && `CST ${fiscal.cst}`,
+    fiscal.cfop && `CFOP ${formatarCFOP(fiscal.cfop)}`,
+    fiscal.icms_pct != null && `ICMS ${aliquota(fiscal.icms_pct)}`,
+    fiscal.ipi_pct != null && `IPI ${aliquota(fiscal.ipi_pct)}`,
+  ].filter(Boolean)
+  return partes.length ? <small className="sub mono">{partes.join(' · ')}</small> : null
 }

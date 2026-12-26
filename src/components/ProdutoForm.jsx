@@ -12,7 +12,7 @@ import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { lerNumero } from '../lib/formatos.js'
-import { limparNCM, formatarNCM } from '../lib/documentos.js'
+import { formatarCFOP, formatarNCM, limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 import { alterarPeca, criarPeca, excluirPeca } from '../lib/api/pecas.js'
@@ -57,6 +57,10 @@ const VAZIO = {
   observacoes: '',
   ativo: true,
   ncm: '',
+  cst: '',
+  cfop: '',
+  icms_pct: '',
+  ipi_pct: '',
   altura_cm: '',
   largura_cm: '',
   comprimento_cm: '',
@@ -90,6 +94,9 @@ export default function ProdutoForm({
             .replace('.', ','),
           estoque_minimo: String(produto.estoque_minimo ?? '').replace('.', ','),
           ncm: formatarNCM(produto.ncm),
+          cfop: formatarCFOP(produto.cfop),
+          icms_pct: paraTela(produto.icms_pct),
+          ipi_pct: paraTela(produto.ipi_pct),
           ...Object.fromEntries(MEDIDAS.map((k) => [k, paraTela(produto[k])])),
         }
       : { ...VAZIO, codigo: sugestaoCodigo || '' },
@@ -145,6 +152,17 @@ export default function ProdutoForm({
       return toasts.erro('Confira os valores de custo, preço e estoque mínimo.')
     const ncm = limparNCM(formulario.ncm)
     if (ncm && ncm.length !== 8) return toasts.erro('O NCM precisa ter 8 números (ex.: 8421.23.00).')
+    const cst = limparCST(formulario.cst)
+    if (cst && cst.length < 2) return toasts.erro('O CST precisa ter 2 ou 3 números (ex.: 000, 060, 102).')
+    const cfop = limparCFOP(formulario.cfop)
+    if (cfop && cfop.length !== 4) return toasts.erro('O CFOP precisa ter 4 números (ex.: 5.102).')
+    const aliquotas = {}
+    for (const campo of ['icms_pct', 'ipi_pct']) {
+      const texto = String(formulario[campo]).trim()
+      const valor = texto ? lerNumero(texto) : null
+      if (valor !== null && !(valor >= 0 && valor <= 100)) return toasts.erro('O ICMS e o IPI vão de 0 a 100%.')
+      aliquotas[campo] = valor
+    }
     const medidas = {}
     for (const medida of MEDIDAS) {
       if (String(formulario[medida]).trim() === '') {
@@ -174,6 +192,9 @@ export default function ProdutoForm({
       observacoes: textoLimpo(formulario.observacoes),
       ativo: formulario.ativo,
       ncm: ncm || null,
+      cst: cst || null,
+      cfop: cfop || null,
+      ...aliquotas,
       ...medidas,
       ...medidasNumericas,
     }
@@ -347,6 +368,36 @@ export default function ProdutoForm({
               placeholder="0000.00.00"
             />
           </label>
+          <div className="linha-form quatro">
+            <label title="CST (ou CSOSN, no Simples Nacional) que o fornecedor usa na nota">
+              CST / CSOSN
+              <input
+                value={formulario.cst}
+                onChange={(e) => setFormulario({ ...formulario, cst: limparCST(e.target.value) })}
+                className="mono"
+                inputMode="numeric"
+                placeholder="ex.: 000"
+              />
+            </label>
+            <label>
+              CFOP
+              <input
+                value={formulario.cfop}
+                onChange={(e) => setFormulario({ ...formulario, cfop: formatarCFOP(e.target.value) })}
+                className="mono"
+                inputMode="numeric"
+                placeholder="ex.: 5.102"
+              />
+            </label>
+            <label>
+              ICMS (%)
+              <input inputMode="decimal" value={formulario.icms_pct} onChange={set('icms_pct')} placeholder="—" />
+            </label>
+            <label>
+              IPI (%)
+              <input inputMode="decimal" value={formulario.ipi_pct} onChange={set('ipi_pct')} placeholder="—" />
+            </label>
+          </div>
           <div className="linha-form quatro">
             <label>
               Altura (cm)

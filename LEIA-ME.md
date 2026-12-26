@@ -517,6 +517,18 @@ Para ligar:
 
 Se mesmo assim um projeto pausar: Supabase › projeto › **Resume project** (nada é apagado).
 
+## Atualização V26: preço e dados fiscais no pedido de compra
+
+Para o fornecedor emitir a nota fiscal certa, o pedido de compra agora leva, por peça: **preço, NCM (classificação fiscal), CST, CFOP, % ICMS e % IPI**, e no fim **Produtos + IPI = Total do pedido**.
+
+- **Cadastro da peça** (Peças › Editar › Fiscal e medidas): CST/CSOSN, CFOP, ICMS (%) e IPI (%) ao lado do NCM. São o **padrão** da peça. A importação por planilha também aceita as colunas `cst`, `cfop`, `icms` e `ipi`.
+- **Novo pedido / Editar pedido:** o botão **Dados fiscais** mostra, embaixo de cada peça, NCM, CST, CFOP, ICMS % e IPI %, já preenchidos com o padrão da peça. Dá para mudar só naquele pedido (ex.: CFOP 6.102 de fornecedor de outro estado). Fica gravado no pedido: mudar a peça depois não muda pedido antigo.
+- **PDF** (folha deitada), **Excel**, **Imprimir** e **texto do WhatsApp**: com preço, dados fiscais e totais. Peça sem preço aparece com "-" e um aviso para o fornecedor informar o valor.
+- **Valor estimado do pedido** (lista, Financeiro, calendário de contas) já soma o IPI. Ao **receber a mercadoria**, o campo Imposto % vem preenchido com o IPI do pedido (dá para mudar).
+- O **ICMS** já vem dentro do preço, por isso só aparece a alíquota (%); o **IPI** é somado no total.
+
+Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v26_dados_fiscais`). O site vai na próxima publicação.
+
 ## Dados de teste (para alguém testar o sistema da loja)
 
 Na pasta `supabase/dados-de-teste/` há dois arquivos para rodar no **Supabase › SQL Editor** (cole o arquivo inteiro e clique em **Run**):

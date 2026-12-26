@@ -3,6 +3,8 @@
 import { describe, it, expect } from 'vitest'
 import { textoPedido, textoMarcador, custoComImposto, MARCADORES } from '../pages/pedidos/comum.js'
 import { valorPedido } from '../lib/contas.js'
+import { fiscalDoItem, totaisPedido } from '../lib/fiscalPedido.js'
+import { formatarCFOP, limparCFOP, limparCST } from '../lib/documentos.js'
 
 const pedido = {
   id: 12,
@@ -71,5 +73,52 @@ describe('imposto', () => {
   it('valor a pagar do pedido recebido = o que chegou × custo com imposto', () => {
     expect(valorPedido({ ...pedido, status: 'enviado' })).toBeCloseTo(10 * 50 * 1.1 + 2 * 30)
     expect(valorPedido({ ...pedido, status: 'recebido' })).toBeCloseTo(8 * 55 + 2 * 30)
+  })
+})
+
+describe('dados fiscais e totais do pedido (v26)', () => {
+  const item = (extra) => ({ quantidade: 3, custo_unitario: 100, produtos: { codigo: 'X' }, ...extra })
+  it('usa os dados gravados no item; pedido antigo (item vazio) usa os da peça', () => {
+    expect(fiscalDoItem(item({ cfop: '6102', produtos: { cfop: '5102', ncm: '84133090' } }))).toEqual({
+      ncm: '84133090',
+      cst: '',
+      cfop: '6102',
+      icms_pct: null,
+      ipi_pct: null,
+    })
+    expect(fiscalDoItem(item({ icms_pct: 0, produtos: { icms_pct: 18 } })).icms_pct).toBe(0)
+  })
+  it('total = produtos + IPI; ICMS já está no preço e não soma', () => {
+    expect(
+      totaisPedido([item({ ipi_pct: 3.25, icms_pct: 18 }), item({ custo_unitario: 10.5, quantidade: 2 })]),
+    ).toEqual({
+      produtos: 321,
+      ipi: 9.75,
+      total: 330.75,
+      semPreco: 0,
+    })
+    expect(totaisPedido([item({ custo_unitario: null }), item({})]).semPreco).toBe(1)
+  })
+  it('texto do WhatsApp leva o preço e o total com IPI', () => {
+    const texto = textoPedido({ id: 3, fornecedores: {}, pedido_itens: [item({ ipi_pct: 10 })] })
+    expect(texto).toMatch(/— R\$\s100,00 un\./)
+    expect(texto).toMatch(/Total: R\$\s330,00 \(produtos R\$\s300,00 \+ IPI R\$\s30,00\)/)
+  })
+  it('valor estimado do pedido já soma o IPI; depois de recebido vale o imposto do recebimento', () => {
+    expect(valorPedido({ status: 'enviado', pedido_itens: [item({ ipi_pct: 10 })] })).toBeCloseTo(330)
+    expect(
+      valorPedido({
+        status: 'recebido',
+        pedido_itens: [item({ ipi_pct: 10, imposto_pct: 0, quantidade_recebida: 3 })],
+      }),
+    ).toBeCloseTo(300)
+  })
+})
+
+describe('CFOP e CST', () => {
+  it('CFOP mostra o ponto e guarda só os números; CST só números', () => {
+    expect(formatarCFOP('5102')).toBe('5.102')
+    expect(limparCFOP('6.102')).toBe('6102')
+    expect(limparCST('0-6-0x')).toBe('060')
   })
 })

@@ -41,6 +41,10 @@ export const pct = (fracao, vazio = '—') =>
   Number.isFinite(fracao) ? (fracao * 100).toFixed(1).replace('.', ',') + '%' : vazio
 
 /** "1 peça" / "3 peças": escolhe a palavra certa pela quantidade. */
+/** Alíquota guardada em % (18 → "18%", 3.25 → "3,25%"); vazio → "—". */
+export const aliquota = (valor, vazio = '—') =>
+  valor === null || valor === undefined || valor === '' ? vazio : `${String(Number(valor)).replace('.', ',')}%`
+
 export const plural = (quantidade, umItem, variosItens) => `${quantidade} ${quantidade === 1 ? umItem : variosItens}`
 
 /** Campo de formulário: texto vazio (ou só espaços) vira null, para gravar "sem valor" no banco. */

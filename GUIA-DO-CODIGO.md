@@ -73,8 +73,9 @@ estoque-diesel/
 │   │   ├── despesas.js       ← pagar despesa (banco, data, juros) e "Paguei hoje"
 │   │   ├── gerarRelatorioPDF.js ← monta o relatório financeiro em PDF
 │   │   ├── gerarCalendarioPDF.js ← calendário de contas a pagar / a receber em PDF
-│   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor)
+│   │   ├── gerarPedidoPDF.js ← monta o pedido de compra em PDF (para o fornecedor), com preço e dados fiscais
 │   │   ├── gerarPedidoExcel.js ← o mesmo pedido em planilha Excel (.xlsx)
+│   │   ├── fiscalPedido.js   ← dados fiscais (NCM, CST, CFOP, ICMS, IPI) e totais do pedido de compra
 │   │   ├── pdfBase.js        ← cores e acentos dos PDFs
 │   │   ├── monitoramento.js  ← envio de erros ao Sentry (opcional)
 │   │   └── code128.js        ← gerador de código de barras
@@ -98,7 +99,7 @@ estoque-diesel/
 │
 └── supabase/                 ← O BANCO DE DADOS
     ├── config.jsonc          ← configuração do Supabase CLI
-    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v25). Ver seção 3.
+    ├── migrations/           ← todas as versões do banco, em ordem (v1 → v26). Ver seção 3.
     ├── tests/                ← testes das regras do banco (rodam no CI)
     └── functions/            ← funções do servidor (Edge Functions)
         ├── _shared/          ← partes comuns: login, CORS, limite de uso e chave do servidor (não é uma função);

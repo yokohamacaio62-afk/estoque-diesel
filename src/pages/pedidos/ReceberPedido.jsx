@@ -25,8 +25,9 @@ export default function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
       item: i,
       recebido: String(i.quantidade).replace('.', ','),
       custo: i.custo_unitario != null ? String(i.custo_unitario).replace('.', ',') : '',
-      imposto: Number(i.imposto_pct) ? String(Number(i.imposto_pct)).replace('.', ',') : '',
-      ncm: formatarNCM(i.produtos?.ncm),
+      // imposto da nota: o já informado; se nada, o IPI do pedido (v26), que dá para mudar aqui
+      imposto: Number(i.imposto_pct || i.ipi_pct) ? String(Number(i.imposto_pct || i.ipi_pct)).replace('.', ',') : '',
+      ncm: formatarNCM(i.ncm || i.produtos?.ncm),
     })),
   )
   const [salvando, setSalvando] = useState(false)
