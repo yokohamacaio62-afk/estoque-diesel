@@ -17,7 +17,7 @@ import { custoComImposto } from './comum.js'
 import { receberPedido } from '../../lib/api/pedidos.js'
 
 export default function ReceberPedido({ pedido, toasts, aoFechar, aoSalvar }) {
-  const [nota, setNota] = useState('')
+  const [nota, setNota] = useState(pedido.numero_nota || '') // já vem com o nº da nota dos boletos, se tiver
   const [linhas, setLinhas] = useState(() =>
     pedido.pedido_itens.map((i) => ({
       item: i,

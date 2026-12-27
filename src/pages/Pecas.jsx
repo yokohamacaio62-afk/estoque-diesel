@@ -17,6 +17,7 @@ import { plural, moeda, qtd } from '../lib/formatos.js'
 import { combinaBusca } from '../lib/busca.js'
 import { estoqueBaixo } from '../lib/regras.js'
 import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
+import { hojeISO } from '../lib/datas.js'
 import { formatarNCM } from '../lib/documentos.js'
 import { urlFoto } from '../lib/api/pecas.js'
 
@@ -97,8 +98,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
       },
       { titulo: 'peso kg', valor: (p) => ((p.peso_kg ?? '') === '' ? '' : String(p.peso_kg).replace('.', ',')) },
     ]
-    const hoje = new Date().toISOString().slice(0, 10)
-    baixarArquivo(gerarCSV(filtrados, colunas), `estoque-${hoje}.csv`)
+    baixarArquivo(gerarCSV(filtrados, colunas), `estoque-${hojeISO()}.csv`)
   }
 
   const fechar = () => {

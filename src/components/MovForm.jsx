@@ -14,10 +14,21 @@ import { lerNumero, qtd, moeda } from '../lib/formatos.js'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 
 const TIPOS = {
-  entrada: { titulo: 'Entrada', verbo: 'Registrar entrada', dica: 'Compra, devolução de cliente, troca de garantia…' },
-  saida: { titulo: 'Saída', verbo: 'Registrar saída', dica: 'Venda no balcão, uso na oficina, perda…' },
+  entrada: {
+    titulo: 'Entrada',
+    feito: 'Entrada registrada',
+    verbo: 'Registrar entrada',
+    dica: 'Compra, devolução de cliente, troca de garantia…',
+  },
+  saida: {
+    titulo: 'Saída',
+    feito: 'Saída registrada',
+    verbo: 'Registrar saída',
+    dica: 'Venda no balcão, uso na oficina, perda…',
+  },
   ajuste: {
     titulo: 'Ajuste (inventário)',
+    feito: 'Ajuste registrado',
     verbo: 'Ajustar estoque',
     dica: 'Informe a quantidade que você CONTOU na prateleira.',
   },
@@ -57,7 +68,7 @@ export default function MovForm({ produto, tipoInicial = 'saida', admin, toasts,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
-    toasts.ok(`${TIPOS[tipo].titulo} registrada: ${produto.codigo} → estoque ${qtd(resultado)} ${produto.unidade}`)
+    toasts.ok(`${TIPOS[tipo].feito}: ${produto.codigo} → estoque ${qtd(resultado)} ${produto.unidade}`)
     aoSalvar()
   }
 

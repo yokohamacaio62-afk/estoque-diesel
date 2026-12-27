@@ -8,6 +8,10 @@
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .filtros > * { flex: 1 1 100%; }
   .filtros .check { flex: 0 1 auto; }
+  /* abas (Pendentes / Recebidos / …): se não couberem, rolam para o lado dentro delas, sem alargar a página */
+  .abas { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .abas::-webkit-scrollbar { display: none; }
+  .abas > * { flex: 0 0 auto; white-space: nowrap; }
   .lateral { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 6px; }
   .marca { border: 0; padding: 0; margin: 0; }
   .marca div, .usuario div { display: none; }

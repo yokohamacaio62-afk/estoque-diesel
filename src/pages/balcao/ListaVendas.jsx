@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mensagemErro } from '../../lib/supabase.js'
-import { moeda, qtd } from '../../lib/formatos.js'
+import { moeda, plural, qtd } from '../../lib/formatos.js'
 import { quando, hojeISO, diasAtrasISO, periodoISO } from '../../lib/datas.js'
 import { normalizar } from '../../lib/busca.js'
 import { FORMAS_PAGAMENTO, nomePagamento } from '../../lib/regras.js'
@@ -101,7 +101,7 @@ export function ListaVendas({ admin, toasts, carregarProdutos }) {
         <div className="card">
           <small>Vendas</small>
           <strong>{concluidas.length}</strong>
-          <span>{filtradas.length - concluidas.length} canceladas</span>
+          <span>{plural(filtradas.length - concluidas.length, 'cancelada', 'canceladas')}</span>
         </div>
         <div className="card">
           <small>Total vendido</small>

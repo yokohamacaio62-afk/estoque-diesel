@@ -124,6 +124,7 @@ export function NovaVenda({
     setItens([])
     setClienteEscolhido({ cliente: null, veiculo: null })
     setDescontoTxt('')
+    setDescontoPct(false) // a próxima venda começa com desconto em R$
     setObservacao('')
     setRecebido('')
     setForma('dinheiro')

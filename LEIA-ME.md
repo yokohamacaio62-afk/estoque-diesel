@@ -556,6 +556,19 @@ Revisão do sistema inteiro procurando erros. O que foi corrigido:
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v28_correcoes`). O site vai na próxima publicação.
 
+### Revisão tela por tela (V28.1, só o site)
+
+Todas as telas foram usadas de verdade (com o banco real rodando no computador de teste), como administrador e como funcionário, no computador, no celular e no modo escuro. Corrigido:
+
+- **Orçamentos › "Viraram venda"** mostrava o valor do orçamento, não o da venda (ex.: orçamento de R$ 3.985 com uma peça sem cadastro, venda de R$ 1.685). Agora soma o que foi vendido de fato.
+- **Balcão:** depois de uma venda com desconto em **%**, a próxima continuava em %. Agora volta para R$.
+- **Celular:** Orçamentos, Pedidos de compra, Garantias e Relatórios ficavam mais largos que a tela (as abas empurravam). Agora as abas rolam dentro delas.
+- **Nome dos arquivos:** o backup saía com a hora de Londres (3 horas a mais) e o CSV de peças, depois das 21h, com a data de amanhã.
+- **Receber mercadoria** já vem com o nº da nota que foi lançado nos boletos.
+- **Textos:** "1 dia" (era "1 dias") nos fornecedores, "1 cancelada" no Balcão, "Ajuste registrado" (era "registrada"). O número da versão no menu agora é 1.28.
+
+Não dá para testar fora da loja: as funções do servidor (consulta de placa, IA, criar funcionário) e o login de verdade.
+
 ## Faxina 5: código sem repetição e telas grandes divididas
 
 Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).

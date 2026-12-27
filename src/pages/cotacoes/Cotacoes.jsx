@@ -66,7 +66,8 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
       vendidas,
       perdidas,
       valorAberto: abertas.reduce((s, c) => s + Number(c.total), 0),
-      valorVendido: vendidas.reduce((s, c) => s + Number(c.total), 0),
+      // o que foi vendido de fato (a venda pode ser menor: item sem cadastro fica de fora, desconto no Balcão)
+      valorVendido: vendidas.reduce((s, c) => s + Number(c.venda?.total ?? c.total), 0),
       valorPerdido: perdidas.reduce((s, c) => s + Number(c.total), 0),
       conversao: fechadas ? vendidas.length / fechadas : null,
       motivos: Object.entries(motivos).sort((a, b) => b[1] - a[1]),

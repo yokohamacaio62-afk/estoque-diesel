@@ -4,11 +4,11 @@
  */
 import { supabase, buscarTudo } from '../supabase.js'
 
-/** O que buscar de um orçamento (cliente, veículo, vendedor e itens). */
+/** O que buscar de um orçamento (cliente, veículo, vendedor, itens e o total da venda em que virou). */
 const SELECT_COTACAO =
   '*, clientes(id, nome, documento, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf), ' +
   'veiculos(id, placa, marca, modelo, versao, ano, chassi, serie_motor), ' +
-  'vendedor:perfis(nome), cotacao_itens(*)'
+  'vendedor:perfis(nome), cotacao_itens(*), venda:vendas!cotacoes_venda_id_fkey(total)'
 
 /** Orçamentos em aberto + os criados no período (ISO, fim exclusivo). Devolve a lista (lança o erro). */
 export const listarCotacoes = (inicioISO, fimISO) =>

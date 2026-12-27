@@ -31,9 +31,10 @@ export default function Backup({ toasts }) {
     const { data, error } = await baixarBackup(id)
     setBaixando(null)
     if (error) return toasts.erro(mensagemErro(error))
-    const data_ =
-      (id ? lista.find((b) => b.id === id)?.criado_em : new Date().toISOString()) || new Date().toISOString()
-    const nome = `backup-estoque-${data_.slice(0, 16).replace(/[:T]/g, '-')}.json`
+    // nome do arquivo com a data e a hora DO BRASIL (toISOString sozinho daria a hora de Londres)
+    const momento = new Date((id && lista.find((b) => b.id === id)?.criado_em) || Date.now())
+    momento.setMinutes(momento.getMinutes() - momento.getTimezoneOffset())
+    const nome = `backup-estoque-${momento.toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`
     baixarArquivo(JSON.stringify(data, null, 1), nome, 'application/json')
     toasts.ok('Backup baixado. Guarde esse arquivo num pendrive ou no Google Drive.')
     if (!id) carregar()

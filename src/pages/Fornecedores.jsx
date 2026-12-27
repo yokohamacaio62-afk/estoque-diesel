@@ -13,7 +13,7 @@ import Modal from '../components/ui/Modal.jsx'
 import RodapeForm from '../components/ui/RodapeForm.jsx'
 import CampoCNPJ from '../components/CampoCNPJ.jsx'
 import CamposEndereco from '../components/CamposEndereco.jsx'
-import { moeda, qtd, textoOuNulo } from '../lib/formatos.js'
+import { moeda, plural, qtd, textoOuNulo } from '../lib/formatos.js'
 import { normalizar } from '../lib/busca.js'
 import { linkWhatsApp, limparCEP, formatarCEP, contatoEEnderecoDaEmpresa } from '../lib/documentos.js'
 import { alterarFornecedor, criarFornecedor, excluirFornecedor, listarFornecedores } from '../lib/api/fornecedores.js'
@@ -115,7 +115,7 @@ export default function Fornecedores({ toasts, produtos }) {
                     </small>
                   </td>
                   <td data-r="Prazo">
-                    {fornecedor.prazo_entrega_dias != null ? `${fornecedor.prazo_entrega_dias} dias` : '—'}
+                    {fornecedor.prazo_entrega_dias != null ? plural(fornecedor.prazo_entrega_dias, 'dia', 'dias') : '—'}
                   </td>
                   <td data-r="Peças" className="num">
                     {qtdPecas[fornecedor.id] || 0}
