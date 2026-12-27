@@ -543,6 +543,19 @@ Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a no
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
 
+## Atualização V28: correções da revisão de bugs
+
+Revisão do sistema inteiro procurando erros. O que foi corrigido:
+
+- **Backup completo.** A cópia de segurança tinha parado na V5: contas a receber, recebimentos, bancos e lançamentos, boletos dos pedidos, garantias e consultas de placa **não iam para o arquivo**. Agora vai tudo (backup versão 6). Um teste confere que nenhuma tabela nova fica de fora. *Faça um backup novo e guarde no lugar dos antigos.*
+- **Recebimento por transferência ou boleto entra no banco.** Antes só o Pix pedia o banco; agora a janela "Receber" pergunta o banco também na transferência e no boleto, e o valor aparece no extrato e no saldo.
+- **Venda com dinheiro já recebido não é cancelada direto.** Antes, cancelar uma venda a prazo com parte paga sumia com a conta, mas o dinheiro recebido continuava contado. Agora o sistema pede para desfazer os recebimentos primeiro (e acertar com o cliente).
+- **Garantia só anda para a frente:** aberta → enviada → resolvida (ou cancelada antes de resolver). Com duas telas abertas, dava para marcar como resolvida uma garantia já cancelada.
+- **Ajuste de estoque e custo da peça só pelo administrador, também no banco.** A tela já escondia isso do funcionário, mas o banco aceitava se alguém mandasse direto.
+- **"1.500" é mil e quinhentos.** Digitar um valor com ponto de milhar e sem vírgula (ex.: R$ 1.500 numa peça) virava R$ 1,50. Agora o ponto seguido de 3 números é lido como milhar; "2.5" continua sendo 2,5.
+
+Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v28_correcoes`). O site vai na próxima publicação.
+
 ## Faxina 5: código sem repetição e telas grandes divididas
 
 Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).

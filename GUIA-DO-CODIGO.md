@@ -190,7 +190,7 @@ O banco é montado pelas **migrações** em `supabase/migrations/`, aplicadas em
 | `lancar_despesas_fixas` | lança as despesas fixas do mês sem duplicar |
 | `buscar_pecas` | busca do assistente com IA (ignora acentos; nunca devolve o custo) |
 | `private.auditar` | grava o histórico de alterações (gatilhos da v16) |
-| `private.fazer_backup` / `listar_backups` / `baixar_backup` | backup diário |
+| `private.fazer_backup` / `listar_backups` / `baixar_backup` | backup diário (o conteúdo é montado em `private.montar_backup`: **tabela nova tem que entrar lá**; o teste `85-correcoes.sql` reprova se ficar de fora) |
 
 ### Regras de acesso (resumo)
 - **Sem login:** não vê nada.

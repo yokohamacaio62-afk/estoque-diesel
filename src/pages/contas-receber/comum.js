@@ -17,6 +17,10 @@ export const FORMAS_RECEBIMENTO = {
   cheque: 'Cheque',
 }
 
+// Formas em que o dinheiro cai no banco: o recebimento guarda qual banco (aparece no extrato e no saldo)
+export const FORMAS_NO_BANCO = ['pix', 'transferencia', 'boleto']
+export const caiNoBanco = (forma) => FORMAS_NO_BANCO.includes(forma)
+
 // Quanto falta pagar da conta
 export const saldo = (c) => Math.round((Number(c.valor) - Number(c.valor_pago)) * 100) / 100
 

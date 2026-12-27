@@ -35,6 +35,18 @@ describe('dinheiro e números', () => {
     expect(lerNumero('')).toBe(0)
     expect(lerNumero('abc')).toBeNaN()
   })
+  it('lê o ponto de milhar sem vírgula ("1.500" = mil e quinhentos)', () => {
+    expect(lerNumero('1.500')).toBe(1500)
+    expect(lerNumero('R$ 3.200')).toBe(3200)
+    expect(lerNumero('12.345.678')).toBe(12345678)
+    expect(lerDinheiro('1.500')).toBe(1500)
+    // com 1, 2 ou 4+ casas depois do ponto, o ponto é decimal
+    expect(lerNumero('2.5')).toBe(2.5)
+    expect(lerNumero('10.25')).toBe(10.25)
+    expect(lerNumero('0.125')).toBe(0.125)
+    // número de verdade passa direto (não vira texto)
+    expect(lerNumero(1.125)).toBe(1.125)
+  })
   it('plural', () => {
     expect(plural(1, 'venda', 'vendas')).toBe('1 venda')
     expect(plural(3, 'venda', 'vendas')).toBe('3 vendas')

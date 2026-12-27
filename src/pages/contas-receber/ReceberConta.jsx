@@ -16,7 +16,7 @@ import { moeda, lerDinheiro } from '../../lib/formatos.js'
 import { hojeISO, dataCurta } from '../../lib/datas.js'
 
 import { registrarRecebimento } from '../../lib/api/financeiro.js'
-import { FORMAS_RECEBIMENTO, saldo } from './comum.js'
+import { FORMAS_RECEBIMENTO, caiNoBanco, saldo } from './comum.js'
 
 // Lança um pagamento (total ou parcial)
 export default function ReceberConta({ conta, toasts, aoFechar, aoSalvar }) {
@@ -37,7 +37,8 @@ export default function ReceberConta({ conta, toasts, aoFechar, aoSalvar }) {
     const valorNum = lerDinheiro(valor)
     if (!(valorNum > 0)) return toasts.erro('Informe o valor recebido.')
     if (valorNum > aberto + 0.001) return toasts.erro(`O valor é maior que o saldo (${moeda(aberto)}).`)
-    if (forma === 'pix' && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o Pix.')
+    const noBanco = caiNoBanco(forma)
+    if (noBanco && bancos.length && !bancoId) return toasts.erro('Escolha o banco que recebeu o dinheiro.')
     setSalvando(true)
     const { error } = await registrarRecebimento({
       p_conta_id: conta.id,
@@ -45,7 +46,7 @@ export default function ReceberConta({ conta, toasts, aoFechar, aoSalvar }) {
       p_forma: forma,
       p_data: data,
       p_observacao: observacao.trim() || null,
-      p_conta_bancaria_id: forma === 'pix' && bancoId ? Number(bancoId) : null,
+      p_conta_bancaria_id: noBanco && bancoId ? Number(bancoId) : null,
     })
     setSalvando(false)
     if (error) return toasts.erro(mensagemErro(error))
@@ -84,9 +85,9 @@ export default function ReceberConta({ conta, toasts, aoFechar, aoSalvar }) {
             <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} />
           </label>
         </div>
-        {forma === 'pix' && bancos.length > 0 && (
+        {caiNoBanco(forma) && bancos.length > 0 && (
           <label className="estreito">
-            Banco que recebeu o Pix
+            {forma === 'pix' ? 'Banco que recebeu o Pix' : 'Banco que recebeu'}
             <select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>
               <OpcoesBancos bancos={bancos} />
             </select>

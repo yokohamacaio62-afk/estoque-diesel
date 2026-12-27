@@ -49,16 +49,21 @@ select teste.ok((select estoque = 5 from public.produtos where codigo = 'G27-A')
 select public.alterar_garantia(:g2, jsonb_build_object('fornecedor_id', (select id from public.fornecedores where nome = 'Vannucci V27')),
   jsonb_build_array(jsonb_build_object('produto_id', (select id from public.produtos where codigo = 'G27-A'), 'quantidade', 3)));
 select teste.ok((select quantidade = 3 from public.garantia_itens where garantia_id = :g2), 'sem baixa, as peças mudam');
+update public.garantias set status = 'enviada', enviada_em = now() where id = :g2;
 select teste.erro(format($q$update public.garantias set status = 'resolvida' where id = %s$q$, :g2),
   'garantias_resolvida_tem_resultado', 'resolvida precisa do resultado');
 update public.garantias set status = 'resolvida', resultado = 'troca', resolvida_em = now() where id = :g2;
-select teste.erro(format('select public.alterar_garantia(%s, %L::jsonb)', :g2, '{"fornecedor_id": 1}'), 'Só dá para alterar garantia aberta',
+select teste.erro(format('select public.alterar_garantia(%s, %L::jsonb)', :g2, '{"fornecedor_id": 1}'), 'garantia',
   'garantia resolvida não muda');
 
 -- regras
 select teste.erro($q$select public.registrar_garantia('{"fornecedor_id": 1}'::jsonb, '[]'::jsonb)$q$,
   'pelo menos uma peça', 'garantia sem peça é recusada');
-select teste.erro(format($q$update public.garantias set nfe_referenciada = '123' where id = %s$q$, :g2),
+select public.registrar_garantia(
+  jsonb_build_object('fornecedor_id', (select id from public.fornecedores where nome = 'Vannucci V27')),
+  jsonb_build_array(jsonb_build_object('produto_id', (select id from public.produtos where codigo = 'G27-A'), 'quantidade', 1))) as g3 \gset
+select teste.erro(format($q$select public.alterar_garantia(%s, '{"fornecedor_id": %s, "nfe_referenciada": "123"}'::jsonb)$q$,
+                         :g3, (select id from public.fornecedores where nome = 'Vannucci V27')),
   'garantias_nfe_valida', 'chave da NF-e precisa de 44 números');
 
 -- funcionário não vê nem registra

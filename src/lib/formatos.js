@@ -21,11 +21,14 @@ export const qtd = (valor) => formatoQuantidade.format(Number(valor || 0))
  */
 export function lerNumero(digitado) {
   if (digitado === null || digitado === undefined) return 0
+  if (typeof digitado === 'number') return digitado // já é número (não passa pela leitura de texto)
   let texto = String(digitado)
     .trim()
     .replace(/[R$\s]/g, '')
   if (!texto) return 0
   if (texto.includes(',')) texto = texto.replace(/\./g, '').replace(',', '.')
+  // "1.500" ou "12.345.678" sem vírgula: os pontos separam milhar (R$ 1.500 = mil e quinhentos)
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(texto)) texto = texto.replace(/\./g, '')
   const numero = Number(texto)
   return Number.isFinite(numero) ? numero : NaN
 }
