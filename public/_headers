@@ -1,0 +1,13 @@
+# Proteção do site (o Netlify lê este arquivo e manda estes cabeçalhos em todas as páginas).
+# - frame-ancestors / X-Frame-Options: nenhum outro site pode abrir o sistema dentro de uma página dele
+#   (golpe do "clique escondido", ou clickjacking).
+# - Content-Security-Policy: o navegador só roda código deste site e só conversa com o Supabase,
+#   o Sentry e as buscas de CNPJ/CEP. Código injetado num campo de texto não roda.
+# - nosniff, Referrer-Policy, Permissions-Policy: proteções extras de navegador.
+# Se um dia o sistema passar a usar outro site (ex.: um serviço novo), ele precisa entrar em connect-src.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://brasilapi.com.br https://viacep.com.br; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()

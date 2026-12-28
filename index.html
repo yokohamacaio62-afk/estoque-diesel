@@ -6,14 +6,7 @@
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2216%22 fill=%22%23f2a900%22/><text x=%2250%22 y=%2270%22 font-size=%2260%22 text-anchor=%22middle%22>⛽</text></svg>" />
     <title>Yokohama Peças · Estoque</title>
-    <script>
-      // tema claro/escuro antes de a tela aparecer (sem piscar branco). Detalhes em src/lib/tema.js
-      try {
-        var t = localStorage.getItem('tema')
-        if (t !== 'claro' && t !== 'escuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'
-        document.documentElement.dataset.tema = t
-      } catch (e) {}
-    </script>
+    <script src="/tema-inicial.js"></script>
   </head>
   <body>
     <div id="root"></div>

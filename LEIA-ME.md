@@ -577,6 +577,22 @@ Não dá para testar fora da loja: as funções do servidor (consulta de placa, 
 - **Peso e medidas:** "1.250" no peso é 1,25 kg (aqui o ponto é sempre decimal).
 - **"-R$ 0,00":** sobra de conta perto de zero agora aparece "R$ 0,00".
 
+### Teste de invasão (V28.3, só o site)
+
+Testado na cópia local (nunca no site da loja), como **estranho sem login**, **funcionário**, **funcionário desativado** e **administrador**:
+
+- **Permissões:** cada tabela (ler, alterar, apagar) e cada função do banco, para as 4 pessoas. Sem login não se lê nada (só o "batimento"); funcionário desativado não faz nada; funcionário não vira administrador, não muda custo, estoque, venda, contas, recebimentos nem o histórico, e não chama funções de administrador. Valores absurdos (quantidade ou preço negativo, desconto maior que a venda, forma de pagamento inventada) são recusados.
+- **Código em campos de texto (XSS):** um cliente chamado `<img src=x onerror=alert()>` aparece como texto nas telas, no recibo e nos PDFs; nada roda.
+- **Chaves:** nenhuma chave secreta no site montado nem em todo o histórico do GitHub (55 versões). Bibliotecas: `npm audit` sem nenhuma falha.
+- **IA:** a assistente nunca recebe o custo das peças.
+
+Corrigido:
+
+- **Proteção do site (`public/_headers`).** Outro site conseguia abrir o sistema "escondido" dentro de uma página dele (golpe do clique escondido / clickjacking). Agora o navegador bloqueia, e também só roda código do próprio site e só conversa com o Supabase, o Sentry e as buscas de CNPJ/CEP. Para isso o tema saiu de dentro do `index.html` (foi para `public/tema-inicial.js`) e a janela de impressão não tem mais código dentro dela. Um teste (`protecao-site.test.js`) reprova se a proteção for apagada ou afrouxada.
+- **Planilhas (CSV):** um texto que começa com `=`, `+` ou `@` (ex.: cliente cadastrado como `=HYPERLINK("site-de-golpe")`) virava fórmula ao abrir no Excel. Agora vai como texto, e volta igual se a planilha for importada.
+
+**Depois de publicar:** entre no site, faça login, uma venda, imprima um recibo e baixe um PDF. Se algo parar de funcionar, a proteção bloqueou algum endereço: apague o arquivo `public/_headers`, publique de novo e me avise.
+
 ## Faxina 5: código sem repetição e telas grandes divididas
 
 Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).

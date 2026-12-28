@@ -42,6 +42,8 @@ estoque-diesel/
 ├── GUIA-DO-CODIGO.md         ← este guia
 ├── docs/                     ← imagens do README
 ├── public/sw.js              ← service worker: guarda o site para abrir sem internet
+├── public/_headers           ← proteção do site no Netlify (clickjacking, só código do site, endereços permitidos)
+├── public/tema-inicial.js    ← põe o tema claro/escuro antes da tela aparecer (fora do index.html por causa do _headers)
 ├── .github/                  ← CI (lint, testes, testes das telas, build), Publicar (ao criar versão), Vigia e Dependabot
 ├── e2e/                      ← testes das telas (Playwright) e o Supabase de mentira (npm run test:e2e / npm run demo)
 │

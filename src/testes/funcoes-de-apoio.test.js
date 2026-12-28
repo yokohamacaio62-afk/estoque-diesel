@@ -52,6 +52,25 @@ describe('dinheiro e números', () => {
     expect(moeda(0.1 + 0.2 - 0.3)).toBe(moeda(0))
     expect(qtd(-0.0001)).toBe('0')
   })
+  it('planilha: texto que começa com = + @ não vira fórmula no Excel (e volta igual ao importar)', () => {
+    const colunas = [
+      { titulo: 'nome', valor: (l) => l.nome },
+      { titulo: 'saldo', valor: (l) => l.saldo },
+    ]
+    const csv = gerarCSV(
+      [
+        { nome: '=HYPERLINK("http://golpe","clique")', saldo: '-12,50' },
+        { nome: '@SOMA(A1)', saldo: '+5' },
+      ],
+      colunas,
+    )
+    expect(csv).toContain(`"'=HYPERLINK(""http://golpe"",""clique"")"`)
+    expect(csv).toContain(';-12,50') // número negativo continua número
+    expect(csv).toContain("'@SOMA(A1)")
+    const lido = lerCSV(csv)
+    expect(lido[1][0]).toBe('=HYPERLINK("http://golpe","clique")')
+    expect(lido[2]).toEqual(['@SOMA(A1)', '+5'])
+  })
   it('centavos: meio centavo sobe, igual ao banco e à nota (10,605 → 10,61)', () => {
     expect(centavos(10.1 * 1.05)).toBe(10.61) // Math.round(x * 100) / 100 dava 10,60
     expect(centavos(1.005)).toBe(1.01)

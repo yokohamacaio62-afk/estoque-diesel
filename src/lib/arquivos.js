@@ -42,7 +42,11 @@ export const nomeArquivoPedido = (pedido, extensao) =>
  */
 export function gerarCSV(linhas, colunas) {
   const protegerCelula = (valor) => {
-    const texto = valor === null || valor === undefined ? '' : String(valor)
+    let texto = valor === null || valor === undefined ? '' : String(valor)
+    // Texto que começa com = + @ (ou - seguido de letra) o Excel trata como FÓRMULA: alguém poderia cadastrar
+    // um cliente "=HYPERLINK(...)" e criar um link de golpe na planilha. O apóstrofo na frente faz virar texto.
+    // (número negativo, como -12,50, continua número)
+    if (/^[=+@\t\r]/.test(texto) || /^-(?![\d,.])/.test(texto)) texto = "'" + texto
     return /[";\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto
   }
   const cabecalho = colunas.map((coluna) => protegerCelula(coluna.titulo)).join(';')
@@ -76,12 +80,14 @@ export function lerCSV(texto) {
   const virgulas = (primeiraLinha.match(/,/g) || []).length
   const separador = pontoEVirgulas >= virgulas ? ';' : ','
 
+  // tira o apóstrofo que o gerarCSV pôs na frente de "=…", "+…", "@…" (a planilha exportada volta igual)
+  const semApostrofo = (celula) => (/^'[=+@\-\t\r]/.test(celula) ? celula.slice(1) : celula)
   const linhas = []
   let campo = ''
   let linha = []
   let dentroDeAspas = false
   const fecharLinha = () => {
-    linha.push(campo)
+    linha.push(semApostrofo(campo))
     campo = ''
     if (linha.some((celula) => celula.trim() !== '')) linhas.push(linha)
     linha = []
@@ -101,7 +107,7 @@ export function lerCSV(texto) {
     } else if (caractere === '"') {
       dentroDeAspas = true
     } else if (caractere === separador) {
-      linha.push(campo)
+      linha.push(semApostrofo(campo))
       campo = ''
     } else if (caractere === '\n' || caractere === '\r') {
       if (caractere === '\r' && texto[posicao + 1] === '\n') posicao++
@@ -136,9 +142,12 @@ table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:4px 6px
 @media print{body{margin:0} .nao-imprimir{display:none}}
 ${css}
 </style></head><body>
-<div class="nao-imprimir" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 16px;font-size:15px">Imprimir</button></div>
+<div class="nao-imprimir" style="margin-bottom:12px"><button type="button" style="padding:8px 16px;font-size:15px">Imprimir</button></div>
 ${corpo}
-<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
 </body></html>`)
   janela.document.close()
+  // o botão e a impressão automática são ligados daqui (a proteção do site proíbe código dentro da janela)
+  janela.document.querySelector('.nao-imprimir button')?.addEventListener('click', () => janela.print())
+  janela.focus()
+  setTimeout(() => janela.print(), 300)
 }
