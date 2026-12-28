@@ -543,6 +543,17 @@ Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a no
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
 
+## Atualização V29: custo só para o administrador
+
+Achado no teste de invasão: a tela escondia o custo do funcionário, mas o banco entregava se alguém pedisse direto (com a chave do site, fora da tela). E o funcionário conseguia mexer num orçamento que já tinha virado venda.
+
+- **O banco não deixa ninguém logado ler o custo** (custo da peça, dos itens vendidos, das movimentações e do fornecedor). Testado: ler, filtrar ou ordenar pelo custo dá "sem permissão" para o funcionário; a busca de peças e a IA continuam sem custo.
+- **O administrador continua vendo tudo igual** (Peças, Painel, Relatórios, Financeiro, lucro da venda, margem do orçamento, fornecedores da peça, planilha de movimentações): o custo chega pelas funções `custos` e `custos_fornecedores`, que só respondem para administrador. Gravar o fornecedor da peça passou a ser pela função `salvar_fornecedor_da_peca`.
+- **Orçamento que virou venda não muda mais**, nem os itens (só o administrador acerta).
+- Para quem mexer no código: as consultas dessas 4 tabelas pedem as colunas uma a uma (`src/lib/api/custos.js`); **coluna nova** nelas precisa entrar ali e no `grant select` (o teste `86-custos.sql` avisa).
+
+Para colocar no ar, **nesta ordem**: (1) `db push` no banco de teste e conferir com `npm run dev:teste`; (2) **publicar o site** no Netlify; (3) só então `db push` no banco da loja (migração `v29_custo_so_admin`). O site novo funciona com o banco antigo (só não mostra o custo até o passo 3), mas o site antigo **não** funciona com o banco novo — por isso o banco da loja vai por último.
+
 ## Atualização V28: correções da revisão de bugs
 
 Revisão do sistema inteiro procurando erros. O que foi corrigido:

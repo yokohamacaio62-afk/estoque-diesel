@@ -42,6 +42,7 @@ estoque-diesel/
 ├── GUIA-DO-CODIGO.md         ← este guia
 ├── docs/                     ← imagens do README
 ├── public/sw.js              ← service worker: guarda o site para abrir sem internet
+├── src/lib/api/custos.js     ← (v29) o custo só chega para o administrador: colunas uma a uma + funções custos/custos_fornecedores
 ├── public/_headers           ← proteção do site no Netlify (clickjacking, só código do site, endereços permitidos)
 ├── public/tema-inicial.js    ← põe o tema claro/escuro antes da tela aparecer (fora do index.html por causa do _headers)
 ├── .github/                  ← CI (lint, testes, testes das telas, build), Publicar (ao criar versão), Vigia e Dependabot

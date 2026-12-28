@@ -15,7 +15,7 @@ insert into public.produtos (codigo, descricao, preco_venda, custo, ncm) values
   ('V18-B', 'Peça sem imposto', 50, 20, '84212300');
 insert into public.pedidos_compra (fornecedor_id, status) select id, 'enviado' from public.fornecedores where nome = 'Fornecedor V18';
 insert into public.pedido_itens (pedido_id, produto_id, quantidade, custo_unitario)
-  select (select max(id) from public.pedidos_compra), id, 10, custo from public.produtos where codigo in ('V18-A', 'V18-B');
+  select (select max(id) from public.pedidos_compra), id, 10, private.custo_da_peca(id) from public.produtos where codigo in ('V18-A', 'V18-B');
 
 -- marcador
 update public.pedidos_compra set marcador = 'urgente', marcador_data = current_date + 2 where id = (select max(id) from public.pedidos_compra);
@@ -43,14 +43,14 @@ select public.receber_pedido((select max(id) from public.pedidos_compra), jsonb_
   jsonb_build_object('item_id', (select i.id from public.pedido_itens i join public.produtos p on p.id = i.produto_id where p.codigo = 'V18-B'),
     'quantidade_recebida', 4, 'custo_unitario', 20)), 'NF 999');
 
-select teste.ok((select custo from public.produtos where codigo = 'V18-A') = 55.00, 'custo da peça = custo da NF + 10% de imposto (50 → 55)');
+select teste.ok((select private.custo_da_peca(id) from public.produtos where codigo = 'V18-A') = 55.00, 'custo da peça = custo da NF + 10% de imposto (50 → 55)');
 select teste.ok((select ncm from public.produtos where codigo = 'V18-A') = '87083090', 'NCM informado no recebimento vai para a peça (sem os pontos)');
 select teste.ok((select estoque from public.produtos where codigo = 'V18-A') = 10, 'a quantidade entrou no estoque');
-select teste.ok((select custo from public.produtos where codigo = 'V18-B') = 20.00, 'sem imposto, o custo fica o da NF');
+select teste.ok((select private.custo_da_peca(id) from public.produtos where codigo = 'V18-B') = 20.00, 'sem imposto, o custo fica o da NF');
 select teste.ok((select ncm from public.produtos where codigo = 'V18-B') = '84212300', 'NCM não informado: continua o que já tinha');
 select teste.ok((select imposto_pct from public.pedido_itens i join public.produtos p on p.id = i.produto_id where p.codigo = 'V18-A') = 10,
   'o pedido guarda o imposto de cada peça');
-select teste.ok((select custo_unitario from public.movimentacoes m join public.produtos p on p.id = m.produto_id where p.codigo = 'V18-A' and m.tipo = 'entrada') = 55.00,
+select teste.ok((select c.custo from public.custos('movimentacoes', (select array_agg(m.id) from public.movimentacoes m join public.produtos p on p.id = m.produto_id where p.codigo = 'V18-A' and m.tipo = 'entrada')) c) = 55.00,
   'a entrada no estoque registra o custo com imposto');
 reset role;
 \echo 'PEDIDO V18 OK'

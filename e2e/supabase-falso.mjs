@@ -1014,6 +1014,39 @@ const servidor = http.createServer((req, res) => {
         return resultado.erro ? responder(res, 400, resultado.erro) : responder(res, 200, resultado.valor)
       }
       if (nome === 'listar_backups') return responder(res, 200, [])
+      // (v29) o custo vem por estas funções (aqui o usuário é sempre o administrador)
+      if (nome === 'custos') {
+        const ids = corpo.p_ids ? new Set(corpo.p_ids.map(Number)) : null
+        const linhas =
+          corpo.p_tabela === 'produtos'
+            ? DB.produtos.map((p) => ({ id: p.id, custo: p.custo }))
+            : corpo.p_tabela === 'venda_itens'
+              ? DB.vendas.flatMap((v) => v.venda_itens || []).map((i) => ({ id: i.id, custo: i.custo_unitario }))
+              : DB.movimentacoes.map((m) => ({ id: m.id, custo: m.custo_unitario ?? null }))
+        return responder(res, 200, ids ? linhas.filter((l) => ids.has(Number(l.id))) : linhas)
+      }
+      if (nome === 'custos_fornecedores')
+        return responder(
+          res,
+          200,
+          DB.produto_fornecedores
+            .filter((v) => !corpo.p_produto_id || v.produto_id === corpo.p_produto_id)
+            .map((v) => ({ produto_id: v.produto_id, fornecedor_id: v.fornecedor_id, custo: v.custo })),
+        )
+      if (nome === 'salvar_fornecedor_da_peca') {
+        const vinculo = {
+          produto_id: corpo.p_produto_id,
+          fornecedor_id: corpo.p_fornecedor_id,
+          codigo_fornecedor: corpo.p_codigo_fornecedor || null,
+          custo: corpo.p_custo,
+          preferencial: !!corpo.p_preferencial,
+        }
+        DB.produto_fornecedores = DB.produto_fornecedores.filter(
+          (v) => !(v.produto_id === vinculo.produto_id && v.fornecedor_id === vinculo.fornecedor_id),
+        )
+        DB.produto_fornecedores.push(vinculo)
+        return responder(res, 200, null)
+      }
       if (nome === 'registrar_garantia' || nome === 'alterar_garantia') {
         const cab = corpo.p_garantia
         const fornecedor = DB.fornecedores.find((f) => f.id === cab.fornecedor_id)

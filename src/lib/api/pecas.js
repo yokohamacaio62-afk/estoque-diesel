@@ -3,12 +3,16 @@
  * Cada função faz uma consulta e devolve o que o Supabase devolve ({ data, error }), salvo onde indicado.
  */
 import { supabase, buscarTudo } from '../supabase.js'
+import { COLUNAS, comCusto, juntarCusto, juntarCustoDosFornecedores } from './custos.js'
 
 const BUCKET_FOTOS = 'fotos-pecas'
 
-/** Todas as peças, por descrição. Devolve a lista (lança o erro). */
-export const listarPecas = () =>
-  buscarTudo(() => supabase.from('produtos').select('*').order('descricao', { ascending: true }))
+/** Todas as peças, por descrição (com o custo só para o administrador). Devolve a lista (lança o erro). */
+export const listarPecas = async () =>
+  juntarCusto(
+    await buscarTudo(() => supabase.from('produtos').select(COLUNAS.produtos).order('descricao', { ascending: true })),
+    'produtos',
+  )
 
 /** Cadastra uma peça e devolve o id dela. */
 export const criarPeca = (dados) => supabase.from('produtos').insert(dados).select('id').single()
@@ -45,13 +49,29 @@ export const definirGrupoEquivalencia = (ids, grupo) =>
 
 // ---------- fornecedores da peça ----------
 export const listarFornecedoresDaPeca = (produtoId) =>
-  supabase.from('produto_fornecedores').select('*, fornecedores(nome)').eq('produto_id', produtoId)
+  comCusto(
+    supabase
+      .from('produto_fornecedores')
+      .select(COLUNAS.produto_fornecedores + ', fornecedores(nome)')
+      .eq('produto_id', produtoId),
+    (lista) => juntarCustoDosFornecedores(lista, produtoId),
+  )
 
 /** Todos os vínculos peça × fornecedor. Devolve a lista (lança o erro). */
-export const listarVinculosPecaFornecedor = () => buscarTudo(() => supabase.from('produto_fornecedores').select('*'))
+export const listarVinculosPecaFornecedor = async () =>
+  juntarCustoDosFornecedores(
+    await buscarTudo(() => supabase.from('produto_fornecedores').select(COLUNAS.produto_fornecedores)),
+  )
 
-/** Cria ou atualiza o vínculo (código e custo no fornecedor, preferencial). */
-export const salvarFornecedorDaPeca = (vinculo) => supabase.from('produto_fornecedores').upsert(vinculo)
+/** Cria ou atualiza o vínculo (código e custo no fornecedor, preferencial): função do banco, só administrador. */
+export const salvarFornecedorDaPeca = (vinculo) =>
+  supabase.rpc('salvar_fornecedor_da_peca', {
+    p_produto_id: vinculo.produto_id,
+    p_fornecedor_id: vinculo.fornecedor_id,
+    p_codigo_fornecedor: vinculo.codigo_fornecedor,
+    p_custo: vinculo.custo,
+    p_preferencial: vinculo.preferencial,
+  })
 
 export const removerFornecedorDaPeca = (produtoId, fornecedorId) =>
   supabase.from('produto_fornecedores').delete().eq('produto_id', produtoId).eq('fornecedor_id', fornecedorId)

@@ -19,6 +19,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { supabase, buscarTudo } from './supabase.js'
+import { juntarCustoDasVendas } from './api/custos.js'
 import { LOJA } from './config.js'
 import { tx, ESCURO, CINZA, VERDE, VERMELHO, FUNDO } from './pdfBase.js'
 import { moeda, qtd, plural, pct } from './formatos.js'
@@ -60,13 +61,13 @@ async function buscarDados(de, ate) {
         .select(
           'id, criado_em, subtotal, desconto, total, forma_pagamento, vencimento, clientes(nome), ' +
             'vendedor:perfis!vendas_usuario_id_fkey(nome), banco:contas_bancarias(nome), ' +
-            'venda_itens(quantidade, preco_unitario, custo_unitario, produtos(codigo, descricao))',
+            'venda_itens(id, quantidade, preco_unitario, produtos(codigo, descricao))',
         )
         .eq('status', 'concluida')
         .gte('criado_em', inicio)
         .lt('criado_em', fim)
         .order('criado_em'),
-    ),
+    ).then(juntarCustoDasVendas), // custo dos itens pela porta do administrador (v29)
     buscarTudo(() => supabase.from('despesas').select('*').gte('data', de).lte('data', ate).order('data')),
     // pedido pago de uma vez (com banco). Pedido pago em boletos entra boleto por boleto, logo abaixo.
     buscarTudo(() =>
