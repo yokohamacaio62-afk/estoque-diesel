@@ -196,7 +196,7 @@ export default function ResumoFinanceiro({ toasts, irPara, versaoMov }) {
         <small className="sub">
           {resumo.equilibrio
             ? passou
-              ? `Despesas do mês pagas — daqui pra frente é lucro (já passou ${moeda(resumo.fat - resumo.equilibrio)}).`
+              ? `Despesas do mês pagas — daqui para a frente é lucro (já passou ${moeda(resumo.fat - resumo.equilibrio)}).`
               : `Faltam ${moeda(resumo.equilibrio - resumo.fat)} em vendas para cobrir as despesas do mês.`
             : resumo.despesas === 0
               ? 'Lance as despesas do mês no Financeiro para ver o ponto de equilíbrio.'

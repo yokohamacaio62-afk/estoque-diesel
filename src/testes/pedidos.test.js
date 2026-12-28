@@ -67,6 +67,7 @@ describe('imposto', () => {
   it('custo final = custo da NF + imposto %, arredondado nos centavos', () => {
     expect(custoComImposto(50, 10)).toBe(55)
     expect(custoComImposto(38.5, 7.5)).toBe(41.39)
+    expect(custoComImposto(10.1, 5)).toBe(10.61) // igual ao banco (10,605 → 10,61)
     expect(custoComImposto(20, 0)).toBe(20)
     expect(custoComImposto(20, null)).toBe(20)
   })

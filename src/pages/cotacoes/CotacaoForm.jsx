@@ -12,7 +12,7 @@ import BuscaPeca from '../../components/BuscaPeca.jsx'
 import SeletorCliente from '../../components/SeletorCliente.jsx'
 import ConsultaPlaca, { termoBuscaModelo } from '../../components/ConsultaPlaca.jsx'
 import { estaOnline, enfileirar, novoId, ehProvisorio, numeroProvisorio } from '../../lib/offline.js'
-import { moeda, qtd, lerNumero, pct } from '../../lib/formatos.js'
+import { centavos, moeda, qtd, lerNumero, pct } from '../../lib/formatos.js'
 import { Margem } from './comum.jsx'
 import { alterarCotacao, apagarItensDaCotacao, criarCotacao, inserirItensDaCotacao } from '../../lib/api/cotacoes.js'
 
@@ -75,7 +75,7 @@ export function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar
   const linhas = itens.map((x) => ({ ...x, q: lerNumero(x.quantidade), pr: lerNumero(x.preco) }))
   const subtotal = linhas.reduce((s, l) => s + (Number.isFinite(l.q * l.pr) ? l.q * l.pr : 0), 0)
   const desconto = Math.min(subtotal, Math.max(0, lerNumero(descontoTxt) || 0))
-  const total = Math.round((subtotal - desconto) * 100) / 100
+  const total = centavos(subtotal - desconto)
   // Margem do orçamento (só peças cadastradas; o desconto é tirado proporcionalmente)
   const comCusto = linhas.filter((l) => l.produto_id && porId[l.produto_id] && Number.isFinite(l.q * l.pr))
   const vendaCad = comCusto.reduce((s, l) => s + l.q * l.pr, 0)
@@ -95,8 +95,8 @@ export function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar
       veiculo_id: clienteEscolhido.veiculo?.id ?? null,
       contato_nome: contato.nome.trim() || null,
       contato_telefone: contato.telefone.trim() || null,
-      subtotal: Math.round(subtotal * 100) / 100,
-      desconto: Math.round(desconto * 100) / 100,
+      subtotal: centavos(subtotal),
+      desconto: centavos(desconto),
       total,
       valido_ate: null,
       observacao: observacao.trim() || null,
@@ -106,7 +106,7 @@ export function CotacaoForm({ cotacao, produtos, admin, perfil, toasts, aoFechar
       codigo: linha.codigo.trim() || null,
       descricao: linha.descricao.trim(),
       quantidade: linha.q,
-      preco_unitario: Math.round(linha.pr * 100) / 100,
+      preco_unitario: centavos(linha.pr),
     }))
     const precisaFila = !estaOnline() || ehProvisorio(dados.cliente_id) || ehProvisorio(dados.veiculo_id)
     if (precisaFila) {

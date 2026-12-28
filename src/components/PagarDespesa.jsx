@@ -42,7 +42,7 @@ export default function PagarDespesa({ despesa, toasts, aoFechar, aoSalvar }) {
   async function salvar(evento) {
     evento.preventDefault()
     if (!bancoId) return toasts.erro('Escolha o banco (ou "Dinheiro").')
-    if (!(valorJuros >= 0)) return toasts.erro('Juros inválido.')
+    if (!(valorJuros >= 0)) return toasts.erro('Valor dos juros inválido.')
     if (!aceitaSaldoNegativo(fica)) return
     setSalvando(true)
     try {

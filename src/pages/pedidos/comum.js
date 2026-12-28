@@ -11,7 +11,7 @@
  * - Dados fiscais e totais (v26): ficam em lib/fiscalPedido.js (o PDF e o Excel também usam).
  */
 import { LOJA } from '../../lib/config.js'
-import { moeda, qtd } from '../../lib/formatos.js'
+import { centavos, moeda, qtd } from '../../lib/formatos.js'
 import { diaMes, somarDias } from '../../lib/datas.js'
 import { totaisPedido, valoresDoItem } from '../../lib/fiscalPedido.js'
 
@@ -34,12 +34,12 @@ export const nomeBoleto = (numeroNota, numero) => (numeroNota ? `${numeroNota}/$
 // Divide o total em N boletos: o 1º vence em primeiroVencimento e os outros a cada intervaloDias.
 // Os centavos que sobram da divisão vão no último boleto (a soma fecha certinho com o total).
 export function dividirBoletos(total, quantidade, primeiroVencimento, intervaloDias = 30) {
-  const centavos = Math.round(Number(total || 0) * 100)
+  const emCentavos = Math.round(centavos(Number(total || 0)) * 100)
   const qtdBoletos = Math.max(1, Math.min(60, Math.floor(Number(quantidade) || 1)))
-  const parte = Math.floor(centavos / qtdBoletos)
+  const parte = Math.floor(emCentavos / qtdBoletos)
   return Array.from({ length: qtdBoletos }, (_, numero) => ({
     vencimento: primeiroVencimento ? somarDias(primeiroVencimento, numero * Number(intervaloDias || 0)) : '',
-    valor: (numero === qtdBoletos - 1 ? centavos - parte * (qtdBoletos - 1) : parte) / 100,
+    valor: (numero === qtdBoletos - 1 ? emCentavos - parte * (qtdBoletos - 1) : parte) / 100,
   }))
 }
 
@@ -48,8 +48,7 @@ export const sugestaoQtd = (produto) =>
   Math.max(1, Math.ceil(Number(produto.estoque_minimo) * 2 - Number(produto.estoque)))
 
 // Custo da peça + imposto da nota (%): é o custo que entra no estoque ao receber
-export const custoComImposto = (custo, impostoPct) =>
-  Math.round(Number(custo || 0) * (1 + Number(impostoPct || 0) / 100) * 100) / 100
+export const custoComImposto = (custo, impostoPct) => centavos(Number(custo || 0) * (1 + Number(impostoPct || 0) / 100))
 
 // Texto do pedido para WhatsApp / copiar: uma linha por peça, com o código interno
 export function textoPedido(pedido) {

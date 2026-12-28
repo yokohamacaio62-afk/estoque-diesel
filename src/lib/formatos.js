@@ -10,10 +10,11 @@ const formatoReais = new Intl.NumberFormat('pt-BR', { style: 'currency', currenc
 const formatoQuantidade = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 
 /** Valor em reais: 1234.5 → "R$ 1.234,50" (vazio ou inválido vira R$ 0,00). */
-export const moeda = (valor) => formatoReais.format(Number(valor || 0))
+// (arredonda antes: um resto de conta como -0,0000001 aparece "R$ 0,00", e não "-R$ 0,00")
+export const moeda = (valor) => formatoReais.format(Math.round(Number(valor || 0) * 100) / 100 || 0)
 
 /** Quantidade com até 2 casas: 2.5 → "2,5". */
-export const qtd = (valor) => formatoQuantidade.format(Number(valor || 0))
+export const qtd = (valor) => formatoQuantidade.format(Math.round(Number(valor || 0) * 100) / 100 || 0)
 
 /**
  * Lê um número digitado: aceita "1.234,56", "1234,56", "1234.56" e "R$ 10,00".
@@ -51,7 +52,18 @@ export function lerPorcentagem(digitado) {
 }
 
 /** Lê um valor em R$ digitado (como lerNumero) e arredonda para centavos: "10,555" → 10.56. */
-export const lerDinheiro = (digitado) => Math.round(lerNumero(digitado) * 100) / 100
+export const lerDinheiro = (digitado) => centavos(lerNumero(digitado))
+
+/**
+ * Arredonda para centavos do jeito do banco e da nota fiscal (meio centavo sobe): 10,605 → 10,61.
+ * (Math.round(x * 100) / 100 erra nesses casos: 10,605 vira 10,60 porque o computador guarda 10,60499…)
+ */
+export function centavos(valor) {
+  const numero = Number(valor)
+  if (!Number.isFinite(numero)) return numero
+  const arredondado = Number(Math.round(Number(Math.abs(numero).toFixed(10) + 'e2')) + 'e-2')
+  return numero < 0 ? -arredondado : arredondado
+}
 
 /**
  * Porcentagem: 0,253 → "25,3%". Valor inválido (divisão por zero) mostra `vazio`.

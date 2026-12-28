@@ -4,6 +4,7 @@
  * DADOS FISCAIS E TOTAIS do pedido de compra (v26), usados na tela, no PDF, no Excel e no texto
  * do WhatsApp. O fornecedor emite a nota com: preço, NCM, CST, CFOP, % ICMS e % IPI de cada peça.
  */
+import { centavos } from './formatos.js'
 
 /**
  * Dados fiscais do item: os gravados no pedido; se vazios (pedido de antes da v26), os da peça.
@@ -16,8 +17,6 @@ export const fiscalDoItem = (item) => ({
   icms_pct: item.icms_pct ?? item.produtos?.icms_pct ?? null,
   ipi_pct: item.ipi_pct ?? item.produtos?.ipi_pct ?? null,
 })
-
-const centavos = (valor) => Math.round(valor * 100) / 100
 
 /** Valor da linha (qtd × preço) e o IPI dela; sem preço → null. */
 export function valoresDoItem(item) {

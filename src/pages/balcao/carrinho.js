@@ -10,10 +10,9 @@
  * Os números digitados chegam como texto ("1.234,56"); a leitura é sempre por lerNumero().
  */
 import { useCallback, useMemo, useState } from 'react'
-import { lerNumero } from '../../lib/formatos.js'
+import { centavos, lerNumero } from '../../lib/formatos.js'
 
 const texto2 = (v) => Number(v).toFixed(2).replace('.', ',')
-const centavos = (v) => Math.round(v * 100) / 100
 
 // Põe a peça no carrinho; se já estiver, soma 1 na quantidade.
 export function adicionarItem(itens, produto) {
@@ -56,16 +55,17 @@ export function calcularCarrinho({
       ...item,
       q: quantidade,
       pr: precoNum,
-      total: quantidade * precoNum,
+      total: quantidade * centavos(precoNum), // o banco grava o preço em centavos
       estoque,
       falta: quantidade > estoque,
       invalido: !(quantidade > 0) || !(precoNum >= 0),
     }
   })
-  const subtotal = linhas.reduce((s, l) => s + (Number.isFinite(l.total) ? l.total : 0), 0)
+  const subtotal = centavos(linhas.reduce((s, l) => s + (Number.isFinite(l.total) ? l.total : 0), 0))
   const descNum = lerNumero(descontoTxt) || 0
   // desconto nunca passa do subtotal nem fica negativo
-  const desconto = Math.min(subtotal, Math.max(0, descontoPct ? (subtotal * descNum) / 100 : descNum))
+  // (já em centavos, igual ao que o banco grava: o total da tela bate com o da venda)
+  const desconto = centavos(Math.min(subtotal, Math.max(0, descontoPct ? (subtotal * descNum) / 100 : descNum)))
   const total = centavos(subtotal - desconto)
   const troco = forma === 'dinheiro' && recebido ? lerNumero(recebido) - total : null
   const temProblema = linhas.some((l) => l.falta || l.invalido)
@@ -135,7 +135,7 @@ export function vendaProvisoria({
     vendedor: { nome: vendedor },
     venda_itens: linhas.map((linha) => ({
       quantidade: linha.q,
-      preco_unitario: Math.round(linha.pr * 100) / 100,
+      preco_unitario: centavos(linha.pr),
       produtos: { codigo: linha.produto.codigo, descricao: linha.produto.descricao, unidade: linha.produto.unidade },
     })),
   }

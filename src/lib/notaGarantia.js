@@ -16,6 +16,7 @@
  * - IPI de cada peça = base × % IPI. ICMS de cada peça = base × % ICMS.
  * - Total da nota = produtos + IPI + frete + seguro + outras despesas − descontos.
  */
+import { centavos } from './formatos.js'
 
 /** Quem paga o frete (campo "Frete por conta" da nota). */
 export const FRETE_POR_CONTA = {
@@ -28,7 +29,6 @@ export const FRETE_POR_CONTA = {
 /** true → "Sim", false → "Não" (Destacar ICMS, Incluir despesas). */
 export const simNao = (valor) => (valor ? 'Sim' : 'Não')
 
-const centavos = (valor) => Math.round(valor * 100) / 100
 const numero = (valor) => Number(valor) || 0
 
 // divide um valor entre as peças, pelo peso (valor) de cada uma

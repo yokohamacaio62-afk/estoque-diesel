@@ -105,7 +105,7 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
         { titulo: 'total', valor: (c) => String(c.total).replace('.', ',') },
         {
           titulo: 'situacao',
-          valor: (c) => (c.status === 'vendida' ? 'virou venda' : c.status === 'perdida' ? 'nao virou' : 'em aberto'),
+          valor: (c) => (c.status === 'vendida' ? 'virou venda' : c.status === 'perdida' ? 'não virou' : 'em aberto'),
         },
         { titulo: 'motivo', valor: (c) => c.motivo_perda },
         { titulo: 'venda', valor: (c) => c.venda_id },

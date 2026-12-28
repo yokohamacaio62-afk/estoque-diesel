@@ -1,7 +1,7 @@
 // Testes das funções de apoio de src/lib: formatos.js (dinheiro, %), busca.js, datas.js, documentos.js (CEP, NCM,
 // placas, CNPJ) e arquivos.js (CSV, nomes de arquivo)
 import { describe, it, expect } from 'vitest'
-import { moeda, lerNumero, lerDinheiro, lerPorcentagem, numeroNaTela, plural } from '../lib/formatos.js'
+import { centavos, moeda, qtd, lerNumero, lerDinheiro, lerPorcentagem, numeroNaTela, plural } from '../lib/formatos.js'
 import { combinaBusca } from '../lib/busca.js'
 import { estoqueBaixo, nomePagamento } from '../lib/regras.js'
 import { lerCSV, gerarCSV, paraNomeDeArquivo, nomeArquivoPedido } from '../lib/arquivos.js'
@@ -46,6 +46,20 @@ describe('dinheiro e números', () => {
     expect(lerNumero('0.125')).toBe(0.125)
     // número de verdade passa direto (não vira texto)
     expect(lerNumero(1.125)).toBe(1.125)
+  })
+  it('sobra de conta perto de zero não aparece como "-R$ 0,00"', () => {
+    expect(moeda(-0.0000001)).toBe(moeda(0))
+    expect(moeda(0.1 + 0.2 - 0.3)).toBe(moeda(0))
+    expect(qtd(-0.0001)).toBe('0')
+  })
+  it('centavos: meio centavo sobe, igual ao banco e à nota (10,605 → 10,61)', () => {
+    expect(centavos(10.1 * 1.05)).toBe(10.61) // Math.round(x * 100) / 100 dava 10,60
+    expect(centavos(1.005)).toBe(1.01)
+    expect(centavos(5.025)).toBe(5.03)
+    expect(centavos(0.1 + 0.2)).toBe(0.3)
+    expect(centavos(-1.005)).toBe(-1.01)
+    expect(centavos(1234.5)).toBe(1234.5)
+    expect(centavos(NaN)).toBeNaN()
   })
   it('plural', () => {
     expect(plural(1, 'venda', 'vendas')).toBe('1 venda')

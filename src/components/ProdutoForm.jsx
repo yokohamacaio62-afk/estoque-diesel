@@ -12,7 +12,7 @@ import { useState } from 'react'
 import Modal from './ui/Modal.jsx'
 import RodapeForm from './ui/RodapeForm.jsx'
 import { mensagemErro } from '../lib/supabase.js'
-import { lerNumero, lerPorcentagem, numeroNaTela } from '../lib/formatos.js'
+import { centavos, lerNumero, lerPorcentagem, numeroNaTela } from '../lib/formatos.js'
 import { formatarCFOP, formatarNCM, limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
@@ -116,7 +116,9 @@ export default function ProdutoForm({
     const custoDigitado = lerNumero(custoTxt),
       margemPct = lerNumero(pctTxt)
     if (!(custoDigitado >= 0) || !Number.isFinite(margemPct) || String(pctTxt).trim() === '') return null
-    return (Math.round(custoDigitado * (1 + margemPct / 100) * 100) / 100).toFixed(2).replace('.', ',')
+    return centavos(custoDigitado * (1 + margemPct / 100))
+      .toFixed(2)
+      .replace('.', ',')
   }
   function mudarCusto(evento) {
     const custo = evento.target.value
@@ -164,7 +166,9 @@ export default function ProdutoForm({
         medidas[medida] = null
         continue
       }
-      const valorMedida = lerNumero(formulario[medida])
+      // medida e peso são pequenos: "1.250" é 1,25 kg (o ponto aqui é sempre decimal, nunca milhar)
+      const textoMedida = String(formulario[medida])
+      const valorMedida = lerNumero(textoMedida.includes(',') ? textoMedida : textoMedida.replace('.', ','))
       if (!Number.isFinite(valorMedida) || valorMedida < 0)
         return toasts.erro('Confira as medidas e o peso (use números, ex.: 12,5).')
       medidas[medida] = valorMedida

@@ -50,6 +50,16 @@ describe('conta do carrinho', () => {
     expect(carrinho.subtotal).toBeCloseTo(209.7)
     expect(carrinho.total).toBe(195.02) // 209,70 − 7% (14,679) = 195,021 → 195,02
   })
+  it('o desconto em % fica em centavos antes do total (a tela bate com o que o banco grava)', () => {
+    const carrinho = calcularCarrinho({
+      itens: [item(filtro, '1', '10,05')],
+      porId,
+      descontoTxt: '50',
+      descontoPct: true,
+    })
+    expect(carrinho.desconto).toBe(5.03) // 5,025 → 5,03 (meio centavo sobe)
+    expect(carrinho.total).toBe(5.02) // banco: 10,05 − 5,03
+  })
   it('desconto nunca passa do subtotal nem fica negativo', () => {
     expect(calcularCarrinho({ itens: [item(filtro, '1', '50')], porId, descontoTxt: '80' }).total).toBe(0)
     expect(calcularCarrinho({ itens: [item(filtro, '1', '50')], porId, descontoTxt: '-10' }).total).toBe(50)

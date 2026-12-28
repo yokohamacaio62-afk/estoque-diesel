@@ -569,6 +569,14 @@ Todas as telas foram usadas de verdade (com o banco real rodando no computador d
 
 Não dá para testar fora da loja: as funções do servidor (consulta de placa, IA, criar funcionário) e o login de verdade.
 
+### Conferência final (V28.2, só o site): textos, impostos e centavos
+
+- **Textos:** todos os 757 textos das telas, PDFs, Excel e mensagens do banco passaram no corretor de português e foram lidos um por um. Corrigido: "daqui para a frente", "Valor dos juros inválido", "não virou" na planilha de orçamentos.
+- **Impostos:** conferidas as contas do pedido (ICMS dentro do preço, IPI somado por fora), do recebimento (custo da NF + imposto %) e da nota de garantia (rateio de frete/seguro/despesas/descontos, ICMS destacado ou não). Estão certas.
+- **Centavos:** o arredondamento das contas com % (desconto em %, custo com imposto, IPI, ICMS, preço pelo % sobre o custo) agora é igual ao do banco e da nota fiscal: meio centavo sobe (R$ 10,10 + 5% = R$ 10,61; antes a tela mostrava R$ 10,60). Testado em 20 mil contas contra o banco: nenhuma diferença. O total do Balcão bate com o que a venda grava.
+- **Peso e medidas:** "1.250" no peso é 1,25 kg (aqui o ponto é sempre decimal).
+- **"-R$ 0,00":** sobra de conta perto de zero agora aparece "R$ 0,00".
+
 ## Faxina 5: código sem repetição e telas grandes divididas
 
 Só organização: o sistema faz exatamente o mesmo (conferido com fotos de todas as telas nos dois temas, a lista de consultas ao banco e o texto dos PDFs, antes e depois).
