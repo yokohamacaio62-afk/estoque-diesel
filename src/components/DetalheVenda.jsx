@@ -3,9 +3,10 @@
  * ================
  * DETALHE DE UMA VENDA e o RECIBO (não fiscal). Usado no Balcão e na tela de Clientes.
  * - DetalheVenda: itens, totais, reimprimir e cancelar (só admin: as peças voltam ao estoque).
+ * - "Pré-nota fiscal": abre a nota como ela vai sair e o que falta para emitir (PreNota.jsx).
  * - imprimirRecibo(): textos da loja vêm de lib/config.js; largura do papel: max-width:78mm no css.
  */
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { mensagemErro } from '../lib/supabase.js'
 import Modal from './ui/Modal.jsx'
 import { LOJA } from '../lib/config.js'
@@ -15,9 +16,12 @@ import { escHTML, imprimirHTML } from '../lib/arquivos.js'
 import { enderecoCliente } from '../lib/documentos.js'
 import { nomePagamento } from '../lib/regras.js'
 import { cancelarVenda } from '../lib/api/vendas.js'
+import PreNota from './PreNota.jsx'
 
 export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
   const [cancelando, setCancelando] = useState(false)
+  const [preNota, setPreNota] = useState(false)
+  const fecharPreNota = useCallback(() => setPreNota(false), [])
   const lucro =
     (venda.venda_itens || []).reduce(
       (s, i) => s + Number(i.quantidade) * (Number(i.preco_unitario) - Number(i.custo_unitario)),
@@ -34,6 +38,9 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
     toasts.ok(`Venda #${venda.id} cancelada. Peças devolvidas ao estoque.`)
     aoCancelar()
   }
+
+  // a pré-nota abre no lugar do detalhe; ao fechar, volta para ele
+  if (preNota) return <PreNota vendaId={venda.id} toasts={toasts} aoFechar={fecharPreNota} />
 
   return (
     <Modal titulo={`Venda #${venda.id}`} aoFechar={aoFechar} largo>
@@ -103,6 +110,11 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
           </button>
         )}
         <span className="espaco" />
+        {venda.status === 'concluida' && !venda.offline && (
+          <button className="btn" onClick={() => setPreNota(true)}>
+            Pré-nota fiscal
+          </button>
+        )}
         <button className="btn" onClick={() => imprimirRecibo(venda)}>
           Imprimir recibo
         </button>

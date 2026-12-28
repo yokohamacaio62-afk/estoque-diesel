@@ -43,6 +43,10 @@ estoque-diesel/
 ├── docs/                     ← imagens do README
 ├── public/sw.js              ← service worker: guarda o site para abrir sem internet
 ├── src/lib/api/custos.js     ← (v29) o custo só chega para o administrador: colunas uma a uma + funções custos/custos_fornecedores
+├── src/lib/notaFiscal.js     ← (v30) PRÉ-NOTA: monta a NFC-e/NF-e da venda e lista o que falta (modelo, CFOP, CSOSN, desconto)
+├── src/lib/api/fiscal.js     ← (v30) dados fiscais da loja, planilha fiscal das peças, venda para a nota, notas emitidas
+├── src/pages/DadosFiscais.jsx← (v30) tela "Dados fiscais" (emitente das notas) + fiscal das peças por planilha
+├── src/components/PreNota.jsx← (v30) a pré-nota aberta pelo detalhe da venda
 ├── public/_headers           ← proteção do site no Netlify (clickjacking, só código do site, endereços permitidos)
 ├── public/tema-inicial.js    ← põe o tema claro/escuro antes da tela aparecer (fora do index.html por causa do _headers)
 ├── .github/                  ← CI (lint, testes, testes das telas, build), Publicar (ao criar versão), Vigia e Dependabot

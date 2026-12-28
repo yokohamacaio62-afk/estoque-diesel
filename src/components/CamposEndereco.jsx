@@ -2,7 +2,9 @@
  * CamposEndereco.jsx
  * ==================
  * Campos de ENDEREÇO (CEP, rua, número, complemento, bairro, cidade, estado), usados no cadastro de
- * clientes e de fornecedores. Ao digitar o CEP completo, busca rua, bairro, cidade e estado (ViaCEP).
+ * clientes, de fornecedores e nos dados fiscais da loja. Ao digitar o CEP completo, busca rua, bairro,
+ * cidade, estado e o código do município no IBGE (ViaCEP), que a nota fiscal exige.
+ * Se a cidade ou o estado forem trocados à mão, o código do município é apagado (para não ficar errado).
  */
 import { useState } from 'react'
 import { limparCEP, formatarCEP, buscarCEP } from '../lib/documentos.js'
@@ -41,6 +43,8 @@ const ESTADOS = [
 export default function CamposEndereco({ formulario, setFormulario, toasts, comPais = true }) {
   const [buscando, setBuscando] = useState(false)
   const set = (k) => (e) => setFormulario((atual) => ({ ...atual, [k]: e.target.value }))
+  // cidade/estado digitados à mão: o código do IBGE antigo deixa de valer (volta pelo CEP)
+  const setLugar = (k) => (e) => setFormulario((atual) => ({ ...atual, [k]: e.target.value, codigo_municipio: '' }))
 
   async function preencherPeloCEP(cep) {
     if (limparCEP(cep).length !== 8) return
@@ -54,6 +58,7 @@ export default function CamposEndereco({ formulario, setFormulario, toasts, comP
       bairro: endereco.bairro || atual.bairro,
       cidade: endereco.cidade || atual.cidade,
       uf: endereco.uf || atual.uf,
+      codigo_municipio: endereco.ibge || '',
     }))
   }
 
@@ -104,11 +109,11 @@ export default function CamposEndereco({ formulario, setFormulario, toasts, comP
         </label>
         <label>
           Cidade
-          <input value={formulario.cidade} onChange={set('cidade')} />
+          <input value={formulario.cidade} onChange={setLugar('cidade')} />
         </label>
         <label>
           Estado
-          <select value={formulario.uf} onChange={set('uf')}>
+          <select value={formulario.uf} onChange={setLugar('uf')}>
             <option value="">—</option>
             {ESTADOS.map((uf) => (
               <option key={uf} value={uf}>
@@ -118,6 +123,14 @@ export default function CamposEndereco({ formulario, setFormulario, toasts, comP
           </select>
         </label>
       </div>
+      <p className="dica">
+        Código do município (IBGE, vai na nota fiscal):{' '}
+        {formulario.codigo_municipio ? (
+          <b className="mono">{formulario.codigo_municipio}</b>
+        ) : (
+          'ainda não tem — clique em "Buscar CEP"'
+        )}
+      </p>
       {comPais && (
         <label className="estreito">
           País

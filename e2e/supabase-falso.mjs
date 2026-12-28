@@ -807,6 +807,20 @@ function criarDados() {
     recebimentos: [],
     lancamentos_bancarios: [],
     produto_fornecedores: [],
+    // (v30) dados fiscais da loja (uma linha só) e notas emitidas (vazia: só o servidor grava)
+    empresa_fiscal: [
+      {
+        id: 1,
+        crt: 1,
+        serie_nfce: 1,
+        serie_nfe: 1,
+        ambiente: 'homologacao',
+        csosn_padrao: '102',
+        pis_cofins_cst: '49',
+        informacoes_complementares: 'DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL.',
+      },
+    ],
+    notas_fiscais: [],
     contas_bancarias: [
       {
         id: 1,
@@ -1046,6 +1060,21 @@ const servidor = http.createServer((req, res) => {
         )
         DB.produto_fornecedores.push(vinculo)
         return responder(res, 200, null)
+      }
+      if (nome === 'atualizar_fiscal_pecas') {
+        const naoAchou = []
+        let atualizadas = 0
+        for (const item of corpo.p_itens) {
+          const peca = DB.produtos.find((p) => p.codigo.toLowerCase() === String(item.codigo).toLowerCase())
+          if (!peca) {
+            naoAchou.push(item.codigo)
+            continue
+          }
+          for (const campo of ['ncm', 'cest', 'csosn', 'cfop_venda']) if (item[campo]) peca[campo] = item[campo]
+          if (item.origem !== '' && item.origem != null) peca.origem = Number(item.origem)
+          atualizadas++
+        }
+        return responder(res, 200, { atualizadas, nao_encontradas: naoAchou })
       }
       if (nome === 'registrar_garantia' || nome === 'alterar_garantia') {
         const cab = corpo.p_garantia

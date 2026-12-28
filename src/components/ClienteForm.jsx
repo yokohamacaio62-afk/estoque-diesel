@@ -3,7 +3,8 @@
  * ===============
  * Formulário de CLIENTE (com o 1º veículo opcional). O de veículo fica em VeiculoForm.jsx.
  * O botão "Consultar placa" (BotaoPlaca.jsx) preenche marca, modelo, versão, ano, cor e combustível.
- * O CEP preenche rua, bairro, cidade e estado automaticamente (ViaCEP). O CNPJ (14 números) preenche
+ * O CEP preenche rua, bairro, cidade, estado e o código do município (IBGE) automaticamente (ViaCEP).
+ * "Situação na IE" (indicador_ie) vai na nota fiscal: 1 contribuinte, 2 isento, 9 não contribuinte. O CNPJ (14 números) preenche
  * razão social, telefone, e-mail e endereço pela Receita (components/CampoCNPJ.jsx).
  * Venda a prazo (liberação, prazo e limite de crédito): só administrador altera
  * (o banco também bloqueia, ver migração supabase/migrations/20261108000000_v8_cliente_prazo_receber.sql).
@@ -18,6 +19,7 @@ import { mensagemErro } from '../lib/supabase.js'
 import { comCache, estaOnline, ehErroDeRede, enfileirar, novoId } from '../lib/offline.js'
 import { limparCEP, formatarCEP, limparChassi, contatoEEnderecoDaEmpresa } from '../lib/documentos.js'
 import { lerNumero, textoOuNulo } from '../lib/formatos.js'
+import { INDICADORES_IE, indicadorPelaIE } from '../lib/notaFiscal.js'
 import { alterarCliente, criarCliente, criarVeiculo, excluirCliente } from '../lib/api/clientes.js'
 import { listarEquipe } from '../lib/api/equipe.js'
 import { useFormulario } from '../lib/formulario.js'
@@ -38,6 +40,8 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
     email: cliente?.email ?? '',
     observacoes: cliente?.observacoes ?? '',
     ie: cliente?.ie ?? '',
+    indicador_ie: String(cliente?.indicador_ie ?? 9),
+    codigo_municipio: cliente?.codigo_municipio ?? '',
     contato: cliente?.contato ?? '',
     pais: cliente?.pais ?? 'Brasil',
     vendedor_id: cliente?.vendedor_id ?? '',
@@ -102,7 +106,9 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
       bairro: textoOuNulo(formulario.bairro),
       cidade: textoOuNulo(formulario.cidade),
       uf: textoOuNulo(formulario.uf),
+      codigo_municipio: textoOuNulo(formulario.codigo_municipio),
       ie: textoOuNulo(formulario.ie)?.toUpperCase() ?? null,
+      indicador_ie: Number(formulario.indicador_ie) || 9,
       contato: textoOuNulo(formulario.contato),
       pais: textoOuNulo(formulario.pais) || 'Brasil',
       vendedor_id: formulario.vendedor_id || null,
@@ -205,7 +211,24 @@ export default function ClienteForm({ cliente, nomeInicial, admin, toasts, aoFec
           />
           <label>
             Inscrição estadual (IE)
-            <input value={formulario.ie} onChange={set('ie')} placeholder="número ou ISENTO" />
+            <input
+              value={formulario.ie}
+              onChange={(e) => {
+                const ie = e.target.value
+                setFormulario((a) => ({ ...a, ie, indicador_ie: String(indicadorPelaIE(ie)) }))
+              }}
+              placeholder="número ou ISENTO"
+            />
+          </label>
+          <label title="Vai na nota fiscal. Muda sozinho ao digitar a IE; confira com o financeiro se tiver dúvida.">
+            Situação na IE
+            <select value={formulario.indicador_ie} onChange={set('indicador_ie')}>
+              {INDICADORES_IE.map((op) => (
+                <option key={op.valor} value={op.valor}>
+                  {op.texto}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
         <div className="linha-form tres">

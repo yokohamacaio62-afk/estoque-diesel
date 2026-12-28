@@ -14,6 +14,7 @@ import RodapeForm from './ui/RodapeForm.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { centavos, lerNumero, lerPorcentagem, numeroNaTela } from '../lib/formatos.js'
 import { formatarCFOP, formatarNCM, limparCFOP, limparCST, limparNCM } from '../lib/documentos.js'
+import { CSOSNS, ORIGENS } from '../lib/notaFiscal.js'
 import ProdutoExtras from './ProdutoExtras.jsx'
 import { registrarMovimentacao } from '../lib/api/movimentacoes.js'
 import { alterarPeca, criarPeca, excluirPeca } from '../lib/api/pecas.js'
@@ -63,6 +64,10 @@ const VAZIO = {
   cfop: '',
   icms_pct: '',
   ipi_pct: '',
+  cest: '',
+  origem: '0',
+  csosn: '',
+  cfop_venda: '',
   altura_cm: '',
   largura_cm: '',
   comprimento_cm: '',
@@ -98,6 +103,8 @@ export default function ProdutoForm({
           cfop: formatarCFOP(produto.cfop),
           icms_pct: numeroNaTela(produto.icms_pct),
           ipi_pct: numeroNaTela(produto.ipi_pct),
+          origem: String(produto.origem ?? 0),
+          cfop_venda: formatarCFOP(produto.cfop_venda),
           ...Object.fromEntries(MEDIDAS.map((k) => [k, numeroNaTela(produto[k])])),
         }
       : { ...VAZIO, codigo: sugestaoCodigo || '' },
@@ -157,6 +164,13 @@ export default function ProdutoForm({
     if (cst && cst.length < 2) return toasts.erro('O CST precisa ter 2 ou 3 números (ex.: 000, 060, 102).')
     const cfop = limparCFOP(formulario.cfop)
     if (cfop && cfop.length !== 4) return toasts.erro('O CFOP precisa ter 4 números (ex.: 5.102).')
+    const cest = String(formulario.cest).replace(/\D/g, '')
+    if (cest && cest.length !== 7) return toasts.erro('O CEST precisa ter 7 números (ex.: 01.001.00).')
+    const cfopVenda = limparCFOP(formulario.cfop_venda)
+    if (cfopVenda && !/^[5-7]\d{3}$/.test(cfopVenda))
+      return toasts.erro('O CFOP de venda tem 4 números e começa com 5, 6 ou 7 (ex.: 5.405).')
+    if (['201', '202', '203', '500'].includes(formulario.csosn) && !cest)
+      return toasts.erro('Peça com substituição tributária precisa do CEST (a nota não sai sem ele).')
     const aliquotas = { icms_pct: lerPorcentagem(formulario.icms_pct), ipi_pct: lerPorcentagem(formulario.ipi_pct) }
     if (Number.isNaN(aliquotas.icms_pct) || Number.isNaN(aliquotas.ipi_pct))
       return toasts.erro('O ICMS e o IPI vão de 0 a 100%.')
@@ -193,6 +207,10 @@ export default function ProdutoForm({
       ncm: ncm || null,
       cst: cst || null,
       cfop: cfop || null,
+      cest: cest || null,
+      origem: Number(formulario.origem) || 0,
+      csosn: formulario.csosn || null,
+      cfop_venda: cfopVenda || null,
       ...aliquotas,
       ...medidas,
       ...medidasNumericas,
@@ -357,6 +375,9 @@ export default function ProdutoForm({
 
         <fieldset className="grupo">
           <legend>Fiscal e medidas</legend>
+          <p className="dica">
+            <b>Na nota de venda da loja</b> (CSOSN e CFOP vazios = o sistema escolhe pelos Dados fiscais da loja)
+          </p>
           <label className="estreito">
             NCM (classificação fiscal)
             <input
@@ -367,6 +388,53 @@ export default function ProdutoForm({
               placeholder="0000.00.00"
             />
           </label>
+          <div className="linha-form quatro">
+            <label title="Código Especificador da Substituição Tributária: obrigatório quando a peça tem ST">
+              CEST
+              <input
+                value={formulario.cest}
+                onChange={(e) => setFormulario({ ...formulario, cest: e.target.value.replace(/[^\d.]/g, '') })}
+                className="mono"
+                inputMode="numeric"
+                maxLength={9}
+                placeholder="0000000"
+              />
+            </label>
+            <label>
+              Origem
+              <select value={formulario.origem} onChange={set('origem')}>
+                {ORIGENS.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.texto}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              CSOSN na venda
+              <select value={formulario.csosn} onChange={set('csosn')}>
+                <option value="">padrão da loja</option>
+                {CSOSNS.map((c) => (
+                  <option key={c.valor} value={c.valor}>
+                    {c.texto}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              CFOP na venda
+              <input
+                value={formulario.cfop_venda}
+                onChange={(e) => setFormulario({ ...formulario, cfop_venda: formatarCFOP(e.target.value) })}
+                className="mono"
+                inputMode="numeric"
+                placeholder="automático"
+              />
+            </label>
+          </div>
+          <p className="dica">
+            <b>Na compra</b> (como vem na nota do fornecedor — vai no pedido de compra)
+          </p>
           <div className="linha-form quatro">
             <label title="CST (ou CSOSN, no Simples Nacional) que o fornecedor usa na nota">
               CST / CSOSN

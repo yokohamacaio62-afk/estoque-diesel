@@ -20,7 +20,7 @@ export const COLUNAS = {
   produtos:
     'id, codigo, codigo_original, codigo_fabricante, descricao, marca, categoria, aplicacao, localizacao, unidade, ' +
     'preco_venda, estoque, estoque_minimo, ativo, observacoes, criado_em, atualizado_em, grupo_equivalencia, foto_path, ' +
-    'ncm, altura_cm, largura_cm, comprimento_cm, peso_kg, cst, cfop, icms_pct, ipi_pct',
+    'ncm, altura_cm, largura_cm, comprimento_cm, peso_kg, cst, cfop, icms_pct, ipi_pct, cest, origem, csosn, cfop_venda',
   movimentacoes:
     'id, produto_id, tipo, quantidade, documento, cliente_fornecedor, observacao, estoque_anterior, estoque_posterior, ' +
     'usuario_id, criado_em, venda_id, pedido_id, garantia_id',

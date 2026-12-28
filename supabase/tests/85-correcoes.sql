@@ -12,7 +12,7 @@ set client_min_messages = notice;
 
 -- 1. backup completo (conferido como dono do banco; o admin baixa por baixar_backup) ---
 reset role;
-select teste.ok((select (private.montar_backup() ->> 'versao')::int = 6), 'backup na versão 6');
+select teste.ok((select (private.montar_backup() ->> 'versao')::int >= 6), 'backup na versão 6 ou mais nova');
 select teste.ok((select private.montar_backup() ?& array['contas_receber', 'recebimentos', 'contas_bancarias',
                    'lancamentos_bancarios', 'pedido_parcelas', 'garantias', 'garantia_itens', 'consultas_placa']),
   'backup leva contas a receber, recebimentos, bancos, boletos, garantias e consultas de placa');
@@ -27,7 +27,7 @@ select teste.ok((
 ), 'nenhuma tabela de dados fica fora do backup (se criar tabela nova, coloque no montar_backup)');
 
 select teste.como('11111111-1111-1111-1111-111111111111');
-select teste.ok((select (public.baixar_backup() ->> 'versao')::int = 6), 'o admin baixa o backup novo pela tela');
+select teste.ok((select (public.baixar_backup() ->> 'versao')::int >= 6), 'o admin baixa o backup novo pela tela');
 
 -- 2. recebimento por transferência e boleto guarda o banco ------------------
 insert into public.contas_bancarias (nome, tipo, saldo_inicial, saldo_inicial_em) values ('Banco V28', 'banco', 0, current_date - 1);

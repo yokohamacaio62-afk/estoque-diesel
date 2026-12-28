@@ -35,6 +35,7 @@ const MENU = [
   'Relatórios',
   'Equipe',
   'Alterações',
+  'Dados fiscais',
   'Backup',
 ]
 
@@ -361,7 +362,13 @@ test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({
     rota.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ logradouro: 'Rua das Flores', bairro: 'Centro', localidade: 'Campinas', uf: 'SP' }),
+      body: JSON.stringify({
+        logradouro: 'Rua das Flores',
+        bairro: 'Centro',
+        localidade: 'Campinas',
+        uf: 'SP',
+        ibge: '3509502',
+      }),
     }),
   )
   await page.goto('/#/fornecedores')
@@ -383,6 +390,7 @@ test('fornecedor: o CNPJ preenche o cadastro completo (Receita + CEP)', async ({
     numero: '45',
     uf: 'SP',
     email: 'compras@exemplo.com',
+    codigo_municipio: '3509502',
   })
 })
 
@@ -439,4 +447,94 @@ test('garantia: vem com o que o fornecedor exige, faz a conta da nota e registra
       p_garantia: { cfop: '5949', destacar_icms: true, incluir_despesas: false, frete: 20 },
       p_itens: [{ quantidade: 1, valor_unitario: 100, icms_pct: 18, defeito: 'Vazando' }],
     })
+})
+
+test('dados fiscais da loja: o CNPJ preenche, o CEP traz o código do município e grava', async ({ page, request }) => {
+  await page.route(/brasilapi\.com\.br\/api\/cnpj/, (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        razao_social: 'YOKOHAMA PECAS EXEMPLO LTDA',
+        nome_fantasia: 'YOKOHAMA PECAS',
+        logradouro: 'DA SE',
+        numero: '100',
+        bairro: 'SE',
+        municipio: 'SAO PAULO',
+        uf: 'SP',
+        cep: '01001000',
+        descricao_situacao_cadastral: 'ATIVA',
+      }),
+    }),
+  )
+  await page.route(/viacep\.com\.br/, (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        logradouro: 'Praça da Sé',
+        bairro: 'Sé',
+        localidade: 'São Paulo',
+        uf: 'SP',
+        ibge: '3550308',
+      }),
+    }),
+  )
+  await page.goto('/#/fiscal')
+  await expect(page.locator('main h1')).toHaveText('Dados fiscais da loja')
+  await page.getByLabel('CNPJ').fill('11222333000181')
+  await expect(page.getByLabel('Razão social')).toHaveValue('YOKOHAMA PECAS EXEMPLO LTDA')
+  await expect(page.getByText('3550308')).toBeVisible()
+  await page.getByLabel('Inscrição estadual (IE)').fill('123456789012')
+  await page.getByLabel('Próximo nº da NFC-e').fill('15001')
+  await page.getByRole('button', { name: 'Salvar dados fiscais' }).click()
+  await expect(page.getByText('Dados fiscais da loja salvos.')).toBeVisible()
+  const log = await ultimoLog(request)
+  expect(log.find((l) => l.update === 'empresa_fiscal').dados).toMatchObject({
+    cnpj: '11222333000181',
+    ie: '123456789012',
+    codigo_municipio: '3550308',
+    municipio: 'São Paulo',
+    proximo_numero_nfce: 15001,
+    ambiente: 'homologacao',
+  })
+})
+
+test('dados fiscais: planilha do fiscal das peças atualiza pelo código', async ({ page, request }) => {
+  await page.goto('/#/fiscal')
+  await expect(page.getByText(/sem NCM/)).toBeVisible()
+  const csv = 'codigo;ncm;cest;csosn;cfop;origem\nTC-311;8421.23.00;;102;;0\nNAO-EXISTE;84099190;;;;\nRUIM;123;;;;\n'
+  await page
+    .getByText('Enviar planilha preenchida')
+    .locator('input')
+    .setInputFiles({
+      name: 'fiscal.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv),
+    })
+  await expect(page.getByText('NCM precisa de 8 números')).toBeVisible()
+  await page.getByRole('button', { name: 'Atualizar 2 peças' }).click()
+  await expect(page.getByText(/Não achei 1 código: NAO-EXISTE/)).toBeVisible()
+  const log = await ultimoLog(request)
+  expect(log.find((l) => l.rpc === 'atualizar_fiscal_pecas').args.p_itens[0]).toMatchObject({
+    codigo: 'TC-311',
+    ncm: '84212300',
+    csosn: '102',
+  })
+})
+
+test('venda: a pré-nota mostra a nota e o que falta para emitir', async ({ page }) => {
+  await page.goto('/#/balcao')
+  await page.getByRole('button', { name: 'Vendas realizadas' }).click()
+  await page.locator('table').getByRole('button', { name: 'Ver', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Pré-nota fiscal' }).click()
+  const nota = page.getByRole('dialog')
+  await expect(nota.getByText('Falta resolver para emitir')).toBeVisible()
+  await expect(nota.getByText(/Loja: CNPJ vazio ou inválido/)).toBeVisible()
+  await expect(nota.getByText(/HOMOLOGAÇÃO/)).toBeVisible()
+  await expect(nota.getByRole('button', { name: /Emitir/ })).toBeDisabled()
+  await nota.getByRole('combobox').selectOption('55')
+  await expect(nota.getByRole('button', { name: 'Emitir NF-e' })).toBeVisible()
+  await nota.getByText('Fechar', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Pré-nota fiscal' })).toBeVisible()
 })

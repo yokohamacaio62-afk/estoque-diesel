@@ -47,6 +47,7 @@ const CARREGAR = {
   receber: () => import('./pages/contas-receber/ContasReceber.jsx'),
   bancos: () => import('./pages/bancos/Bancos.jsx'),
   alteracoes: () => import('./pages/Alteracoes.jsx'),
+  fiscal: () => import('./pages/DadosFiscais.jsx'),
 }
 const Movimentacoes = lazy(CARREGAR.movimentacoes)
 const Usuarios = lazy(CARREGAR.usuarios)
@@ -59,6 +60,7 @@ const Financeiro = lazy(CARREGAR.financeiro)
 const ContasReceber = lazy(CARREGAR.receber)
 const Bancos = lazy(CARREGAR.bancos)
 const Alteracoes = lazy(CARREGAR.alteracoes)
+const DadosFiscais = lazy(CARREGAR.fiscal)
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/ui/Toasts.jsx'
 import { estoqueBaixo } from './lib/regras.js'
@@ -94,6 +96,7 @@ import {
   UserCog,
   History,
   DatabaseBackup,
+  Receipt,
   Moon,
   Sun,
 } from 'lucide-react'
@@ -122,6 +125,7 @@ const PAGINAS = [
   { id: 'relatorios', titulo: 'Relatórios', icone: ChartColumn, soAdmin: true, grupo: 'Dinheiro' },
   { id: 'usuarios', titulo: 'Equipe', icone: UserCog, soAdmin: true, grupo: 'Sistema' },
   { id: 'alteracoes', titulo: 'Alterações', icone: History, soAdmin: true, grupo: 'Sistema' },
+  { id: 'fiscal', titulo: 'Dados fiscais', icone: Receipt, soAdmin: true, grupo: 'Sistema' },
   { id: 'backup', titulo: 'Backup', icone: DatabaseBackup, soAdmin: true, grupo: 'Sistema' },
 ]
 const IDS_PAGINAS = PAGINAS.map((p) => p.id)
@@ -400,6 +404,7 @@ export default function App() {
               {pagina === 'usuarios' && admin && <Usuarios {...props} />}
               {pagina === 'backup' && admin && <Backup {...props} />}
               {pagina === 'alteracoes' && admin && <Alteracoes {...props} />}
+              {pagina === 'fiscal' && admin && <DadosFiscais {...props} />}
             </Suspense>
           </>
         )}

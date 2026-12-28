@@ -79,7 +79,8 @@ export const formatarCEP = (cep) => {
 }
 
 /**
- * Busca rua, bairro, cidade e estado pelo CEP (ViaCEP).
+ * Busca rua, bairro, cidade, estado e o código do município no IBGE (7 números, usado na nota fiscal)
+ * pelo CEP (ViaCEP).
  * Devolve null se o CEP não existir ou se não houver internet.
  */
 export async function buscarCEP(cep) {
@@ -95,6 +96,7 @@ export async function buscarCEP(cep) {
       bairro: endereco.bairro || '',
       cidade: endereco.localidade || '',
       uf: endereco.uf || '',
+      ibge: /^\d{7}$/.test(String(endereco.ibge || '')) ? String(endereco.ibge) : '',
     }
   } catch {
     return null
@@ -142,6 +144,21 @@ export function cnpjValido(cnpj) {
   return digitoVerificador(12) === Number(digitos[12]) && digitoVerificador(13) === Number(digitos[13])
 }
 
+/** Confere os 2 dígitos verificadores do CPF (e recusa números repetidos, como 11111111111). */
+export function cpfValido(cpf) {
+  const digitos = String(cpf || '').replace(/\D/g, '')
+  if (digitos.length !== 11 || /^(\d)\1+$/.test(digitos)) return false
+  const digitoVerificador = (quantosDigitos) => {
+    const soma = [...digitos.slice(0, quantosDigitos)].reduce(
+      (total, digito, posicao) => total + Number(digito) * (quantosDigitos + 1 - posicao),
+      0,
+    )
+    const resto = (soma * 10) % 11
+    return resto === 10 ? 0 : resto
+  }
+  return digitoVerificador(9) === Number(digitos[9]) && digitoVerificador(10) === Number(digitos[10])
+}
+
 // "1130000000" → "(11) 3000-0000"
 const formatarTelefone = (telefone) => {
   const digitos = String(telefone || '').replace(/\D/g, '')
@@ -170,6 +187,7 @@ export const contatoEEnderecoDaEmpresa = (atual, empresa) => ({
   bairro: empresa.bairro || atual.bairro,
   cidade: empresa.cidade || atual.cidade,
   uf: empresa.uf || atual.uf,
+  codigo_municipio: empresa.codigo_municipio || (empresa.cidade ? '' : atual.codigo_municipio || ''),
 })
 
 /**
@@ -206,6 +224,9 @@ export async function buscarCNPJ(cnpj) {
     bairro: enderecoPeloCEP?.bairro || capitalizar(receita.bairro || ''),
     cidade: enderecoPeloCEP?.cidade || capitalizar(receita.municipio || ''),
     uf: enderecoPeloCEP?.uf || receita.uf || '',
+    codigo_municipio:
+      enderecoPeloCEP?.ibge ||
+      (/^\d{7}$/.test(String(receita.codigo_municipio_ibge || '')) ? String(receita.codigo_municipio_ibge) : ''),
     situacao: receita.descricao_situacao_cadastral || '',
   }
 }

@@ -183,6 +183,10 @@ tr.linha-erro td { background: var(--vermelho-fundo); }
 tr.fechada td { color: var(--texto-2); }
 .motivos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .motivos-escolha { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+/* (v30) listas dentro das caixas de aviso: pré-nota e planilha fiscal */
+.lista-pendencias { margin: 4px 0 0; padding-left: 20px; }
+.lista-pendencias li + li { margin-top: 2px; }
+ul.caixa-erro.lista-pendencias { padding-left: 32px; }
 .caixa-ok { background: var(--verde-claro); color: var(--verde-texto); border-left: 4px solid var(--verde); padding: 10px 14px; border-radius: 0 var(--raio) var(--raio) 0; margin: 0 0 14px; font-size: 14px; }
 .faixa-cotacao { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--ambar-fundo); border: 1px solid var(--ambar-borda); border-radius: var(--raio); padding: 10px 14px; font-size: 14px; }
 .item-livre { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

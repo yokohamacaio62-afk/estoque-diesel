@@ -543,6 +543,21 @@ Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a no
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
 
+## Atualização V30: base para o Estoque Diesel emitir as notas fiscais
+
+Decidido: as notas (NFC-e no balcão e NF-e para empresas) vão sair pelo Estoque Diesel. A V30 prepara **tudo o que não depende do serviço de emissão**; a V31 só liga esse serviço.
+
+- **Dados fiscais da loja** (menu Sistema, só administrador): CNPJ (busca na Receita), inscrição estadual, regime (Simples Nacional), endereço com o **código do município (IBGE)**, série e **próximo número** da NFC-e e da NF-e (o seguinte ao último da Trillenium), ambiente (**homologação** = teste; **produção** = vale), CSOSN padrão, CST de PIS/COFINS e o texto do Simples. Tudo fica no histórico de Alterações. **O certificado A1 e o CSC não ficam aqui**: vão só no painel do serviço de emissão, cadastrados pela empresa.
+- **Na peça**, campos da nota de venda: **CEST**, **origem**, **CSOSN** e **CFOP de venda** (vazios = automático). Peça com substituição tributária (CSOSN 500) não salva sem CEST. Os campos antigos (CST, CFOP, ICMS, IPI) continuam sendo os da **compra** (pedido ao fornecedor).
+- **Fiscal das peças por planilha**: em Dados fiscais, "Baixar planilha das peças" (todas, com o que já tem), o financeiro preenche NCM/CEST/CSOSN/CFOP/origem — ou exporta da Trillenium — e "Enviar planilha preenchida" atualiza pelo código. Campo vazio não apaga nada; códigos não achados são listados.
+- **No cliente**: **situação na IE** (contribuinte, isento ou não contribuinte; muda sozinha ao digitar a IE) e o **código do município**, que vem pelo CEP (também no fornecedor).
+- **Pré-nota fiscal** (botão no detalhe da venda, para todos): mostra a nota como vai sair — modelo (NFC-e para o consumidor do balcão; NF-e para CNPJ ou outro estado; dá para escolher), série e número, CFOP de cada peça (5102, ou 5405 com ST), desconto repartido entre as peças — e **a lista do que falta** (peça sem NCM, ST sem CEST, endereço do cliente, dados da loja). O botão "Emitir" fica desligado até a V31.
+- **Tabela `notas_fiscais`**: onde cada nota emitida vai ficar (número, chave, protocolo, situação, XML/DANFE). Todos leem; **ninguém grava pelo site**, só a função do servidor da V31.
+
+Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v30_base_fiscal`). O site novo precisa do banco novo (tela Dados fiscais e pré-nota), mas o site antigo continua funcionando com o banco novo — então aqui a ordem é: banco do teste, banco da loja, depois publicar o site.
+
+**Para a primeira nota de verdade, falta com o financeiro (Adriele):** a planilha da Trillenium com NCM/CEST/CSOSN/CFOP das peças, o último número de NFC-e e NF-e emitido, o CST de PIS/COFINS que ela usa e o modelo da impressora do balcão (térmica 80 mm ou A4).
+
 ## Atualização V29: custo só para o administrador
 
 Achado no teste de invasão: a tela escondia o custo do funcionário, mas o banco entregava se alguém pedisse direto (com a chave do site, fora da tela). E o funcionário conseguia mexer num orçamento que já tinha virado venda.

@@ -25,6 +25,7 @@ export const TABELAS = {
   perfis: 'Equipe',
   pedido_parcelas: 'Boleto',
   despesas: 'Despesa',
+  empresa_fiscal: 'Dados fiscais',
 }
 export const CAMPOS = {
   codigo: 'Código',
@@ -49,6 +50,17 @@ export const CAMPOS = {
   valor_pago: 'Valor pago',
   conta_bancaria_id: 'Banco do pagamento',
   data: 'Data / vencimento',
+  cnpj: 'CNPJ',
+  ie: 'Inscrição estadual',
+  crt: 'Regime tributário',
+  codigo_municipio: 'Código do município',
+  serie_nfce: 'Série da NFC-e',
+  serie_nfe: 'Série da NF-e',
+  proximo_numero_nfce: 'Próximo nº da NFC-e',
+  proximo_numero_nfe: 'Próximo nº da NF-e',
+  ambiente: 'Ambiente das notas',
+  csosn_padrao: 'CSOSN padrão',
+  pis_cofins_cst: 'CST de PIS/COFINS',
   juros: 'Juros',
   pago_conta_bancaria_id: 'Banco do pagamento',
 }

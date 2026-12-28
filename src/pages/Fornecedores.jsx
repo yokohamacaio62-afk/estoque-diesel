@@ -169,6 +169,7 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
     complemento: '',
     bairro: '',
     uf: '',
+    codigo_municipio: '',
     ...Object.fromEntries(Object.entries(fornecedor || {}).map(([k, v]) => [k, v ?? ''])),
     cep: formatarCEP(fornecedor?.cep),
   }))
@@ -209,6 +210,7 @@ function FornecedorForm({ fornecedor, produtos, vinculos, toasts, aoFechar, aoSa
       complemento: textoOuNulo(formulario.complemento),
       bairro: textoOuNulo(formulario.bairro),
       uf: textoOuNulo(formulario.uf),
+      codigo_municipio: textoOuNulo(formulario.codigo_municipio),
     }
     const { error } = novo ? await criarFornecedor(dados) : await alterarFornecedor(fornecedor.id, dados)
     setSalvando(false)
