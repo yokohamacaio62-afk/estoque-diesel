@@ -85,7 +85,7 @@ jobs:
       - run: npm run test:e2e
       - name: Guardar o relatório (prints e passo a passo) se algum teste falhar
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorio-testes-das-telas
           path: playwright-report/
