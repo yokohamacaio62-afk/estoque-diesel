@@ -369,7 +369,9 @@ export function NovaVenda({
         />
       )}
 
-      {vendaFeita && <VendaConcluida venda={vendaFeita} aoFechar={() => setVendaFeita(null)} />}
+      {vendaFeita && (
+        <VendaConcluida venda={vendaFeita} perfil={perfil} toasts={toasts} aoFechar={() => setVendaFeita(null)} />
+      )}
     </div>
   )
 }

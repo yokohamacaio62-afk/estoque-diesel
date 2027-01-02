@@ -196,8 +196,9 @@ export default function DadosFiscais({ toasts, produtos = [], carregarProdutos }
           <fieldset className="grupo">
             <legend>Numeração das notas</legend>
             <p className="dica">
-              O próximo número é o seguinte ao ÚLTIMO que a Trillenium emitiu em cada série (a numeração não pode
-              repetir nem pular). Confira com o financeiro no dia da troca.
+              Quem numera as notas é a <b>Focus NFe</b>. No dia da troca, anote aqui o seguinte ao ÚLTIMO número que a
+              Trillenium emitiu em cada série e coloque os mesmos números no painel da Focus (Minhas empresas), antes da
+              primeira nota de produção (a numeração não pode repetir nem pular).
             </p>
             <div className="linha-form quatro">
               <label>

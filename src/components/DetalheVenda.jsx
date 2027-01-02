@@ -3,7 +3,7 @@
  * ================
  * DETALHE DE UMA VENDA e o RECIBO (não fiscal). Usado no Balcão e na tela de Clientes.
  * - DetalheVenda: itens, totais, reimprimir e cancelar (só admin: as peças voltam ao estoque).
- * - "Pré-nota fiscal": abre a nota como ela vai sair e o que falta para emitir (PreNota.jsx).
+ * - "Nota fiscal": abre a nota como ela vai sair, o que falta e o botão Emitir (PreNota.jsx, V31).
  * - imprimirRecibo(): textos da loja vêm de lib/config.js; largura do papel: max-width:78mm no css.
  */
 import { useCallback, useState } from 'react'
@@ -18,7 +18,7 @@ import { nomePagamento } from '../lib/regras.js'
 import { cancelarVenda } from '../lib/api/vendas.js'
 import PreNota from './PreNota.jsx'
 
-export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
+export function DetalheVenda({ venda, admin, perfil, toasts, aoFechar, aoCancelar }) {
   const [cancelando, setCancelando] = useState(false)
   const [preNota, setPreNota] = useState(false)
   const fecharPreNota = useCallback(() => setPreNota(false), [])
@@ -40,7 +40,7 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
   }
 
   // a pré-nota abre no lugar do detalhe; ao fechar, volta para ele
-  if (preNota) return <PreNota vendaId={venda.id} toasts={toasts} aoFechar={fecharPreNota} />
+  if (preNota) return <PreNota vendaId={venda.id} perfil={perfil} toasts={toasts} aoFechar={fecharPreNota} />
 
   return (
     <Modal titulo={`Venda #${venda.id}`} aoFechar={aoFechar} largo>
@@ -112,7 +112,7 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
         <span className="espaco" />
         {venda.status === 'concluida' && !venda.offline && (
           <button className="btn" onClick={() => setPreNota(true)}>
-            Pré-nota fiscal
+            Nota fiscal
           </button>
         )}
         <button className="btn" onClick={() => imprimirRecibo(venda)}>

@@ -523,11 +523,11 @@ test('dados fiscais: planilha do fiscal das peças atualiza pelo código', async
   })
 })
 
-test('venda: a pré-nota mostra a nota e o que falta para emitir', async ({ page }) => {
+test('venda: a nota fiscal mostra a nota e o que falta para emitir', async ({ page }) => {
   await page.goto('/#/balcao')
   await page.getByRole('button', { name: 'Vendas realizadas' }).click()
   await page.locator('table').getByRole('button', { name: 'Abrir', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Pré-nota fiscal' }).click()
+  await page.getByRole('button', { name: 'Nota fiscal', exact: true }).click()
   const nota = page.getByRole('dialog')
   await expect(nota.getByText('Falta resolver para emitir')).toBeVisible()
   await expect(nota.getByText(/Loja: CNPJ vazio ou inválido/)).toBeVisible()
@@ -536,7 +536,7 @@ test('venda: a pré-nota mostra a nota e o que falta para emitir', async ({ page
   await nota.getByRole('combobox').selectOption('55')
   await expect(nota.getByRole('button', { name: 'Emitir NF-e' })).toBeVisible()
   await nota.getByText('Fechar', { exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Pré-nota fiscal' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Nota fiscal', exact: true })).toBeVisible()
 })
 
 test('peças: clicar na linha abre a peça (e o admin edita dali); os botões da linha continuam', async ({ page }) => {

@@ -239,6 +239,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
           cliente={clientes.find((c) => c.id === aberto.id) || aberto}
           veiculos={veicPorCliente[aberto.id] || []}
           admin={admin}
+          perfil={perfil}
           toasts={toasts}
           nomeVendedor={nomeVendedor}
           irPara={irPara}

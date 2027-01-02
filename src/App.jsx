@@ -48,6 +48,7 @@ const CARREGAR = {
   bancos: () => import('./pages/bancos/Bancos.jsx'),
   alteracoes: () => import('./pages/Alteracoes.jsx'),
   fiscal: () => import('./pages/DadosFiscais.jsx'),
+  notas: () => import('./pages/NotasFiscais.jsx'),
 }
 const Movimentacoes = lazy(CARREGAR.movimentacoes)
 const Usuarios = lazy(CARREGAR.usuarios)
@@ -61,6 +62,7 @@ const ContasReceber = lazy(CARREGAR.receber)
 const Bancos = lazy(CARREGAR.bancos)
 const Alteracoes = lazy(CARREGAR.alteracoes)
 const DadosFiscais = lazy(CARREGAR.fiscal)
+const NotasFiscais = lazy(CARREGAR.notas)
 import MovForm from './components/MovForm.jsx'
 import { Toasts, useToasts } from './components/ui/Toasts.jsx'
 import { estoqueBaixo } from './lib/regras.js'
@@ -85,6 +87,7 @@ import {
   FileText,
   Users,
   HandCoins,
+  FileCheck,
   Package,
   ArrowLeftRight,
   ClipboardList,
@@ -115,6 +118,7 @@ const PAGINAS = [
   { id: 'cotacoes', titulo: 'Orçamentos', icone: FileText, grupo: 'Dia a dia' },
   { id: 'clientes', titulo: 'Clientes', icone: Users, grupo: 'Dia a dia' },
   { id: 'receber', titulo: 'Contas a receber', icone: HandCoins, grupo: 'Dia a dia' },
+  { id: 'notas', titulo: 'Notas fiscais', icone: FileCheck, grupo: 'Dia a dia' },
   { id: 'pecas', titulo: 'Peças', icone: Package, grupo: 'Estoque' },
   { id: 'movimentacoes', titulo: 'Movimentações', icone: ArrowLeftRight, grupo: 'Estoque' },
   { id: 'pedidos', titulo: 'Pedidos de compra', icone: ClipboardList, soAdmin: true, grupo: 'Estoque' },
@@ -395,6 +399,7 @@ export default function App() {
               {pagina === 'cotacoes' && <Cotacoes {...props} />}
               {pagina === 'clientes' && <Clientes {...props} />}
               {pagina === 'receber' && <ContasReceber {...props} />}
+              {pagina === 'notas' && <NotasFiscais {...props} />}
               {pagina === 'bancos' && admin && <Bancos {...props} />}
               {pagina === 'pedidos' && admin && <Pedidos {...props} />}
               {pagina === 'garantias' && admin && <Garantias {...props} />}

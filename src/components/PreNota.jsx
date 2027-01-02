@@ -1,32 +1,26 @@
 /*
  * PreNota.jsx
  * ===========
- * PRÉ-NOTA de uma venda: mostra a nota fiscal (NFC-e ou NF-e) exatamente como ela vai sair e a lista do
- * que falta para poder emitir (NCM da peça, CEST, endereço do cliente, dados da loja…).
- * Não envia nada: a emissão de verdade entra quando o serviço de emissão for ligado (V31).
- * A regra toda fica em lib/notaFiscal.js (montarNota).
+ * NOTA FISCAL de uma venda: mostra a nota (NFC-e ou NF-e) exatamente como ela vai sair, a lista do que
+ * falta para poder emitir (NCM da peça, CEST, endereço do cliente, dados da loja…) e, na V31, o botão
+ * EMITIR da NF-e (nota A4, com CPF ou CNPJ) pela Focus NFe. Só quem é Caixa ou administrador emite.
+ * As notas já emitidas da venda (DANFE, XML, cancelar) ficam em NotasDaVenda.jsx.
+ * A regra toda fica em lib/notaFiscal.js (montarNota) — a função do servidor usa a mesma.
  */
 import { useEffect, useMemo, useState } from 'react'
 import Modal from './ui/Modal.jsx'
 import { mensagemErro } from '../lib/supabase.js'
 import { moeda, qtd } from '../lib/formatos.js'
-import { quando } from '../lib/datas.js'
 import { formatarCFOP, formatarCNPJ, formatarNCM } from '../lib/documentos.js'
-import { montarNota } from '../lib/notaFiscal.js'
-import { buscarVendaParaNota, lerEmpresaFiscal, listarNotasDaVenda } from '../lib/api/fiscal.js'
+import { montarNota, podeEmitirNota } from '../lib/notaFiscal.js'
+import { buscarVendaParaNota, emitirNota, lerEmpresaFiscal, listarNotasDaVenda } from '../lib/api/fiscal.js'
+import NotasDaVenda, { nomeDaNota } from './NotasDaVenda.jsx'
 
-const SITUACAO = {
-  processando: 'Processando',
-  autorizada: 'Autorizada',
-  rejeitada: 'Rejeitada',
-  cancelada: 'Cancelada',
-  denegada: 'Denegada',
-  erro: 'Erro',
-}
-
-export default function PreNota({ vendaId, toasts, aoFechar }) {
+// enquanto a NFC-e (cupom) não está ligada, a janela já abre na NF-e (dá para voltar ao Automático)
+export default function PreNota({ vendaId, perfil, toasts, aoFechar, modeloInicial = '55' }) {
   const [dados, setDados] = useState(null) // { venda, empresa, notas }
-  const [modelo, setModelo] = useState('auto')
+  const [modelo, setModelo] = useState(modeloInicial)
+  const [emitindo, setEmitindo] = useState(false)
 
   useEffect(() => {
     Promise.all([buscarVendaParaNota(vendaId), lerEmpresaFiscal(), listarNotasDaVenda(vendaId)]).then(
@@ -45,26 +39,47 @@ export default function PreNota({ vendaId, toasts, aoFechar }) {
 
   if (!resultado)
     return (
-      <Modal titulo={`Pré-nota da venda #${vendaId}`} aoFechar={aoFechar} largo>
+      <Modal titulo={`Nota fiscal da venda #${vendaId}`} aoFechar={aoFechar} largo>
         <p className="vazio">Montando a nota…</p>
       </Modal>
     )
 
   const { nota, pendencias, avisos, podeEmitir } = resultado
   const dest = nota.destinatario
+  const notaViva = dados.notas.find((n) => n.situacao === 'autorizada' || n.situacao === 'processando')
+  const recusada = dados.notas.some((n) => n.situacao === 'rejeitada' || n.situacao === 'erro')
+  const mostrarNota = (nova) => setDados((d) => ({ ...d, notas: [nova, ...d.notas.filter((n) => n.id !== nova.id)] }))
+
+  // por que o botão Emitir está apagado (ou null se pode emitir)
+  const bloqueio = !podeEmitirNota(perfil)
+    ? 'Só quem é Caixa ou administrador emite a nota (o administrador marca na tela Equipe).'
+    : nota.modelo === 65
+      ? 'A NFC-e (cupom do balcão) ainda não está ligada: escolha NF-e no modelo.'
+      : notaViva
+        ? `Esta venda já tem a ${nomeDaNota(notaViva)} ${notaViva.situacao === 'autorizada' ? 'autorizada' : 'em processamento'}.`
+        : !podeEmitir
+          ? 'Corrija os itens em vermelho (cadastro da peça, do cliente ou Dados fiscais da loja).'
+          : null
+
+  async function emitir() {
+    setEmitindo(true)
+    try {
+      const { nota: nova, aviso } = await emitirNota(vendaId, modelo === 'auto' ? 'auto' : modelo)
+      mostrarNota(nova)
+      if (aviso) toasts.ok(aviso)
+      else if (nova.situacao === 'autorizada') toasts.ok(`${nomeDaNota(nova)} autorizada. Já dá para abrir o DANFE.`)
+      else if (nova.situacao === 'processando')
+        toasts.ok('A nota está em processamento. Clique em "Atualizar" daqui a pouco.')
+      else toasts.erro(nova.motivo || 'A nota não foi autorizada.')
+    } catch (erro) {
+      toasts.erro(erro.message)
+    }
+    setEmitindo(false)
+  }
+
   return (
-    <Modal titulo={`Pré-nota da venda #${vendaId}`} aoFechar={aoFechar} largo>
-      {dados.notas.length > 0 && (
-        <div className="caixa-info">
-          Notas desta venda:{' '}
-          {dados.notas
-            .map(
-              (n) =>
-                `${n.modelo === 65 ? 'NFC-e' : 'NF-e'} ${n.numero ?? '—'} (${SITUACAO[n.situacao] || n.situacao}, ${quando(n.criado_em)})`,
-            )
-            .join(' · ')}
-        </div>
-      )}
+    <Modal titulo={`Nota fiscal da venda #${vendaId}`} aoFechar={aoFechar} largo>
+      <NotasDaVenda notas={dados.notas} perfil={perfil} toasts={toasts} aoMudar={mostrarNota} />
 
       <div className="detalhe-cab">
         <div>
@@ -77,9 +92,8 @@ export default function PreNota({ vendaId, toasts, aoFechar }) {
         </div>
         <div>
           <small>Série / número</small>
-          <b>
-            {nota.serie} / {nota.numero ?? '—'}
-          </b>
+          <b>Série {nota.serie}</b>
+          <small>o número é a Focus que dá</small>
         </div>
         <div>
           <small>Ambiente</small>
@@ -176,14 +190,15 @@ export default function PreNota({ vendaId, toasts, aoFechar }) {
       {nota.informacoes_complementares && <p className="dica">{nota.informacoes_complementares}</p>}
 
       <div className="acoes-form">
-        <span className="dica">
-          {podeEmitir
-            ? 'A emissão entra quando o serviço de emissão for ligado.'
-            : 'Corrija os itens em vermelho (cadastro da peça, do cliente ou Dados fiscais da loja).'}
-        </span>
+        <span className="dica">{bloqueio || 'Confira os dados acima e clique em Emitir.'}</span>
         <span className="espaco" />
-        <button className="btn primario" disabled title="Falta ligar o serviço de emissão (próxima versão)">
-          Emitir {nota.nome_modelo}
+        <button
+          className="btn primario"
+          disabled={!!bloqueio || emitindo}
+          title={bloqueio || undefined}
+          onClick={emitir}
+        >
+          {emitindo ? 'Emitindo…' : `${recusada ? 'Emitir de novo a' : 'Emitir'} ${nota.nome_modelo}`}
         </button>
         <button className="btn" onClick={aoFechar}>
           Fechar

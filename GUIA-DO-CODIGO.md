@@ -20,6 +20,7 @@ Cada arquivo do sistema também começa com um comentário explicando para que e
  │                             │             │  - gerenciar-equipe              │
  │ Sem internet: fila local    │             │  - consulta-placa                │
  │ (IndexedDB) que sobe depois │             │  - assistente (IA)               │
+ │                             │             │  - nota-fiscal (Focus NFe)       │
  └─────────────────────────────┘             └──────────────────────────────────┘
 ```
 
@@ -48,7 +49,12 @@ estoque-diesel/
 ├── src/lib/notaFiscal.js     ← (v30) PRÉ-NOTA: monta a NFC-e/NF-e da venda e lista o que falta (modelo, CFOP, CSOSN, desconto)
 ├── src/lib/api/fiscal.js     ← (v30) dados fiscais da loja, planilha fiscal das peças, venda para a nota, notas emitidas
 ├── src/pages/DadosFiscais.jsx← (v30) tela "Dados fiscais" (emitente das notas) + fiscal das peças por planilha
-├── src/components/PreNota.jsx← (v30) a pré-nota aberta pelo detalhe da venda
+├── src/components/PreNota.jsx← (v30) a nota da venda aberta pelo detalhe; (v31) com o botão Emitir da NF-e
+├── src/components/NotasDaVenda.jsx ← (v31) notas já emitidas da venda: DANFE, XML, Atualizar, Cancelar nota
+├── src/pages/NotasFiscais.jsx← (v31) tela "Notas fiscais": notas do mês e o .zip dos XMLs para o contador
+├── supabase/functions/nota-fiscal/ ← (v31) EMITE, ATUALIZA e CANCELA a NF-e pela Focus NFe:
+│                                index.ts (as três ações) · paraFocus.js (tradução, com testes) ·
+│                                focus.ts (conversa com a Focus) · arquivos.ts (XML e DANFE na pasta privada)
 ├── public/_headers           ← proteção do site no Netlify (clickjacking, só código do site, endereços permitidos)
 ├── public/tema-inicial.js    ← põe o tema claro/escuro antes da tela aparecer (fora do index.html por causa do _headers)
 ├── .github/                  ← CI (lint, testes, testes das telas, build), Publicar (ao criar versão), Vigia e Dependabot
@@ -309,8 +315,9 @@ O GitHub confere tudo (lint, testes, testes das telas) e publica no Netlify sozi
 Cada publicação gasta créditos do Netlify: junte as mudanças e publique uma vez. Mudanças só no banco ou nas Edge Functions não precisam disso. O jeito manual (arrastar a pasta `dist`) continua no `LEIA-ME.md`, Passo 6.
 
 ### Atualizar uma função do servidor (Edge Function)
-`npx supabase functions deploy NOME --no-verify-jwt --use-api --remote=ID_DA_LOJA` (ex.: `assistente`, `consulta-placa`, `gerenciar-equipe`).
-O CLI junta a pasta `_shared` em cada função. Mudou algo em `_shared/servidor.ts`? Publique as três de novo. Não use o "Via Editor" do Supabase (ele não enxerga a `_shared`).
+`npx supabase functions deploy NOME --no-verify-jwt --use-api --remote=ID_DA_LOJA` (ex.: `assistente`, `consulta-placa`, `gerenciar-equipe`, `nota-fiscal`).
+O CLI junta a pasta `_shared` em cada função. Mudou algo em `_shared/servidor.ts`? Publique as quatro de novo.
+A `nota-fiscal` também usa `src/lib/notaFiscal.js` (as regras da pré-nota): mudou esse arquivo? Publique a `nota-fiscal` de novo. Não use o "Via Editor" do Supabase (ele não enxerga a `_shared`).
 
 ### Renovar a chave da consulta de placa (vence em 365 dias)
 1. Em consultadeplaca.net › Chaves de API, gere uma chave nova.

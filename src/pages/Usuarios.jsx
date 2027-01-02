@@ -1,7 +1,8 @@
 /*
  * Usuarios.jsx
  * ============
- * EQUIPE (só admin): criar funcionários, trocar senha, ativar/desativar e mudar o papel.
+ * EQUIPE (só admin): criar funcionários, trocar senha, ativar/desativar, mudar o papel e marcar quem é
+ * CAIXA (V31: quem é Caixa emite e cancela nota fiscal; o administrador sempre pode).
  * Criar usuário e trocar senha usam a função do servidor "gerenciar-equipe"
  * (supabase/functions/gerenciar-equipe), porque precisam da chave secreta.
  */
@@ -51,8 +52,9 @@ export default function Usuarios({ perfil, toasts }) {
 
       <div className="caixa-info">
         <b>Funcionário</b> consulta peças e registra entradas e saídas. <b>Administrador</b> também cadastra e edita
-        peças, vê custos, faz ajustes de inventário e gerencia a equipe. Para tirar o acesso de alguém, clique em{' '}
-        <b>Desativar</b>: o histórico dele continua guardado.
+        peças, vê custos, faz ajustes de inventário e gerencia a equipe. <b>Caixa</b> (marque na coluna) emite e cancela
+        nota fiscal; o administrador sempre pode. Para tirar o acesso de alguém, clique em <b>Desativar</b>: o histórico
+        dele continua guardado.
       </div>
 
       {!lista ? (
@@ -65,6 +67,7 @@ export default function Usuarios({ perfil, toasts }) {
                 <th>Nome</th>
                 <th>E-mail</th>
                 <th>Papel</th>
+                <th>Caixa</th>
                 <th>Acesso</th>
                 <th>Desde</th>
               </tr>
@@ -90,6 +93,21 @@ export default function Usuarios({ perfil, toasts }) {
                       <option value="funcionario">Funcionário</option>
                       <option value="admin">Administrador</option>
                     </select>
+                  </td>
+                  <td data-r="Caixa">
+                    {item.papel === 'admin' ? (
+                      <span className="txt-sub">sempre</span>
+                    ) : (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={!!item.caixa}
+                          onChange={(e) => alterar(item, { caixa: e.target.checked })}
+                          aria-label={`${item.nome || item.email} é Caixa (emite nota fiscal)`}
+                        />{' '}
+                        emite nota
+                      </label>
+                    )}
                   </td>
                   <td data-r="Acesso">
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

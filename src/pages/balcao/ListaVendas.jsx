@@ -18,7 +18,7 @@ import FiltroDatas from '../../components/ui/FiltroDatas.jsx'
 import { linhaClicavel } from '../../lib/linhaClicavel.js'
 import Carregando from '../../components/ui/Carregando.jsx'
 
-export function ListaVendas({ admin, toasts, carregarProdutos }) {
+export function ListaVendas({ admin, perfil, toasts, carregarProdutos }) {
   const [de, setDe] = useState(() => diasAtrasISO(7))
   const [ate, setAte] = useState(hojeISO)
   const [status, setStatus] = useState('')
@@ -218,6 +218,7 @@ export function ListaVendas({ admin, toasts, carregarProdutos }) {
         <DetalheVenda
           venda={detalhe}
           admin={admin}
+          perfil={perfil}
           toasts={toasts}
           aoFechar={() => setDetalhe(null)}
           aoCancelar={async () => {

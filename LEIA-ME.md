@@ -543,6 +543,26 @@ Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a no
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
 
+## Atualização V31: emissão da NF-e (nota A4) pela Focus NFe
+
+Começa pela **NF-e** (modelo 55, a nota em folha A4), para cliente com **CNPJ ou CPF**. A NFC-e (cupom do balcão) vem numa próxima etapa.
+
+- **Quem emite e cancela:** o administrador e quem está marcado como **Caixa** (nova coluna na tela Equipe; fica no histórico). Os outros funcionários veem as notas, mas o botão Emitir fica apagado.
+- **Ao finalizar a venda**, para quem é Caixa ou administrador, aparece **"Emitir a nota fiscal (NF-e) desta venda?"**. "Sim" abre a nota; "Não" segue sem nota (dá para emitir depois).
+- **No detalhe da venda**, o botão **Nota fiscal** (antes "Pré-nota fiscal") mostra a nota, o que falta e **Emitir NF-e**. Depois de autorizada: **Abrir DANFE** (para imprimir), **Baixar XML** e **Cancelar nota** (motivo de 15 a 255 letras; a SEFAZ aceita até 24 h depois da autorização). Recusada pela SEFAZ: aparece o motivo; corrija o cadastro e clique em **Emitir de novo**.
+- **Venda com nota autorizada não é cancelada:** primeiro cancela a nota, depois a venda.
+- **Tela Notas fiscais** (menu Dia a dia): notas do mês, filtro por situação e **Baixar XMLs do mês (.zip)**, com um resumo em planilha, para mandar ao contador.
+- **Segurança:** a venda é lida no servidor (o site só diz qual é), com as mesmas regras da pré-nota. O token da Focus fica só nos segredos do Supabase. XML e DANFE ficam na pasta privada `notas-fiscais` (abre com link que vence em 5 minutos). Limite: 60 notas por hora e 400 por dia por usuário.
+- **Numeração:** quem numera é a Focus. O próximo número de "Dados fiscais" fica só anotado; no dia de ir para produção, o mesmo número vai no painel da Focus.
+
+**Para testar em homologação (no Supabase de TESTE, sem valor fiscal):**
+1. Banco: `npx supabase db push --remote=ID_DO_TESTE` (migração `v31_emissao_nfe`).
+2. Painel do Supabase do TESTE › Edge Functions › **Secrets**: criar `FOCUS_TOKEN_HOMOLOGACAO` com o token de homologação da empresa (painel da Focus › Minhas empresas › Tokens). Não coloque o token no GitHub, no chat nem em anotações.
+3. Função: `npx supabase functions deploy nota-fiscal --no-verify-jwt --use-api --remote=ID_DO_TESTE`.
+4. `npm run dev:teste` › **Dados fiscais** com o CNPJ e a IE da loja (os mesmos da conta da Focus), ambiente **Homologação**. Uma peça com NCM e um cliente com CPF e endereço completo (código do município pelo CEP). Venda › **Sim, emitir** › **Emitir NF-e** › **Abrir DANFE**. Teste também o cancelamento.
+
+**Antes da primeira nota de verdade (ainda não):** o contador confirma o CST de PIS/COFINS e os campos de IBS/CBS do Simples em 2027; o próximo número da NF-e vai no painel da Focus; `FOCUS_TOKEN_PRODUCAO` nos segredos do Supabase da LOJA; e só então o ambiente muda para **Produção** em Dados fiscais.
+
 ## Atualização V30.1: revisão visual (menos poluição, mais hierarquia)
 
 Nenhuma regra de negócio, conta ou permissão mudou. Só a aparência e a forma de abrir as coisas:

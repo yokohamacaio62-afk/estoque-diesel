@@ -23,6 +23,7 @@ export default function DetalheCliente({
   cliente,
   veiculos,
   admin,
+  perfil,
   toasts,
   aoFechar,
   recarregar,
@@ -312,6 +313,7 @@ export default function DetalheCliente({
         <DetalheVenda
           venda={vendaAberta}
           admin={admin}
+          perfil={perfil}
           toasts={toasts}
           aoFechar={() => setVendaAberta(null)}
           aoCancelar={() => {

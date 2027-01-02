@@ -8,7 +8,7 @@
 .marca-icone { display: grid; place-items: center; width: 36px; height: 36px; background: var(--ambar); color: #1c1d1f; border-radius: var(--raio); font-size: 20px; }
 .marca-icone.grande { width: 52px; height: 52px; font-size: 24px; }
 nav { display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0; overflow-y: auto; } /* tela baixa: o menu rola e o rodapé (usuário, Online) fica sempre visível */
-.nav-item { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 6px 10px; border-radius: var(--raio); cursor: pointer; text-align: left; color: var(--menu-texto); font-weight: 500; }
+.nav-item { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 5px 10px; border-radius: var(--raio); cursor: pointer; text-align: left; color: var(--menu-texto); font-weight: 500; }
 .nav-item:hover { background: var(--menu-hover); color: var(--texto); }
 .nav-item.ativo { background: var(--menu-ativo); color: var(--menu-ativo-texto); font-weight: 600; }
 .nav-icone { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex: none; opacity: .75; }

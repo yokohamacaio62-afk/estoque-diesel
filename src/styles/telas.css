@@ -397,3 +397,19 @@ tr.linha-atual td { background: var(--ambar-fundo); font-weight: 600; }
   .selo-conexao.online { width: auto; padding: 6px; border: 0; background: none; }
   .selo-conexao.online span:not(.bolinha) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
+
+/* (v31) notas fiscais emitidas: dentro da pré-nota e na tela Notas fiscais */
+.notas-da-venda { display: grid; gap: 8px; margin: 0 0 14px; }
+.nota-emitida { display: grid; gap: 4px; border: 1px solid var(--linha); border-left: 4px solid var(--vermelho); border-radius: 0 var(--raio) var(--raio) 0; padding: 10px 14px; font-size: 14px; }
+.nota-emitida.ok { border-left-color: var(--verde); }
+.nota-emitida.aviso { border-left-color: var(--ambar); }
+.nota-emitida.neutro { border-left-color: var(--linha-forte); }
+.nota-emitida-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.nota-emitida-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.nota-emitida .pequena { font-size: 13px; overflow-wrap: anywhere; }
+.tag.nota-autorizada { background: var(--verde-claro); color: var(--verde-texto); }
+.tag.nota-processando { background: var(--ambar-fundo); color: var(--texto); }
+.tag.nota-cancelada { background: var(--linha-suave); color: var(--texto-2); }
+.tag.nota-rejeitada, .tag.nota-erro, .tag.nota-denegada { background: var(--vermelho-claro); color: var(--vermelho-texto); }
+.pergunta-nota { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--azul-claro); border: 1px solid var(--azul-borda); border-radius: var(--raio); padding: 10px 14px; margin: 12px 0 0; font-size: 14px; text-align: left; }
+.pergunta-nota span { flex: 1; min-width: 180px; }

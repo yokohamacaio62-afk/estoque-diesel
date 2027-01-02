@@ -17,9 +17,34 @@
  * - PIS/COFINS: CST da loja (padrão 49) — confirmar com o financeiro.
  *
  * "pendencias" impedem a emissão; "avisos" só pedem atenção.
+ *
+ * V31: a função do servidor "nota-fiscal" usa ESTE MESMO arquivo para montar a nota antes de mandar
+ * para a Focus NFe (ela importa daqui). Por isso aqui não entra nada do navegador.
+ * Quem numera as notas é a Focus; o número de "Dados fiscais" é só o previsto.
  */
 import { centavos } from './formatos.js'
 import { cnpjValido, cpfValido } from './documentos.js'
+
+/** Campos da venda que a nota usa (o site e a função do servidor buscam os mesmos). */
+export const CAMPOS_VENDA_NOTA =
+  'id, status, subtotal, desconto, total, forma_pagamento, criado_em, ' +
+  'clientes(nome, documento, ie, indicador_ie, email, telefone, cep, logradouro, numero, complemento, ' +
+  'bairro, cidade, uf, codigo_municipio), ' +
+  'venda_itens(id, quantidade, preco_unitario, ' +
+  'produtos(codigo, descricao, unidade, ncm, cest, origem, csosn, cfop_venda))'
+
+/** Quem pode emitir e cancelar nota: administrador ou quem está marcado como Caixa (tela Equipe). */
+export function podeEmitirNota(perfil) {
+  return !!perfil?.ativo && (perfil.papel === 'admin' || perfil.caixa === true)
+}
+
+/** Justificativa do cancelamento da nota: a SEFAZ pede de 15 a 255 letras. Devolve o problema ou null. */
+export function problemaNaJustificativa(texto) {
+  const limpo = String(texto || '').trim()
+  if (limpo.length < 15) return 'Escreva o motivo com pelo menos 15 letras (regra da SEFAZ).'
+  if (limpo.length > 255) return 'O motivo pode ter no máximo 255 letras.'
+  return null
+}
 
 /** Situação do cliente na inscrição estadual (vai na nota como indIEDest). */
 export const INDICADORES_IE = [
@@ -252,7 +277,7 @@ export function montarNota(venda, empresa, { modelo: forcar = 'auto' } = {}) {
   const numero = modelo === 65 ? loja.proximo_numero_nfce : loja.proximo_numero_nfe
   if (empresa && !numero)
     avisos.push(
-      `Falta o próximo número da ${modelo === 65 ? 'NFC-e' : 'NF-e'} (o seguinte ao último que a Trillenium emitiu, na série ${serie}).`,
+      `Anote em Dados fiscais e no painel da Focus o próximo número da ${modelo === 65 ? 'NFC-e' : 'NF-e'} (o seguinte ao último que a Trillenium emitiu, na série ${serie}).`,
     )
 
   const nota = {

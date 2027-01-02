@@ -35,6 +35,7 @@ export const CAMPOS = {
   preco_venda: 'Preço de venda',
   estoque_minimo: 'Estoque mínimo',
   ativo: 'Ativo',
+  caixa: 'Caixa (emite nota)',
   prazo_liberado: 'Venda a prazo liberada',
   prazo_dias: 'Prazo (dias)',
   limite_credito: 'Limite de crédito',
