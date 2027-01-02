@@ -10,7 +10,7 @@ export default function FaixaOrcamento({ cotacao, aoDesistir }) {
   return (
     <div className="faixa-cotacao">
       <span>
-        Vendendo o <b>orçamento #{ehProvisorio(cotacao.id) ? numeroProvisorio(cotacao.id) : cotacao.id}</b> — confira as
+        Vendendo o <b>orçamento #{ehProvisorio(cotacao.id) ? numeroProvisorio(cotacao.id) : cotacao.id}</b>. Confira as
         peças e finalize. O orçamento será marcado como “virou venda”.
       </span>
       <button type="button" className="btn mini" onClick={aoDesistir}>

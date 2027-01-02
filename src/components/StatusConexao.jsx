@@ -61,7 +61,7 @@ export function FaixaOffline() {
   if (conexao.online) return null
   return (
     <div className="faixa-offline" role="status">
-      <b>Sem internet — modo offline.</b> Balcão, Orçamentos, Peças e Clientes continuam funcionando. Vendas, orçamentos
+      <b>Sem internet: modo offline.</b> Balcão, Orçamentos, Peças e Clientes continuam funcionando. Vendas, orçamentos
       e clientes novos ficam guardados <b>neste computador</b> e são enviados sozinhos quando a internet voltar.
       {conexao.pendentes > 0 && (
         <>
@@ -109,7 +109,7 @@ function Pendencias({ aoFechar }) {
         {conexao.enviando && <b> Enviando…</b>}
       </p>
       {conexao.fila.length === 0 ? (
-        <p className="vazio">Nada pendente. Tudo enviado. 👍</p>
+        <p className="vazio">Nada pendente. Tudo enviado.</p>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela compacta">

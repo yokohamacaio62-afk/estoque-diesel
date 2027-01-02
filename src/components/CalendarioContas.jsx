@@ -152,7 +152,7 @@ export default function CalendarioContas({ toasts, aoFechar }) {
             </button>
           </div>
           {aba === 'pagar' ? (
-            <TabelaDias grupos={agendaDoPeriodo.pagar} tipo="pagar" vazio="Nada para pagar nesse período. 👍" />
+            <TabelaDias grupos={agendaDoPeriodo.pagar} tipo="pagar" vazio="Nada para pagar nesse período." />
           ) : (
             <TabelaDias grupos={agendaDoPeriodo.receber} tipo="receber" vazio="Nada para receber nesse período." />
           )}

@@ -5,10 +5,11 @@
  * com faturamento, lucro, margem e estoque.
  */
 import { moeda, qtd, pct } from '../../lib/formatos.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function AbaMaisVendidas({ resumo }) {
   return !resumo ? (
-    <p>Carregando…</p>
+    <Carregando />
   ) : resumo.pecas.length === 0 ? (
     <div className="vazio">Sem vendas no período.</div>
   ) : (

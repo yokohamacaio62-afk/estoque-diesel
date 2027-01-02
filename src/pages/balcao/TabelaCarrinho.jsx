@@ -30,7 +30,7 @@ export default function TabelaCarrinho({ linhas, alterar, remover }) {
                 <span className="codigo">{linha.produto.codigo}</span> <strong>{linha.produto.descricao}</strong>
                 <small className="sub">
                   Estoque: {qtd(linha.estoque)} {linha.produto.unidade}
-                  {linha.falta && <b className="txt-erro"> — não tem estoque suficiente</b>}
+                  {linha.falta && <b className="txt-erro"> · não tem estoque suficiente</b>}
                 </small>
               </td>
               <td data-r="Qtd" className="num">

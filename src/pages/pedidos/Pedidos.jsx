@@ -26,6 +26,8 @@ import { DetalhePedido } from './DetalhePedido.jsx'
 import { listarFornecedores } from '../../lib/api/fornecedores.js'
 import { listarVinculosPecaFornecedor } from '../../lib/api/pecas.js'
 import { criarPedido, inserirItensDoPedido, listarPedidos } from '../../lib/api/pedidos.js'
+import Carregando from '../../components/ui/Carregando.jsx'
+import { linhaClicavel } from '../../lib/linhaClicavel.js'
 
 export default function Pedidos({ produtos, carregarProdutos, toasts }) {
   const [pedidos, setPedidos] = useState(null)
@@ -132,10 +134,14 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Pedidos de compra</h1>
-          <p className="sub-titulo">Reposição de estoque com os fornecedores</p>
         </div>
         <div className="botoes-topo">
-          <button className="btn" disabled={gerando || !baixosSemPedido.length} onClick={gerarAutomatico}>
+          <button
+            className="btn"
+            disabled={gerando || !baixosSemPedido.length}
+            title={baixosSemPedido.length ? undefined : 'Nenhuma peça abaixo do mínimo sem pedido aberto'}
+            onClick={gerarAutomatico}
+          >
             {gerando ? 'Gerando…' : `Gerar do estoque baixo (${baixosSemPedido.length})`}
           </button>
           <button className="btn primario" onClick={() => setEditando('novo')}>
@@ -160,7 +166,7 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
       </div>
 
       {!pedidos ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : lista.length === 0 ? (
         <div className="vazio">
           Nenhum pedido aqui. Use <b>Gerar do estoque baixo</b> ou <b>+ Novo pedido</b>.
@@ -183,7 +189,10 @@ export default function Pedidos({ produtos, carregarProdutos, toasts }) {
               {lista.map((item) => {
                 const valor = valorPedido(item)
                 return (
-                  <tr key={item.id} className={item.status === 'cancelado' ? 'inativo' : ''}>
+                  <tr
+                    key={item.id}
+                    {...linhaClicavel(() => setAberto(item), item.status === 'cancelado' ? 'inativo' : '')}
+                  >
                     <td data-r="Nº" className="mono">
                       #{item.id}
                     </td>

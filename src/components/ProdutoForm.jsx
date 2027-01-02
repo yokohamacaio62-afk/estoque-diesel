@@ -292,7 +292,7 @@ export default function ProdutoForm({
         </label>
 
         <label>
-          Aplicação (veículos) — um por linha
+          Aplicação (um veículo por linha)
           <textarea
             rows={4}
             value={formulario.aplicacao}
@@ -376,7 +376,7 @@ export default function ProdutoForm({
         <fieldset className="grupo">
           <legend>Fiscal e medidas</legend>
           <p className="dica">
-            <b>Na nota de venda da loja</b> (CSOSN e CFOP vazios = o sistema escolhe pelos Dados fiscais da loja)
+            <b>Na venda</b> (CSOSN e CFOP vazios = padrão dos Dados fiscais)
           </p>
           <label className="estreito">
             NCM (classificação fiscal)
@@ -433,7 +433,7 @@ export default function ProdutoForm({
             </label>
           </div>
           <p className="dica">
-            <b>Na compra</b> (como vem na nota do fornecedor — vai no pedido de compra)
+            <b>Na compra</b> (como vem na nota do fornecedor, vai no pedido de compra)
           </p>
           <div className="linha-form quatro">
             <label title="CST (ou CSOSN, no Simples Nacional) que o fornecedor usa na nota">

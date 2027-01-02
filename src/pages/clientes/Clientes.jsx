@@ -16,6 +16,8 @@ import { listarClientes, listarVeiculos } from '../../lib/api/clientes.js'
 
 import { listarEquipe } from '../../lib/api/equipe.js'
 import DetalheCliente from './DetalheCliente.jsx'
+import Carregando from '../../components/ui/Carregando.jsx'
+import { linhaClicavel } from '../../lib/linhaClicavel.js'
 
 export default function Clientes({ admin, perfil, toasts, irPara }) {
   const [clientes, setClientes] = useState(null)
@@ -101,7 +103,6 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
       <header className="topo-pagina">
         <div>
           <h1>Clientes</h1>
-          <p className="sub-titulo">Empresas, frotas e veículos — com histórico de peças por veículo</p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" onClick={() => setNovo(true)}>
@@ -137,12 +138,10 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
       </div>
 
       {!clientes ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : filtrados.length === 0 ? (
         <div className="vazio">
-          {clientes.length
-            ? 'Nenhum cliente encontrado.'
-            : 'Nenhum cliente cadastrado ainda. Clique em + Novo cliente.'}
+          {clientes.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda. Use + Novo cliente.'}
         </div>
       ) : (
         <div className="tabela-rolagem">
@@ -161,7 +160,7 @@ export default function Clientes({ admin, perfil, toasts, irPara }) {
               {filtrados.map((cliente) => {
                 const veiculosDoCliente = veicPorCliente[cliente.id] || []
                 return (
-                  <tr key={cliente.id} className={!cliente.ativo ? 'inativo' : ''}>
+                  <tr key={cliente.id} {...linhaClicavel(() => setAberto(cliente), !cliente.ativo ? 'inativo' : '')}>
                     <td data-r="Cliente" className="col-desc">
                       <strong>{cliente.nome}</strong>
                       {cliente.offline && (

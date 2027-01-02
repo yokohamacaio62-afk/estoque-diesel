@@ -12,6 +12,7 @@ import { quando } from '../lib/datas.js'
 import { alterarPerfil, gerenciarEquipe, listarPerfis } from '../lib/api/equipe.js'
 // a mesma regra de senha que a função do servidor confere (um lugar só)
 import { problemaNaSenha } from '../../supabase/functions/_shared/regras.ts'
+import Carregando from '../components/ui/Carregando.jsx'
 
 export default function Usuarios({ perfil, toasts }) {
   const [lista, setLista] = useState(null)
@@ -40,7 +41,6 @@ export default function Usuarios({ perfil, toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Equipe</h1>
-          <p className="sub-titulo">Quem pode acessar o sistema</p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" onClick={() => setCriando(true)}>
@@ -56,7 +56,7 @@ export default function Usuarios({ perfil, toasts }) {
       </div>
 
       {!lista ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">

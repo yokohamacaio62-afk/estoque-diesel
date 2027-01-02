@@ -118,7 +118,7 @@ export function DetalheVenda({ venda, admin, toasts, aoFechar, aoCancelar }) {
         <button className="btn" onClick={() => imprimirRecibo(venda)}>
           Imprimir recibo
         </button>
-        <button className="btn primario" onClick={aoFechar}>
+        <button className="btn" onClick={aoFechar}>
           Fechar
         </button>
       </div>

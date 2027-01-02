@@ -543,6 +543,18 @@ Menu **Estoque › Garantias** (só administrador). A garantia guarda o que a no
 
 Para colocar no ar: `npx supabase db push --remote=ID_DO_TESTE` e depois `--remote=ID_DA_LOJA` (migração `v27_garantias`). O site vai na próxima publicação.
 
+## Atualização V30.1: revisão visual (menos poluição, mais hierarquia)
+
+Nenhuma regra de negócio, conta ou permissão mudou. Só a aparência e a forma de abrir as coisas:
+
+- **Sem subtítulo explicando cada tela** (ficam só os que trazem número: "12 de 12 peças", a data do Painel). Textos com travessão reescritos em frases simples.
+- **Clicar na linha abre o item** em Peças, Clientes, Orçamentos, Contas a receber, Vendas realizadas, Pedidos, Garantias e Fornecedores (também pelo teclado: Tab até a linha + Enter). Botões dentro da linha continuam fazendo a ação deles.
+- **Peças**: continuam todos os botões (Entrada, Saída, Histórico, Editar, Etiquetas, Exportar CSV, Importar); clicar na peça também abre o histórico, que ganhou **Editar peça** (admin).
+- **Painel e Financeiro ficaram como eram** (a pedido da loja), com os cartões e as faixas coloridas.
+- **Menos botões pretos**: "Receber", "Extrato" e "Fechar" viraram botões normais.
+- **Letras e cantos num padrão só** (7 tamanhos de letra, 3 arredondamentos) e o menu lateral inteiro cabe na tela.
+- No celular, "Consultar placa" e "Perguntar à IA" ficam lado a lado e o "Online" vira uma bolinha (sem internet o aviso continua por extenso).
+
 ## Atualização V30: base para o Estoque Diesel emitir as notas fiscais
 
 Decidido: as notas (NFC-e no balcão e NF-e para empresas) vão sair pelo Estoque Diesel. A V30 prepara **tudo o que não depende do serviço de emissão**; a V31 só liga esse serviço.

@@ -43,6 +43,8 @@ estoque-diesel/
 ├── docs/                     ← imagens do README
 ├── public/sw.js              ← service worker: guarda o site para abrir sem internet
 ├── src/lib/api/custos.js     ← (v29) o custo só chega para o administrador: colunas uma a uma + funções custos/custos_fornecedores
+├── src/lib/linhaClicavel.js  ← (v30.1) linha de tabela que abre o item ao clicar ou com Enter
+├── src/components/ui/Carregando.jsx ← (v30.1) o mesmo "Carregando…" em todas as telas
 ├── src/lib/notaFiscal.js     ← (v30) PRÉ-NOTA: monta a NFC-e/NF-e da venda e lista o que falta (modelo, CFOP, CSOSN, desconto)
 ├── src/lib/api/fiscal.js     ← (v30) dados fiscais da loja, planilha fiscal das peças, venda para a nota, notas emitidas
 ├── src/pages/DadosFiscais.jsx← (v30) tela "Dados fiscais" (emitente das notas) + fiscal das peças por planilha

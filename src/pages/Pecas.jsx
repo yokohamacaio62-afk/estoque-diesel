@@ -9,6 +9,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import ProdutoForm from '../components/ProdutoForm.jsx'
 import Historico from '../components/Historico.jsx'
+import { linhaClicavel } from '../lib/linhaClicavel.js'
 import Importar from '../components/Importar.jsx'
 import Etiquetas from '../components/Etiquetas.jsx'
 import ConsultaPlaca from '../components/ConsultaPlaca.jsx'
@@ -183,7 +184,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
           {produtos.length === 0 ? (
             admin ? (
               <>
-                Nenhuma peça cadastrada ainda. Clique em <b>+ Nova peça</b> ou <b>Importar</b> uma planilha.
+                Nenhuma peça cadastrada ainda. Use <b>+ Nova peça</b> ou <b>Importar</b> uma planilha.
               </>
             ) : (
               'Nenhuma peça cadastrada ainda.'
@@ -212,7 +213,7 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
                 const baixo = estoqueBaixo(produto)
                 const zerado = Number(produto.estoque) === 0
                 return (
-                  <tr key={produto.id} className={!produto.ativo ? 'inativo' : ''}>
+                  <tr key={produto.id} {...linhaClicavel(() => setHistorico(produto), !produto.ativo ? 'inativo' : '')}>
                     <td data-r="Código" className="col-cod">
                       {produto.foto_path && (
                         <img
@@ -318,6 +319,14 @@ export default function Pecas({ admin, produtos, carregarProdutos, abrirMov, toa
           produtos={produtos}
           toasts={toasts}
           aoFechar={() => setHistorico(null)}
+          aoEditar={
+            admin
+              ? () => {
+                  setEditando(historico)
+                  setHistorico(null)
+                }
+              : null
+          }
         />
       )}
       {assistente && <Assistente produtos={produtos} aoFechar={() => setAssistente(false)} />}

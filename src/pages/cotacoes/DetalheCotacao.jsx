@@ -223,7 +223,7 @@ export function DetalheCotacao({ cotacao, admin, produtos, toasts, aoFechar, aoE
       </div>
       {cotacao.status === 'aberta' && (
         <p className="dica direita">
-          “Virou venda” abre o Balcão com as peças deste orçamento — é só conferir e finalizar.
+          “Virou venda” abre o Balcão com as peças deste orçamento. É só conferir e finalizar.
         </p>
       )}
 

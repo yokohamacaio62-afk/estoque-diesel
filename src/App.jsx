@@ -379,7 +379,7 @@ export default function App() {
       <main className="conteudo">
         {import.meta.env.MODE === 'teste' && (
           <div className="faixa-teste" role="note">
-            <b>AMBIENTE DE TESTE</b> — banco separado, pode testar à vontade. Nada aqui mexe nos dados da loja.
+            <b>AMBIENTE DE TESTE:</b> banco separado, pode testar à vontade. Nada aqui mexe nos dados da loja.
           </div>
         )}
         <FaixaOffline />

@@ -19,6 +19,8 @@ import { linkWhatsApp, limparCEP, formatarCEP, contatoEEnderecoDaEmpresa } from 
 import { alterarFornecedor, criarFornecedor, excluirFornecedor, listarFornecedores } from '../lib/api/fornecedores.js'
 import { listarVinculosPecaFornecedor } from '../lib/api/pecas.js'
 import { useFormulario } from '../lib/formulario.js'
+import Carregando from '../components/ui/Carregando.jsx'
+import { linhaClicavel } from '../lib/linhaClicavel.js'
 
 export default function Fornecedores({ toasts, produtos }) {
   const [lista, setLista] = useState(null)
@@ -56,7 +58,6 @@ export default function Fornecedores({ toasts, produtos }) {
       <header className="topo-pagina">
         <div>
           <h1>Fornecedores</h1>
-          <p className="sub-titulo">Quem vende cada peça para a loja</p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" onClick={() => setEditando('novo')}>
@@ -74,10 +75,12 @@ export default function Fornecedores({ toasts, produtos }) {
         />
       </div>
       {!lista ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : filtrados.length === 0 ? (
         <div className="vazio">
-          {lista.length ? 'Nenhum fornecedor encontrado.' : 'Nenhum fornecedor cadastrado ainda.'}
+          {lista.length
+            ? 'Nenhum fornecedor encontrado.'
+            : 'Nenhum fornecedor cadastrado ainda. Use + Novo fornecedor.'}
         </div>
       ) : (
         <div className="tabela-rolagem">
@@ -93,7 +96,10 @@ export default function Fornecedores({ toasts, produtos }) {
             </thead>
             <tbody>
               {filtrados.map((fornecedor) => (
-                <tr key={fornecedor.id} className={!fornecedor.ativo ? 'inativo' : ''}>
+                <tr
+                  key={fornecedor.id}
+                  {...linhaClicavel(() => setEditando(fornecedor), !fornecedor.ativo ? 'inativo' : '')}
+                >
                   <td data-r="Fornecedor" className="col-desc">
                     <strong>{fornecedor.nome}</strong>
                     <small className="sub">

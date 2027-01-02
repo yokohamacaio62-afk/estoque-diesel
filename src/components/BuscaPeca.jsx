@@ -87,7 +87,7 @@ export default function BuscaPeca({
         type="search"
         value={texto}
         autoFocus={autoFocus}
-        placeholder={placeholder || 'Digite código, descrição ou veículo — ou use o leitor de código de barras'}
+        placeholder={placeholder || 'Código, peça ou veículo'}
         onChange={(e) => {
           setTexto(e.target.value)
           setAberto(true)
@@ -130,7 +130,7 @@ export default function BuscaPeca({
                   </small>
                   {equivalentesComEstoque.length > 0 && (
                     <small className="sub equiv-aviso">
-                      Sem estoque — equivalente com estoque:{' '}
+                      Sem estoque. Equivalente com estoque:{' '}
                       {equivalentesComEstoque.map((x) => `${x.codigo} (${qtd(x.estoque)})`).join(', ')}
                     </small>
                   )}

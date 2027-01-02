@@ -128,7 +128,7 @@ export default function CamposEndereco({ formulario, setFormulario, toasts, comP
         {formulario.codigo_municipio ? (
           <b className="mono">{formulario.codigo_municipio}</b>
         ) : (
-          'ainda não tem — clique em "Buscar CEP"'
+          'ainda não tem. Use "Buscar CEP"'
         )}
       </p>
       {comPais && (

@@ -15,6 +15,7 @@ import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { NOME_TIPO } from '../lib/regras.js'
 import { listarMovimentacoes } from '../lib/api/movimentacoes.js'
 import FiltroDatas from '../components/ui/FiltroDatas.jsx'
+import Carregando from '../components/ui/Carregando.jsx'
 
 const diaISO = (dataHora) => {
   const data = new Date(dataHora)
@@ -120,7 +121,7 @@ export default function Movimentacoes({ admin, toasts, versaoMov }) {
       </div>
 
       {!linhas ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : filtradas.length === 0 ? (
         <div className="vazio">Nenhuma movimentação nesse período.</div>
       ) : (

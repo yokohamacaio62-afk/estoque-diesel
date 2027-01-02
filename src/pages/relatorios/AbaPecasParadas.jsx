@@ -6,10 +6,11 @@
  */
 import { moeda, qtd } from '../../lib/formatos.js'
 import { quando } from '../../lib/datas.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function AbaPecasParadas({ ultimasSaidas, paradas, diasParado }) {
   return !ultimasSaidas ? (
-    <p>Carregando…</p>
+    <Carregando />
   ) : (
     <>
       <div className="cards compactos">
@@ -25,7 +26,7 @@ export default function AbaPecasParadas({ ultimasSaidas, paradas, diasParado }) 
         </div>
       </div>
       {paradas.length === 0 ? (
-        <div className="vazio">Nenhuma peça parada. 👍</div>
+        <div className="vazio">Nenhuma peça parada.</div>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">

@@ -20,7 +20,6 @@ export default function Balcao(props) {
       <header className="topo-pagina">
         <div>
           <h1>Balcão</h1>
-          <p className="sub-titulo">Vendas com baixa automática no estoque</p>
         </div>
         <div className="abas abas-topo">
           <button className={'aba' + (aba === 'nova' ? ' ativa' : '')} onClick={() => setAba('nova')}>

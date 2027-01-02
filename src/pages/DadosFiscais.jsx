@@ -20,6 +20,7 @@ import { baixarArquivo, gerarCSV, lerCSV } from '../lib/arquivos.js'
 import { textoOuNulo, plural } from '../lib/formatos.js'
 import { CSOSNS, lerPlanilhaFiscal } from '../lib/notaFiscal.js'
 import { atualizarFiscalPecas, lerEmpresaFiscal, salvarEmpresaFiscal } from '../lib/api/fiscal.js'
+import Carregando from '../components/ui/Carregando.jsx'
 
 const REGIMES = [
   { valor: '1', texto: 'Simples Nacional' },
@@ -124,18 +125,17 @@ export default function DadosFiscais({ toasts, produtos = [], carregarProdutos }
       <header className="topo-pagina">
         <div>
           <h1>Dados fiscais da loja</h1>
-          <p className="sub-titulo">O que vai como emitente em toda nota fiscal (NFC-e e NF-e)</p>
         </div>
       </header>
 
       <div className="caixa-info">
-        Peça estes dados para o financeiro (Adriele) — estão no cadastro da Trillenium e no cartão CNPJ.{' '}
+        Peça estes dados para o financeiro (Adriele). Estão no cadastro da Trillenium e no cartão CNPJ.{' '}
         <b>O certificado digital e o CSC não ficam aqui</b>: eles vão só no painel do serviço de emissão, cadastrados
         pela própria empresa. Nunca mande esses dados por mensagem.
       </div>
 
       {!formulario ? (
-        <p className="vazio">Carregando…</p>
+        <Carregando />
       ) : (
         <form className="form card" onSubmit={salvar}>
           <fieldset className="grupo">
@@ -348,7 +348,7 @@ function FiscalDasPecas({ produtos, toasts, carregarProdutos }) {
       <ol className="dica">
         <li>Baixe a planilha: vem com todas as peças e o que já está preenchido.</li>
         <li>
-          O financeiro preenche NCM, CEST, CSOSN, CFOP (vazio = automático) e origem — ou exporte da Trillenium com as
+          O financeiro preenche NCM, CEST, CSOSN, CFOP (vazio = automático) e origem, ou exporte da Trillenium com as
           colunas <span className="mono">codigo;ncm;cest;csosn;cfop;origem</span>.
         </li>
         <li>Envie o arquivo (.csv) aqui. Campo vazio não apaga o que já existe.</li>

@@ -17,6 +17,7 @@ import { FORMAS_PAGAMENTO } from '../../lib/regras.js'
 import { enderecoCliente } from '../../lib/documentos.js'
 import { contasAbertasDoCliente } from '../../lib/api/clientes.js'
 import { vendasDoCliente } from '../../lib/api/vendas.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function DetalheCliente({
   cliente,
@@ -212,7 +213,7 @@ export default function DetalheCliente({
         )}
       </h3>
       {!vendas ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : pecas.length === 0 ? (
         <p className="dica">Nenhuma compra registrada.</p>
       ) : (
@@ -271,7 +272,7 @@ export default function DetalheCliente({
                   </td>
                   <td className="acoes">
                     <button className="btn mini" onClick={() => setVendaAberta(item)}>
-                      Ver
+                      Abrir
                     </button>
                   </td>
                 </tr>

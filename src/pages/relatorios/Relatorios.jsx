@@ -104,7 +104,6 @@ export default function Relatorios({ produtos, toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Relatórios</h1>
-          <p className="sub-titulo">Vendas, lucro e giro de estoque</p>
         </div>
         <div className="botoes-topo">
           <button className="btn" onClick={exportar}>

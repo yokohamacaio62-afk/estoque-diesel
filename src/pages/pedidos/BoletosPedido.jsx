@@ -130,7 +130,7 @@ export default function BoletosPedido({ pedido, valorSugerido, toasts, aoMudar }
                         </button>
                       ) : (
                         pedido.status !== 'cancelado' && (
-                          <button className="btn mini primario" onClick={() => setPagando(boleto)}>
+                          <button className="btn mini" onClick={() => setPagando(boleto)}>
                             Pagar
                           </button>
                         )

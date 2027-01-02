@@ -75,7 +75,8 @@
   --graf-eixo: #8a867e;
   --graf-foco: #f6f5f1;
   --sombra: 0 1px 2px rgba(0, 0, 0, .05);
-  --raio: 8px;               /* arredondamento dos cantos */
+  --raio-p: 4px;             /* cantos pequenos: etiquetas, código, marcadores */
+  --raio: 8px;               /* arredondamento dos cantos: botões e campos */
   --raio-grande: 12px;       /* cartões e blocos */
   /* fontes (vêm do pacote @fontsource, carregadas no main.jsx: funcionam sem internet) */
   --fonte: 'Inter', system-ui, sans-serif;

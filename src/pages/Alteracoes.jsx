@@ -17,6 +17,7 @@ import { gerarCSV, baixarArquivo } from '../lib/arquivos.js'
 import { listarNomesDaEquipe } from '../lib/api/equipe.js'
 import { listarAlteracoes } from '../lib/api/sistema.js'
 import FiltroDatas from '../components/ui/FiltroDatas.jsx'
+import Carregando from '../components/ui/Carregando.jsx'
 
 export const TABELAS = {
   produtos: 'Peça',
@@ -126,9 +127,7 @@ export default function Alteracoes({ toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Alterações</h1>
-          <p className="sub-titulo">
-            Quem mudou preço, custo, crédito, bancos e equipe — {plural(filtradas.length, 'alteração', 'alterações')}
-          </p>
+          <p className="sub-titulo">{plural(filtradas.length, 'alteração', 'alterações')}</p>
         </div>
         <div className="botoes-topo">
           <button className="btn" onClick={exportar} disabled={!filtradas.length}>
@@ -158,7 +157,7 @@ export default function Alteracoes({ toasts }) {
       </div>
 
       {!linhas ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : filtradas.length === 0 ? (
         <div className="vazio">Nenhuma alteração nesse período.</div>
       ) : (

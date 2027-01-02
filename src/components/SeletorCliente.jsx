@@ -99,7 +99,7 @@ export default function SeletorCliente({ valor, aoMudar, toasts, aoConsultarPlac
       <input
         type="search"
         value={texto}
-        placeholder="Cliente, CNPJ, placa ou chassi (opcional)"
+        placeholder="Cliente, CNPJ, placa ou chassi"
         onChange={(e) => {
           setTexto(e.target.value)
           setAberto(true)

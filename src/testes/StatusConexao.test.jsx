@@ -37,7 +37,7 @@ describe('selo de conexão e faixa', () => {
       await off.enfileirar('venda', { id_offline: 'v1', args: {} }, { titulo: 'Venda OFF-1', valor: 65 })
     })
     expect(screen.getByText('Sem internet')).toBeTruthy()
-    expect(screen.getByText(/Sem internet — modo offline/)).toBeTruthy()
+    expect(screen.getByText(/Sem internet: modo offline/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Ver pendências/i }).textContent).toContain('1')
     vi.unstubAllGlobals()
   })

@@ -175,7 +175,7 @@ export default function ConsultaPlaca({ placaInicial = '', toasts, aoFechar, aoU
           </dl>
           <p className="dica">
             {resultado.cache
-              ? `Dados guardados de ${quando(resultado.consultado_em)} — consulta sem custo.`
+              ? `Dados guardados de ${quando(resultado.consultado_em)}, sem custo.`
               : 'Consulta feita agora na base nacional.'}
           </p>
         </div>

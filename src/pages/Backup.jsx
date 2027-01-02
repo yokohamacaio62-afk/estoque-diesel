@@ -10,6 +10,7 @@ import { mensagemErro } from '../lib/supabase.js'
 import { quando } from '../lib/datas.js'
 import { baixarArquivo } from '../lib/arquivos.js'
 import { baixarBackup, listarBackups } from '../lib/api/sistema.js'
+import Carregando from '../components/ui/Carregando.jsx'
 
 const ORIGEM = { automatico: 'Automático (diário)', manual: 'Manual', instalacao: 'Instalação' }
 
@@ -48,7 +49,6 @@ export default function Backup({ toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Backup</h1>
-          <p className="sub-titulo">Cópias de segurança de todos os dados</p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" disabled={!!baixando} onClick={() => baixar(null)}>
@@ -58,7 +58,7 @@ export default function Backup({ toasts }) {
       </header>
 
       <div className="caixa-info">
-        <b>Seus dados ficam na nuvem</b> (Supabase, em São Paulo), não neste computador — se faltar luz ou o PC quebrar,
+        <b>Seus dados ficam na nuvem</b> (Supabase, em São Paulo), não neste computador. Se faltar luz ou o PC quebrar,
         nada se perde. Mesmo assim, o sistema faz <b>uma cópia automática todo dia às 17h</b> (quando a loja fecha) e
         guarda os últimos <b>30 dias</b>, para o caso de alguém apagar ou alterar algo por engano. <br />
         Recomendado: <b>uma vez por semana</b>, clique em “Fazer backup agora e baixar” e guarde o arquivo fora daqui
@@ -74,9 +74,9 @@ export default function Backup({ toasts }) {
       )}
 
       {!lista ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : lista.length === 0 ? (
-        <div className="vazio">Nenhum backup ainda.</div>
+        <div className="vazio">Nenhum backup ainda. Use “Fazer backup agora e baixar”.</div>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">

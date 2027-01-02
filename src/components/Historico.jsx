@@ -12,8 +12,9 @@ import { NOME_TIPO } from '../lib/regras.js'
 import FotoPeca from './FotoPeca.jsx'
 import { equivalentesDe } from './ProdutoExtras.jsx'
 import { historicoDaPeca } from '../lib/api/movimentacoes.js'
+import Carregando from './ui/Carregando.jsx'
 
-export default function Historico({ produto, produtos = [], toasts, aoFechar }) {
+export default function Historico({ produto, produtos = [], toasts, aoFechar, aoEditar = null }) {
   const equivalentes = equivalentesDe(produto, produtos)
   const [linhas, setLinhas] = useState(null)
 
@@ -47,6 +48,11 @@ export default function Historico({ produto, produtos = [], toasts, aoFechar }) 
             </b>{' '}
             · preço {moeda(produto.preco_venda)}
           </p>
+          {aoEditar && (
+            <button type="button" className="btn mini mt-p" onClick={aoEditar}>
+              Editar peça
+            </button>
+          )}
           {equivalentes.length > 0 && (
             <div className="equiv-lista">
               <small className="txt-sub">Equivalentes:</small>
@@ -61,7 +67,7 @@ export default function Historico({ produto, produtos = [], toasts, aoFechar }) 
         </div>
       </div>
       {!linhas ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : linhas.length === 0 ? (
         <p className="vazio">Nenhuma movimentação ainda.</p>
       ) : (

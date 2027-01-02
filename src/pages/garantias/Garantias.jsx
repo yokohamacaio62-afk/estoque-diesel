@@ -16,6 +16,8 @@ import { listarGarantias } from '../../lib/api/garantias.js'
 import { RESULTADOS, SITUACOES, notaDaGarantia } from './comum.js'
 import { GarantiaForm } from './GarantiaForm.jsx'
 import { DetalheGarantia } from './DetalheGarantia.jsx'
+import Carregando from '../../components/ui/Carregando.jsx'
+import { linhaClicavel } from '../../lib/linhaClicavel.js'
 
 const ABAS = [
   ['pendentes', 'Abertas e enviadas'],
@@ -60,7 +62,6 @@ export default function Garantias({ produtos, carregarProdutos, toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Garantias</h1>
-          <p className="sub-titulo">Peças com defeito que voltam para o fornecedor</p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" onClick={() => setEditando('nova')}>
@@ -80,7 +81,7 @@ export default function Garantias({ produtos, carregarProdutos, toasts }) {
       </div>
 
       {!garantias ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : lista.length === 0 ? (
         <div className="vazio">
           Nenhuma garantia aqui. Use <b>+ Nova garantia</b>.
@@ -101,7 +102,7 @@ export default function Garantias({ produtos, carregarProdutos, toasts }) {
             </thead>
             <tbody>
               {lista.map((g) => (
-                <tr key={g.id} className={g.status === 'cancelada' ? 'inativo' : ''}>
+                <tr key={g.id} {...linhaClicavel(() => setAberta(g), g.status === 'cancelada' ? 'inativo' : '')}>
                   <td data-r="Nº" className="mono">
                     #{g.id}
                   </td>

@@ -12,6 +12,7 @@ import { moeda } from '../../lib/formatos.js'
 import { dataCurta } from '../../lib/datas.js'
 import { excluirLancamento, extratoDoBanco } from '../../lib/api/bancos.js'
 import Lancamento from './Lancamento.jsx'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 // Extrato do banco: movimentos desde o saldo inicial, com saldo linha a linha, e lançamentos avulsos.
 const ORIGENS = {
@@ -83,7 +84,7 @@ export default function Extrato({ banco, toasts, aoFechar, aoMudar }) {
         </div>
       </div>
       {!movimentos ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : linhas.length === 0 ? (
         <p className="dica">Nada lançado desde {dataCurta(banco.saldo_inicial_em)}.</p>
       ) : (

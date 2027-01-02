@@ -18,6 +18,8 @@ import { CotacaoForm } from './CotacaoForm.jsx'
 import { DetalheCotacao } from './DetalheCotacao.jsx'
 import { buscarCotacao, listarCotacoes } from '../../lib/api/cotacoes.js'
 import FiltroDatas from '../../components/ui/FiltroDatas.jsx'
+import Carregando from '../../components/ui/Carregando.jsx'
+import { linhaClicavel } from '../../lib/linhaClicavel.js'
 
 export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotacao }) {
   const [de, setDe] = useState(() => diasAtrasISO(30))
@@ -120,7 +122,6 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
       <header className="topo-pagina">
         <div>
           <h1>Orçamentos</h1>
-          <p className="sub-titulo">Orçamentos para o cliente — e se viraram venda ou não</p>
         </div>
         <div className="botoes-topo">
           <button className="btn" onClick={exportar} disabled={!filtradas.length}>
@@ -193,10 +194,10 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
       )}
 
       {!lista ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : filtradas.length === 0 ? (
         <div className="vazio">
-          Nenhum orçamento aqui. Clique em <b>+ Novo orçamento</b>.
+          Nenhum orçamento aqui. Use <b>+ Novo orçamento</b>.
         </div>
       ) : (
         <div className="tabela-rolagem">
@@ -215,7 +216,10 @@ export default function Cotacoes({ admin, perfil, produtos, toasts, venderCotaca
             </thead>
             <tbody>
               {filtradas.map((cotacao) => (
-                <tr key={cotacao.id} className={cotacao.status !== 'aberta' ? 'fechada' : ''}>
+                <tr
+                  key={cotacao.id}
+                  {...linhaClicavel(() => setAberta(cotacao), cotacao.status !== 'aberta' ? 'fechada' : '')}
+                >
                   <td data-r="Nº" className="mono">
                     {cotacao.offline ? (
                       <>

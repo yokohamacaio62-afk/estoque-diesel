@@ -105,7 +105,7 @@ export default function Assistente({ produtos = [], aoAdicionar, aoFechar }) {
                       {aoAdicionar && porId[peca.id] && (
                         <button
                           type="button"
-                          className="btn mini primario"
+                          className="btn mini"
                           disabled={Number(peca.estoque) <= 0}
                           onClick={() => aoAdicionar(porId[peca.id])}
                         >

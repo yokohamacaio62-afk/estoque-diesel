@@ -22,6 +22,8 @@ import { listarContasReceber } from '../../lib/api/financeiro.js'
 import ReceberConta from './ReceberConta.jsx'
 import DetalheConta from './DetalheConta.jsx'
 import { situacao, saldo } from './comum.js'
+import { linhaClicavel } from '../../lib/linhaClicavel.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function ContasReceber({ admin, perfil, toasts }) {
   const [contas, setContas] = useState(null)
@@ -118,17 +120,16 @@ export default function ContasReceber({ admin, perfil, toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Contas a receber</h1>
-          <p className="sub-titulo">Vendas a prazo e no boleto — o que os clientes ainda devem</p>
         </div>
         <div className="botoes-topo">
           <button className="btn" onClick={exportar} disabled={!lista.length}>
-            Exportar planilha
+            Exportar CSV
           </button>
         </div>
       </header>
 
       {!contas ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : (
         <>
           <div className="cards">
@@ -206,7 +207,10 @@ export default function ContasReceber({ admin, perfil, toasts }) {
                   {lista.map((item) => {
                     const situacaoConta = situacao(item, hoje)
                     return (
-                      <tr key={item.id} className={item.status === 'cancelada' ? 'inativo' : ''}>
+                      <tr
+                        key={item.id}
+                        {...linhaClicavel(() => setDetalhe(item), item.status === 'cancelada' ? 'inativo' : '')}
+                      >
                         <td data-r="Venda" className="mono">
                           #{item.venda_id}
                           <small className="sub">{dataCurta(item.vendas?.criado_em)}</small>
@@ -231,19 +235,21 @@ export default function ContasReceber({ admin, perfil, toasts }) {
                           <span className={'tag ' + situacaoConta.classe}>{situacaoConta.texto}</span>
                         </td>
                         <td className="acoes">
-                          {item.status === 'aberta' && (
-                            <button className="btn mini primario" onClick={() => setRecebendo(item)}>
-                              Receber
+                          <div className="acoes-linha">
+                            {item.status === 'aberta' && (
+                              <button className="btn mini" onClick={() => setRecebendo(item)}>
+                                Receber
+                              </button>
+                            )}
+                            {item.status === 'aberta' && item.clientes?.telefone && (
+                              <button className="btn mini" onClick={() => cobrar(item)}>
+                                Cobrar
+                              </button>
+                            )}
+                            <button className="btn mini" onClick={() => setDetalhe(item)}>
+                              Abrir
                             </button>
-                          )}
-                          {item.status === 'aberta' && item.clientes?.telefone && (
-                            <button className="btn mini" onClick={() => cobrar(item)}>
-                              Cobrar
-                            </button>
-                          )}
-                          <button className="btn mini" onClick={() => setDetalhe(item)}>
-                            Detalhes
-                          </button>
+                          </div>
                         </td>
                       </tr>
                     )

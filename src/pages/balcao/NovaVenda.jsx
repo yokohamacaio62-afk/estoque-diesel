@@ -251,22 +251,24 @@ export function NovaVenda({
         )}
         <div className="linha-busca">
           <BuscaPeca produtos={produtos} aoEscolher={adicionar} autoFocus pedido={pedidoBusca} />
-          <button
-            type="button"
-            className="btn btn-placa"
-            onClick={() => setConsultaPlaca('')}
-            title="Descobrir o veículo pela placa"
-          >
-            <span className="placa mini">ABC·1D23</span> Consultar placa
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setAssistente(true)}
-            title="Perguntar ao assistente com IA (precisa de internet)"
-          >
-            Perguntar à IA
-          </button>
+          <div className="balcao-botoes">
+            <button
+              type="button"
+              className="btn btn-placa"
+              onClick={() => setConsultaPlaca('')}
+              title="Descobrir o veículo pela placa"
+            >
+              <span className="placa mini">ABC·1D23</span> Consultar placa
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setAssistente(true)}
+              title="Perguntar ao assistente com IA (precisa de internet)"
+            >
+              Perguntar à IA
+            </button>
+          </div>
         </div>
         <VeiculoDaVenda
           veiculo={clienteEscolhido.veiculo}

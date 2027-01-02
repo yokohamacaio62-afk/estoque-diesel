@@ -128,7 +128,7 @@ test('novo orçamento é gravado com as peças', async ({ page, request }) => {
   await page.goto('/#/cotacoes')
   await page.getByRole('button', { name: /Novo orçamento/ }).click()
   const janela = page.getByRole('dialog')
-  const busca = janela.getByPlaceholder(/Digite código/)
+  const busca = janela.getByPlaceholder(/Código, peça ou veículo/)
   await busca.fill('PF-2210')
   await busca.press('Enter')
   await janela.getByPlaceholder('ex.: Seu Zé (oficina)').fill('Oficina Teste')
@@ -526,7 +526,7 @@ test('dados fiscais: planilha do fiscal das peças atualiza pelo código', async
 test('venda: a pré-nota mostra a nota e o que falta para emitir', async ({ page }) => {
   await page.goto('/#/balcao')
   await page.getByRole('button', { name: 'Vendas realizadas' }).click()
-  await page.locator('table').getByRole('button', { name: 'Ver', exact: true }).first().click()
+  await page.locator('table').getByRole('button', { name: 'Abrir', exact: true }).first().click()
   await page.getByRole('button', { name: 'Pré-nota fiscal' }).click()
   const nota = page.getByRole('dialog')
   await expect(nota.getByText('Falta resolver para emitir')).toBeVisible()
@@ -537,4 +537,25 @@ test('venda: a pré-nota mostra a nota e o que falta para emitir', async ({ page
   await expect(nota.getByRole('button', { name: 'Emitir NF-e' })).toBeVisible()
   await nota.getByText('Fechar', { exact: true }).click()
   await expect(page.getByRole('button', { name: 'Pré-nota fiscal' })).toBeVisible()
+})
+
+test('peças: clicar na linha abre a peça (e o admin edita dali); os botões da linha continuam', async ({ page }) => {
+  await page.goto('/#/pecas')
+  await page.locator('tr', { hasText: 'TC-311' }).getByText('Tensor da correia').click()
+  const janela = page.getByRole('dialog')
+  await expect(janela).toContainText('Histórico · TC-311')
+  await janela.getByRole('button', { name: 'Editar peça' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Editar TC-311')
+  await page.keyboard.press('Escape')
+  // botão de dentro da linha faz a ação dele, não abre a peça
+  await page.locator('tr', { hasText: 'TC-311' }).getByRole('button', { name: 'Editar' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Editar TC-311')
+  await page.keyboard.press('Escape')
+  // pelo teclado: foco na linha + Enter
+  await page.locator('tr', { hasText: 'FO-950' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toContainText('Histórico · FO-950')
+  await page.keyboard.press('Escape')
+  for (const nome of ['Etiquetas', 'Exportar CSV', 'Importar', '+ Nova peça'])
+    await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible()
 })

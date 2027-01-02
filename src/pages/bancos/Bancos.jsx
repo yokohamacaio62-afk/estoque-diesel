@@ -21,6 +21,7 @@ import { listarBancos } from '../../lib/api/bancos.js'
 import BancoForm from './BancoForm.jsx'
 import Extrato from './Extrato.jsx'
 import { TIPOS_BANCO } from './comum.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function Bancos({ toasts }) {
   const [lista, setLista] = useState(null)
@@ -51,9 +52,6 @@ export default function Bancos({ toasts }) {
       <header className="topo-pagina">
         <div>
           <h1>Bancos</h1>
-          <p className="sub-titulo">
-            Saldo de cada conta: entra o Pix das vendas, sai o pagamento dos pedidos de compra
-          </p>
         </div>
         <div className="botoes-topo">
           <button className="btn primario" onClick={() => setEditando('novo')}>
@@ -63,10 +61,10 @@ export default function Bancos({ toasts }) {
       </header>
 
       {!lista ? (
-        <p>Carregando…</p>
+        <Carregando />
       ) : lista.length === 0 ? (
         <div className="vazio">
-          Nenhum banco cadastrado. Clique em <b>+ Novo banco</b> (ex.: Bradesco, Mercado Pago).
+          Nenhum banco cadastrado. Use <b>+ Novo banco</b> (ex.: Bradesco, Mercado Pago).
         </div>
       ) : (
         <div className="tabela-rolagem">
@@ -96,7 +94,7 @@ export default function Bancos({ toasts }) {
                     <b>{moeda(saldos[item.id] || 0)}</b>
                   </td>
                   <td className="acoes">
-                    <button className="btn mini primario" onClick={() => setExtrato(item)}>
+                    <button className="btn mini" onClick={() => setExtrato(item)}>
                       Extrato
                     </button>
                     <button className="btn mini" onClick={() => setEditando(item)}>
@@ -113,8 +111,8 @@ export default function Bancos({ toasts }) {
       {lista && lista.length > 0 && (
         <p className="dica">
           Saldo total: <b>{moeda(lista.filter((b) => b.ativo).reduce((s, b) => s + (saldos[b.id] || 0), 0))}</b>. O
-          saldo só bate com o do banco se tudo for lançado aqui — confira de vez em quando e use “Extrato › +
-          Lançamento” para acertar.
+          saldo só bate com o do banco se tudo for lançado aqui. Confira de vez em quando e use “Extrato › + Lançamento”
+          para acertar.
         </p>
       )}
 

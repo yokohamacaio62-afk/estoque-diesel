@@ -22,6 +22,7 @@ import {
   tirarPreferencial,
   trocarGrupoEquivalencia,
 } from '../lib/api/pecas.js'
+import Carregando from './ui/Carregando.jsx'
 
 const novoGrupo = () =>
   crypto.randomUUID?.() ||
@@ -174,7 +175,7 @@ function FornecedoresDaPeca({ produto, admin, toasts }) {
     <div>
       <h3 className="titulo-secao">Fornecedores</h3>
       {!vinculos ? (
-        <p className="dica">Carregando…</p>
+        <Carregando />
       ) : vinculos.length === 0 ? (
         <p className="dica">Nenhum fornecedor ligado a esta peça.</p>
       ) : (

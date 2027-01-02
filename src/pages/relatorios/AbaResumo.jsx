@@ -6,12 +6,13 @@
  */
 import { moeda, plural, pct } from '../../lib/formatos.js'
 import { FORMAS_PAGAMENTO } from '../../lib/regras.js'
+import Carregando from '../../components/ui/Carregando.jsx'
 
 export default function AbaResumo({ resumo }) {
   // a barra mais comprida é o dia que mais vendeu
   const maxDia = resumo ? Math.max(1, ...resumo.dias.map((d) => d.fat)) : 1
   return !resumo ? (
-    <p>Carregando…</p>
+    <Carregando />
   ) : (
     <>
       <div className="cards">
@@ -27,7 +28,10 @@ export default function AbaResumo({ resumo }) {
           <strong>{moeda(resumo.custo)}</strong>
           <span>descontos dados: {moeda(resumo.desc)}</span>
         </div>
-        <div className="card alerta-ok">
+        <div
+          className="card alerta-ok"
+          title="Vendas menos o custo das peças vendidas (custo do dia da venda). Não desconta despesas, impostos nem taxas de cartão."
+        >
           <small>Lucro bruto</small>
           <strong>{moeda(resumo.lucro)}</strong>
           <span>margem {pct(resumo.margem)}</span>
@@ -36,13 +40,10 @@ export default function AbaResumo({ resumo }) {
       {resumo.n === 0 && (
         <p className="caixa-info">
           Os relatórios contam as vendas feitas pelo <b>Balcão</b>. Saídas lançadas direto em Peças (botão “− Saída”)
-          mexem no estoque, mas não entram como venda — para aparecer aqui, faça a venda pelo Balcão.
+          mexem no estoque, mas não entram como venda. Para aparecer aqui, faça a venda pelo Balcão.
         </p>
       )}
-      <p className="dica">
-        Lucro bruto = vendas − custo das peças vendidas (custo registrado no momento da venda). Não desconta despesas da
-        loja, impostos nem taxas de cartão.
-      </p>
+      <p className="dica explica-card">Lucro bruto não desconta despesas, impostos nem taxas de cartão.</p>
 
       <div className="duas-colunas">
         <div className="bloco">
