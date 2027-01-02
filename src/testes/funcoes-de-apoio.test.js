@@ -122,6 +122,17 @@ describe('datas', () => {
     expect(somarDias('2026-03-01', -1)).toBe('2026-02-28')
   })
   it('mostra no formato brasileiro', () => expect(dataCurta('2026-12-08')).toBe('08/12/2026'))
+  it('data com hora (UTC do banco) usa o dia do horário de Brasília', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'America/Sao_Paulo'
+    try {
+      // venda às 22h57 de 01/01 em Brasília = 01h57 de 02/01 em UTC
+      expect(dataCurta('2027-01-02T01:57:00+00:00')).toBe('01/01/2027')
+      expect(dataCurta('2027-01-02T15:00:00.123456+00:00')).toBe('02/01/2027')
+    } finally {
+      process.env.TZ = tz
+    }
+  })
   it('conta dias entre datas', () => expect(diasEntre('2026-12-01', '2026-12-31')).toBe(30))
 })
 

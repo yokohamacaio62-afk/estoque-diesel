@@ -42,7 +42,18 @@ export const somarDias = (iso, dias) => {
 }
 
 /** "2026-12-18" → "18/12/2026" (vazio se não tiver data). */
-export const dataCurta = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
+export const dataCurta = (iso) => {
+  if (!iso) return ''
+  const texto = String(iso)
+  // data com hora (timestamp do banco, que vem em UTC): usa o dia no horário do computador.
+  // Sem isso, uma venda das 22h de 01/01 aparecia como 02/01.
+  if (texto.length > 10) {
+    const data = new Date(texto)
+    if (!Number.isNaN(data.getTime()))
+      return [data.getDate(), data.getMonth() + 1, data.getFullYear()].map((n) => String(n).padStart(2, '0')).join('/')
+  }
+  return texto.slice(0, 10).split('-').reverse().join('/')
+}
 
 /** "2026-12-18" → "18/12" (vazio se não tiver data). */
 export const diaMes = (iso) => (iso ? String(iso).slice(5, 10).split('-').reverse().join('/') : '')
